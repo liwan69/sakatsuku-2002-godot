@@ -1,0 +1,2226 @@
+class_name GameState
+extends RefCounted
+## SEGA 創造球會特大號 2002 加強版 — 核心球會經營與聯賽模擬引擎
+
+const SAVE_PATH: String = "user://sakatsuku2002_save.json"
+const MAX_SQUAD_SIZE: int = 24
+const MIN_SQUAD_SIZE: int = 13
+
+# 陣型座標 (0..100, GK 固定於下方 x=50, y=89; FW 位於上方 y=19..23)
+const FORMATIONS: Dictionary = {
+	"4-4-2": [
+		{"role": "GK", "x": 50.0, "y": 89.0},
+		{"role": "DF", "x": 18.0, "y": 72.0},
+		{"role": "DF", "x": 39.0, "y": 74.0},
+		{"role": "DF", "x": 61.0, "y": 74.0},
+		{"role": "DF", "x": 82.0, "y": 72.0},
+		{"role": "MF", "x": 18.0, "y": 48.0},
+		{"role": "MF", "x": 39.0, "y": 50.0},
+		{"role": "MF", "x": 61.0, "y": 50.0},
+		{"role": "MF", "x": 82.0, "y": 48.0},
+		{"role": "FW", "x": 37.0, "y": 22.0},
+		{"role": "FW", "x": 63.0, "y": 22.0},
+	],
+	"3-5-2": [
+		{"role": "GK", "x": 50.0, "y": 89.0},
+		{"role": "DF", "x": 25.0, "y": 74.0},
+		{"role": "DF", "x": 50.0, "y": 76.0},
+		{"role": "DF", "x": 75.0, "y": 74.0},
+		{"role": "MF", "x": 14.0, "y": 50.0},
+		{"role": "MF", "x": 34.0, "y": 54.0},
+		{"role": "MF", "x": 50.0, "y": 44.0},
+		{"role": "MF", "x": 66.0, "y": 54.0},
+		{"role": "MF", "x": 86.0, "y": 50.0},
+		{"role": "FW", "x": 37.0, "y": 21.0},
+		{"role": "FW", "x": 63.0, "y": 21.0},
+	],
+	"4-3-3": [
+		{"role": "GK", "x": 50.0, "y": 89.0},
+		{"role": "DF", "x": 18.0, "y": 72.0},
+		{"role": "DF", "x": 39.0, "y": 74.0},
+		{"role": "DF", "x": 61.0, "y": 74.0},
+		{"role": "DF", "x": 82.0, "y": 72.0},
+		{"role": "MF", "x": 28.0, "y": 50.0},
+		{"role": "MF", "x": 50.0, "y": 52.0},
+		{"role": "MF", "x": 72.0, "y": 50.0},
+		{"role": "FW", "x": 22.0, "y": 23.0},
+		{"role": "FW", "x": 50.0, "y": 19.0},
+		{"role": "FW", "x": 78.0, "y": 23.0},
+	],
+	"4-5-1": [
+		{"role": "GK", "x": 50.0, "y": 89.0},
+		{"role": "DF", "x": 18.0, "y": 72.0},
+		{"role": "DF", "x": 39.0, "y": 74.0},
+		{"role": "DF", "x": 61.0, "y": 74.0},
+		{"role": "DF", "x": 82.0, "y": 72.0},
+		{"role": "MF", "x": 15.0, "y": 46.0},
+		{"role": "MF", "x": 33.0, "y": 54.0},
+		{"role": "MF", "x": 50.0, "y": 44.0},
+		{"role": "MF", "x": 67.0, "y": 54.0},
+		{"role": "MF", "x": 85.0, "y": 46.0},
+		{"role": "FW", "x": 50.0, "y": 20.0},
+	],
+}
+
+# 7 大球會設施 (金額單位: 萬円，嚴禁任何 Emoji)
+const FACILITIES_DEF: Array = [
+	{
+		"key": "stadium",
+		"name": "主場球場",
+		"desc": "擴大入場人數上限，大幅提高主場門票收入",
+		"costs": [0, 12000, 32000, 68000],
+		"levels": ["市民陸上競技場(1萬人)", "專用水泥球場(2.2萬人)", "頂棚競技場(3.8萬人)", "九龍巨蛋球場(6萬人)"],
+		"cap": [10000, 22000, 38000, 60000],
+	},
+	{
+		"key": "turf",
+		"name": "球場草皮",
+		"desc": "降低球員比賽與訓練受傷率，提升技術訓練成效",
+		"costs": [0, 5000, 16000],
+		"levels": ["普通天然草", "高密度混合草皮", "恆溫頂級天然草皮"],
+	},
+	{
+		"key": "clubhouse",
+		"name": "球會大樓",
+		"desc": "加速疲勞恢復、凝聚全隊連攜並吸引更多本地球迷",
+		"costs": [0, 8000, 22000, 48000],
+		"levels": ["簡易組合屋", "標準球會會館", "豪華戰術訓練中心", "世界級足球總部"],
+	},
+	{
+		"key": "gym",
+		"name": "體能重訓室",
+		"desc": "顯著提升日常練習與特訓的能力成長幅度",
+		"costs": [0, 6000, 18000],
+		"levels": ["基礎重量訓練室", "專業運動體能館", "頂尖運動科學中心"],
+	},
+	{
+		"key": "medical",
+		"name": "醫療康復室",
+		"desc": "加快傷兵痊癒速度，並減少每場比賽累積疲勞",
+		"costs": [0, 5500, 15000],
+		"levels": ["基本醫務室", "專業運動復健中心", "頂級醫療研究團隊"],
+	},
+	{
+		"key": "youth",
+		"name": "青訓學院",
+		"desc": "加快 23 歲以下年輕球員成長，並提升球探挖掘素質",
+		"costs": [0, 7000, 20000],
+		"levels": ["地區少年班", "球會青訓學校", "世界級青訓體系"],
+	},
+	{
+		"key": "shop",
+		"name": "官方精品店",
+		"desc": "每月依照球迷人數穩定帶來球衣與周邊商品收益",
+		"costs": [0, 4500, 14000],
+		"levels": ["球場臨時攤位", "官方球迷商店", "大型球會旗艦館"],
+	},
+]
+
+# 海外留學地點 (為期 6 個月 = 12 個半月)
+const STUDY_DESTS: Array = [
+	{
+		"id": "saopaulo",
+		"name": "聖保羅(巴西)",
+		"cost": 6000,
+		"duration": 12,
+		"bonus": [8, 2, 4, 10, 6, 4],
+		"desc": "森巴足球王國，專精攻擊意識與華麗盤帶技術",
+	},
+	{
+		"id": "milan",
+		"name": "米蘭(意大利)",
+		"cost": 6500,
+		"duration": 12,
+		"bonus": [2, 10, 5, 4, 3, 10],
+		"desc": "鋼鐵防線聖地，大幅鍛鍊防守站位與戰術大局觀",
+	},
+	{
+		"id": "amsterdam",
+		"name": "阿姆斯特丹(荷蘭)",
+		"cost": 6200,
+		"duration": 12,
+		"bonus": [6, 5, 6, 8, 5, 8],
+		"desc": "全能足球殿堂，全方位強化傳控技術與團隊戰術",
+	},
+	{
+		"id": "madrid",
+		"name": "馬德里(西班牙)",
+		"cost": 7000,
+		"duration": 12,
+		"bonus": [9, 3, 6, 8, 7, 5],
+		"desc": "豪門巨星搖籃，磨練致命終結力與高速突破爆發力",
+	},
+]
+
+# 季前/季中集訓營 (僅於 1 月及 7 月開放)
+const CAMPS_DEF: Array = [
+	{
+		"id": "okinawa",
+		"name": "沖繩冬訓營",
+		"cost": 3500,
+		"stats_bonus": [2, 2, 3, 2, 2, 2],
+		"chem_bonus": 8,
+		"fatigue": 12,
+		"desc": "溫暖氣候調整狀態，均衡提升能力並增進全隊連攜",
+	},
+	{
+		"id": "prague",
+		"name": "布拉格戰術營",
+		"cost": 5500,
+		"stats_bonus": [3, 4, 2, 4, 2, 6],
+		"chem_bonus": 12,
+		"fatigue": 18,
+		"desc": "歐洲名帥指導，大幅強化戰術理解與防守組織",
+	},
+	{
+		"id": "dakar",
+		"name": "達卡魔鬼體能營",
+		"cost": 7500,
+		"stats_bonus": [5, 4, 7, 3, 6, 3],
+		"chem_bonus": 6,
+		"fatigue": 28,
+		"desc": "傳說級魔鬼特訓！全隊體能、速度與攻擊極限突破",
+	},
+]
+
+# 球探等級 (1..3)
+const SCOUTS_DEF: Array = [
+	{
+		"level": 1,
+		"name": "本地球探・佐藤",
+		"hire_cost": 0,
+		"refresh_cost": 600,
+		"annual_fee": 1000,
+		"desc": "熟悉日本國內聯賽與高校潛力新星",
+	},
+	{
+		"level": 2,
+		"name": "全國名探・小林",
+		"hire_cost": 8000,
+		"refresh_cost": 1500,
+		"annual_fee": 2500,
+		"desc": "掌握全日本球界人脈，能發掘 J1 主力與傳奇土炮",
+	},
+	{
+		"level": 3,
+		"name": "世界名探・阿爾貝托",
+		"hire_cost": 22000,
+		"refresh_cost": 3200,
+		"annual_fee": 5000,
+		"desc": "足跡遍佈歐美南美，專尋世界巨星與創造球會超人",
+	},
+]
+
+# 球會贊助商
+const SPONSORS_DEF: Array = [
+	{
+		"id": "sega",
+		"name": "SEGA 互動娛樂",
+		"min_div": "J2",
+		"annual": 14000,
+		"win_bonus": 350,
+		"desc": "全力支持新興球會的遊戲巨頭，合約條件友善",
+	},
+	{
+		"id": "kowloon_bank",
+		"name": "九龍商業銀行",
+		"min_div": "J2",
+		"annual": 18000,
+		"win_bonus": 500,
+		"desc": "實力雄厚的本地金融集團，提供豐厚年度贊助費",
+	},
+	{
+		"id": "east_asia_air",
+		"name": "東亞航空",
+		"min_div": "J1",
+		"annual": 34000,
+		"win_bonus": 900,
+		"desc": "J1 聯賽專屬航空贊助商，高額年費與勝場獎金",
+	},
+	{
+		"id": "new_century",
+		"name": "新世紀重工",
+		"min_div": "J1",
+		"annual": 46000,
+		"win_bonus": 1300,
+		"desc": "頂級跨國財團，僅贊助站穩 J1 聯賽的豪門球會",
+	},
+]
+
+# J2 聯賽對手 (11 隊 + 玩家 = 12 隊)
+const J2_CLUBS: Array = [
+	{"id": "j2_sapporo", "name": "札幌紅鷹", "power": 57},
+	{"id": "j2_sendai", "name": "仙台黃金", "power": 56},
+	{"id": "j2_niigata", "name": "新潟天鵝", "power": 59},
+	{"id": "j2_omiya", "name": "大宮松鼠", "power": 55},
+	{"id": "j2_kawasaki", "name": "川崎藍鋒", "power": 61},
+	{"id": "j2_shonan", "name": "湘南綠波", "power": 54},
+	{"id": "j2_kofu", "name": "甲府疾風", "power": 52},
+	{"id": "j2_fukuoka", "name": "福岡黃蜂", "power": 58},
+	{"id": "j2_tosu", "name": "鳥栖沙岩", "power": 51},
+	{"id": "j2_oita", "name": "大分三神", "power": 60},
+	{"id": "j2_yokohama_fc", "name": "橫濱海鷗", "power": 53},
+]
+
+# J1 聯賽對手 (15 隊 + 玩家 = 16 隊)
+const J1_CLUBS: Array = [
+	{"id": "j1_kashima", "name": "鹿島常勝", "power": 78},
+	{"id": "j1_iwata", "name": "磐田天藍", "power": 80},
+	{"id": "j1_marinos", "name": "橫濱水手", "power": 77},
+	{"id": "j1_urawa", "name": "浦和紅鑽", "power": 75},
+	{"id": "j1_shimizu", "name": "清水心跳", "power": 74},
+	{"id": "j1_nagoya", "name": "名古屋鯨魚", "power": 73},
+	{"id": "j1_gamba", "name": "大阪飛腳", "power": 74},
+	{"id": "j1_cerezo", "name": "大阪櫻花", "power": 70},
+	{"id": "j1_kashiwa", "name": "柏雷素爾", "power": 71},
+	{"id": "j1_tokyo", "name": "東京藍紅", "power": 72},
+	{"id": "j1_hiroshima", "name": "廣島紫箭", "power": 69},
+	{"id": "j1_kobe", "name": "神戶勝利", "power": 68},
+	{"id": "j1_ichihara", "name": "市原傑夫", "power": 71},
+	{"id": "j1_verdy", "name": "東京綠茵", "power": 70},
+	{"id": "j1_kyoto", "name": "京都紫桑", "power": 67},
+]
+
+# 28 名創造球會 2002 經典傳奇與球星池 (橫跨 Tier 1..3)
+const LEGEND_POOL: Array = [
+	# --- Tier 1: 本地球探可發掘之日本實力派與新星 (8 名) ---
+	{"name": "柳澤敦", "pos": "FW", "nat": "日本", "age": 23, "growth": "普通", "personality": "冷靜", "style": "靈巧射手", "stats": [69, 36, 66, 68, 70, 64], "cap": [84, 48, 78, 82, 82, 78], "salary": 1800, "transfer_fee": 3600, "tier": 1},
+	{"name": "楢崎正剛", "pos": "GK", "nat": "日本", "age": 24, "growth": "晚成", "personality": "冷靜", "style": "穩健門神", "stats": [26, 72, 68, 48, 60, 70], "cap": [35, 88, 80, 60, 72, 85], "salary": 1900, "transfer_fee": 3800, "tier": 1},
+	{"name": "松田直樹", "pos": "DF", "nat": "日本", "age": 23, "growth": "普通", "personality": "熱血", "style": "鐵血中堅", "stats": [48, 72, 74, 56, 68, 66], "cap": [62, 86, 86, 68, 80, 82], "salary": 1800, "transfer_fee": 3500, "tier": 1},
+	{"name": "稻本潤一", "pos": "MF", "nat": "日本", "age": 21, "growth": "早熟", "personality": "努力", "style": "活力後腰", "stats": [60, 66, 76, 64, 68, 66], "cap": [74, 82, 90, 78, 80, 80], "salary": 1700, "transfer_fee": 3400, "tier": 1},
+	{"name": "高原直泰", "pos": "FW", "nat": "日本", "age": 21, "growth": "普通", "personality": "熱血", "style": "門前轟炸機", "stats": [71, 34, 68, 62, 72, 60], "cap": [86, 46, 80, 76, 84, 74], "salary": 1750, "transfer_fee": 3500, "tier": 1},
+	{"name": "宮本恒靖", "pos": "DF", "nat": "日本", "age": 23, "growth": "晚成", "personality": "冷靜", "style": "面具隊長", "stats": [40, 70, 68, 60, 62, 74], "cap": [52, 85, 80, 72, 74, 88], "salary": 1650, "transfer_fee": 3200, "tier": 1},
+	{"name": "遠藤保仁", "pos": "MF", "nat": "日本", "age": 20, "growth": "超晚成", "personality": "冷靜", "style": "節拍器中場", "stats": [58, 56, 70, 72, 58, 74], "cap": [74, 72, 84, 90, 70, 92], "salary": 1600, "transfer_fee": 3300, "tier": 1},
+	{"name": "福西崇史", "pos": "MF", "nat": "日本", "age": 24, "growth": "普通", "personality": "努力", "style": "空中霸王後腰", "stats": [62, 68, 74, 62, 64, 68], "cap": [76, 82, 86, 74, 76, 82], "salary": 1700, "transfer_fee": 3400, "tier": 1},
+
+	# --- Tier 2: 全國名探可發掘之日本國腳與傳奇名將 (8 名) ---
+	{"name": "東條英虎", "pos": "FW", "nat": "日本", "age": 19, "growth": "普通", "personality": "熱血", "style": "猛虎射手", "stats": [79, 38, 74, 72, 78, 66], "cap": [95, 50, 88, 86, 92, 82], "salary": 3400, "transfer_fee": 7800, "tier": 2},
+	{"name": "井原正巳", "pos": "DF", "nat": "日本", "age": 25, "growth": "晚成", "personality": "冷靜", "style": "亞洲之壁", "stats": [42, 82, 76, 62, 66, 82], "cap": [54, 94, 86, 74, 76, 94], "salary": 3600, "transfer_fee": 8200, "tier": 2},
+	{"name": "中山雅史", "pos": "FW", "nat": "日本", "age": 26, "growth": "晚成", "personality": "熱血", "style": "炎之射手", "stats": [81, 40, 84, 64, 76, 70], "cap": [93, 52, 95, 76, 86, 84], "salary": 3500, "transfer_fee": 7600, "tier": 2},
+	{"name": "小野伸二", "pos": "MF", "nat": "日本", "age": 20, "growth": "早熟", "personality": "天才", "style": "天才黃金腳", "stats": [72, 58, 72, 84, 74, 80], "cap": [86, 72, 84, 96, 84, 92], "salary": 3800, "transfer_fee": 8800, "tier": 2},
+	{"name": "中村俊輔", "pos": "MF", "nat": "日本", "age": 22, "growth": "晚成", "personality": "孤高", "style": "黃金左腳魔術師", "stats": [74, 48, 70, 86, 70, 80], "cap": [88, 60, 82, 97, 80, 92], "salary": 3900, "transfer_fee": 9000, "tier": 2},
+	{"name": "名波浩", "pos": "MF", "nat": "日本", "age": 24, "growth": "普通", "personality": "冷靜", "style": "左腳指揮官", "stats": [68, 56, 72, 82, 66, 82], "cap": [82, 70, 84, 93, 76, 94], "salary": 3300, "transfer_fee": 7400, "tier": 2},
+	{"name": "川口能活", "pos": "GK", "nat": "日本", "age": 24, "growth": "普通", "personality": "熱血", "style": "炎之門神", "stats": [28, 79, 74, 52, 72, 76], "cap": [36, 92, 86, 62, 84, 88], "salary": 3200, "transfer_fee": 7200, "tier": 2},
+	{"name": "中田英壽", "pos": "MF", "nat": "日本", "age": 22, "growth": "普通", "personality": "孤高", "style": "日本足球皇帝", "stats": [76, 64, 80, 82, 78, 84], "cap": [90, 78, 92, 94, 88, 95], "salary": 4500, "transfer_fee": 10500, "tier": 2},
+
+	# --- Tier 3: 世界名探專屬之創造球會神人與世界球星 (12 名) ---
+	{"name": "河本鬼茂", "pos": "FW", "nat": "日本", "age": 18, "growth": "普通", "personality": "熱血", "style": "傳說最強射手", "stats": [89, 44, 84, 84, 86, 82], "cap": [99, 60, 95, 96, 96, 94], "salary": 7200, "transfer_fee": 18500, "tier": 3},
+	{"name": "御廚親典", "pos": "DF", "nat": "日本", "age": 20, "growth": "晚成", "personality": "冷靜", "style": "神級鐵壁中堅", "stats": [50, 90, 84, 70, 76, 88], "cap": [64, 99, 94, 82, 86, 98], "salary": 6800, "transfer_fee": 16800, "tier": 3},
+	{"name": "透明男", "pos": "MF", "nat": "日本", "age": 21, "growth": "超晚成", "personality": "孤高", "style": "幽靈幻影中場", "stats": [78, 76, 86, 88, 88, 88], "cap": [92, 90, 96, 98, 98, 98], "salary": 6600, "transfer_fee": 16500, "tier": 3},
+	{"name": "阿爾幹丘瓦", "pos": "MF", "nat": "阿根廷", "age": 21, "growth": "晚成", "personality": "天才", "style": "創世魔術師", "stats": [84, 62, 82, 92, 84, 90], "cap": [96, 76, 92, 99, 94, 98], "salary": 7500, "transfer_fee": 19000, "tier": 3},
+	{"name": "圖托", "pos": "FW", "nat": "意大利", "age": 23, "growth": "普通", "personality": "自信", "style": "羅馬王子", "stats": [86, 48, 80, 90, 82, 86], "cap": [96, 60, 90, 98, 90, 96], "salary": 7200, "transfer_fee": 18000, "tier": 3},
+	{"name": "羅納度", "pos": "FW", "nat": "巴西", "age": 23, "growth": "早熟", "personality": "天才", "style": "外星人現象", "stats": [92, 38, 80, 92, 94, 80], "cap": [99, 50, 90, 99, 99, 90], "salary": 8500, "transfer_fee": 22000, "tier": 3},
+	{"name": "卡洛斯", "pos": "DF", "nat": "巴西", "age": 24, "growth": "普通", "personality": "熱血", "style": "惡魔左腳重砲", "stats": [78, 82, 90, 80, 94, 78], "cap": [90, 92, 98, 90, 99, 88], "salary": 7400, "transfer_fee": 18500, "tier": 3},
+	{"name": "施丹", "pos": "MF", "nat": "法國", "age": 25, "growth": "晚成", "personality": "天才", "style": "藝術中場大師", "stats": [82, 62, 82, 94, 78, 92], "cap": [94, 74, 92, 99, 88, 99], "salary": 8200, "transfer_fee": 21000, "tier": 3},
+	{"name": "簡尼", "pos": "GK", "nat": "德國", "age": 26, "growth": "晚成", "personality": "熱血", "style": "獅王守護神", "stats": [30, 92, 84, 58, 76, 90], "cap": [38, 99, 94, 68, 86, 98], "salary": 7400, "transfer_fee": 18000, "tier": 3},
+	{"name": "馬甸尼", "pos": "DF", "nat": "意大利", "age": 26, "growth": "超晚成", "personality": "冷靜", "style": "紅黑傳奇後衛", "stats": [56, 92, 86, 76, 82, 92], "cap": [68, 99, 95, 86, 90, 99], "salary": 7800, "transfer_fee": 19500, "tier": 3},
+	{"name": "巴迪斯圖達", "pos": "FW", "nat": "阿根廷", "age": 25, "growth": "普通", "personality": "熱血", "style": "戰神重砲手", "stats": [90, 42, 84, 78, 84, 78], "cap": [99, 54, 94, 88, 92, 88], "salary": 7600, "transfer_fee": 19000, "tier": 3},
+	{"name": "柏金", "pos": "FW", "nat": "荷蘭", "age": 25, "growth": "晚成", "personality": "冷靜", "style": "冰王子前鋒", "stats": [85, 44, 76, 92, 80, 88], "cap": [96, 56, 86, 99, 88, 96], "salary": 7200, "transfer_fee": 17800, "tier": 3},
+]
+
+# 球會核心狀態欄位
+var club_name: String = "九龍FC"
+var hometown: String = "九龍城"
+var kit_color: Color = Color("#0055cc")
+var division: String = "J2"
+var year: int = 1
+var month: int = 1
+var half: int = 0
+var funds: int = 35000
+var fans: int = 4500
+var ticket_price: int = 2200
+var formation: String = "4-4-2"
+var mentality: String = "balanced"
+var press: String = "medium"
+var training_menu: String = "balanced"
+var camp_done_month: int = 0
+var scout_level: int = 1
+var sponsor: Dictionary = {}
+var facilities: Dictionary = {
+	"stadium": 0,
+	"turf": 0,
+	"clubhouse": 0,
+	"gym": 0,
+	"medical": 0,
+	"youth": 0,
+	"shop": 0,
+}
+var squad: Array[Dictionary] = []
+var scout_list: Array[Dictionary] = []
+var league_table: Array[Dictionary] = []
+var fixtures: Array[Dictionary] = []
+var trophies: Array[String] = []
+var ledger: Array[Dictionary] = []
+var secretary_msg: String = ""
+
+var _next_player_id: int = 100
+var _next_fixture_id: int = 1
+
+
+func init_new_game(
+	p_club_name: String,
+	p_hometown: String,
+	p_kit_hex: String,
+	p_edit_name: String,
+	p_edit_pos: String,
+	p_edit_growth: String
+) -> void:
+	var clean_name: String = p_club_name.strip_edges()
+	club_name = clean_name if clean_name != "" else "九龍FC"
+	var clean_town: String = p_hometown.strip_edges()
+	hometown = clean_town if clean_town != "" else "九龍城"
+	if Color.html_is_valid(p_kit_hex):
+		kit_color = Color.html(p_kit_hex)
+	else:
+		kit_color = Color("#0055cc")
+
+	division = "J2"
+	year = 1
+	month = 1
+	half = 0
+	funds = 35000
+	fans = 4500
+	ticket_price = 2200
+	formation = "4-4-2"
+	mentality = "balanced"
+	press = "medium"
+	training_menu = "balanced"
+	camp_done_month = 0
+	scout_level = 1
+	sponsor = (SPONSORS_DEF[0] as Dictionary).duplicate(true)
+	facilities = {
+		"stadium": 0,
+		"turf": 0,
+		"clubhouse": 0,
+		"gym": 0,
+		"medical": 0,
+		"youth": 0,
+		"shop": 0,
+	}
+	squad.clear()
+	scout_list.clear()
+	league_table.clear()
+	fixtures.clear()
+	trophies.clear()
+	ledger.clear()
+	_next_player_id = 100
+	_next_fixture_id = 1
+
+	_build_starter_squad()
+
+	var clean_edit: String = p_edit_name.strip_edges()
+	var edit_id: int = -1
+	if clean_edit != "":
+		var valid_pos: String = p_edit_pos if p_edit_pos in ["GK", "DF", "MF", "FW"] else "FW"
+		var valid_growth: String = p_edit_growth if p_edit_growth in ["早熟", "普通", "晚成", "超晚成"] else "普通"
+		var edit_player: Dictionary = _make_edit_player(clean_edit, valid_pos, valid_growth)
+		edit_id = int(edit_player["id"])
+		squad.append(edit_player)
+
+	_init_all_chemistry()
+	auto_pick_best_xi()
+
+	# 確保自創 Edits 球員 (エディット選手) 直接進入正選 11 人陣容
+	if edit_id != -1:
+		var edit_idx: int = _find_squad_index(edit_id)
+		if edit_idx >= 11:
+			var edit_pos_str: String = String(squad[edit_idx]["pos"])
+			var target_slot: int = _find_slot_for_role(edit_pos_str)
+			if target_slot >= 0 and target_slot < 11:
+				swap_squad(edit_idx, target_slot)
+
+	_build_season_schedule()
+	refresh_scout_list(false)
+	_record_ledger("球會創立資本金", 35000)
+	secretary_msg = "歡迎出任 %s 球會代表！1 月是冬訓集訓營的黃金時機，請先檢視陣容並準備進軍 J2 聯賽！" % club_name
+
+
+func _build_starter_squad() -> void:
+	# 15 名開局主力與後備班底 (2 GK, 5 DF, 5 MF, 3 FW)
+	var starters: Array = [
+		{"name": "佐佐木健", "pos": "GK", "nat": "日本", "age": 24, "growth": "普通", "personality": "冷靜", "style": "穩健守門員", "stats": [24, 56, 56, 40, 50, 54], "cap": [34, 72, 70, 52, 62, 70], "salary": 700},
+		{"name": "高橋誠", "pos": "DF", "nat": "日本", "age": 25, "growth": "普通", "personality": "努力", "style": "邊路防守者", "stats": [40, 56, 60, 48, 56, 54], "cap": [54, 70, 74, 60, 68, 68], "salary": 680},
+		{"name": "山本拓也", "pos": "DF", "nat": "日本", "age": 26, "growth": "晚成", "personality": "冷靜", "style": "攔截型中堅", "stats": [36, 58, 58, 44, 50, 58], "cap": [48, 74, 72, 56, 62, 74], "salary": 750},
+		{"name": "鈴木大輔", "pos": "DF", "nat": "日本", "age": 23, "growth": "普通", "personality": "熱血", "style": "硬漢中堅", "stats": [38, 57, 62, 42, 52, 54], "cap": [50, 74, 76, 54, 64, 68], "salary": 700},
+		{"name": "伊藤翔", "pos": "DF", "nat": "日本", "age": 22, "growth": "早熟", "personality": "努力", "style": "進攻邊衛", "stats": [46, 54, 62, 52, 60, 50], "cap": [60, 68, 76, 66, 72, 64], "salary": 650},
+		{"name": "渡邊亮", "pos": "MF", "nat": "日本", "age": 24, "growth": "普通", "personality": "努力", "style": "邊路快翼", "stats": [54, 44, 62, 56, 62, 52], "cap": [68, 58, 76, 72, 76, 66], "salary": 720},
+		{"name": "中村健太", "pos": "MF", "nat": "日本", "age": 25, "growth": "普通", "personality": "冷靜", "style": "中場調度者", "stats": [52, 50, 60, 58, 52, 60], "cap": [66, 64, 74, 74, 64, 76], "salary": 780},
+		{"name": "小林翼", "pos": "MF", "nat": "日本", "age": 21, "growth": "晚成", "personality": "熱血", "style": "全能中場", "stats": [54, 52, 64, 56, 58, 56], "cap": [70, 68, 80, 74, 72, 74], "salary": 680},
+		{"name": "加藤剛", "pos": "MF", "nat": "日本", "age": 26, "growth": "普通", "personality": "冷靜", "style": "掃蕩型後腰", "stats": [44, 58, 64, 50, 52, 58], "cap": [56, 72, 76, 64, 64, 72], "salary": 720},
+		{"name": "吉田直人", "pos": "FW", "nat": "日本", "age": 24, "growth": "普通", "personality": "熱血", "style": "禁區搶點手", "stats": [60, 32, 58, 54, 58, 52], "cap": [76, 44, 72, 68, 72, 66], "salary": 800},
+		{"name": "陳志豪", "pos": "FW", "nat": "香港", "age": 22, "growth": "普通", "personality": "自信", "style": "快馬前鋒", "stats": [58, 30, 60, 56, 64, 50], "cap": [76, 42, 74, 72, 78, 66], "salary": 740},
+		{"name": "山田哲也", "pos": "GK", "nat": "日本", "age": 20, "growth": "晚成", "personality": "努力", "style": "潛力門將", "stats": [20, 48, 52, 36, 48, 46], "cap": [30, 70, 68, 48, 62, 68], "salary": 480},
+		{"name": "田中海斗", "pos": "DF", "nat": "日本", "age": 20, "growth": "晚成", "personality": "努力", "style": "年輕後衛", "stats": [34, 50, 56, 44, 54, 48], "cap": [48, 72, 74, 58, 68, 68], "salary": 500},
+		{"name": "齋藤陸", "pos": "MF", "nat": "日本", "age": 19, "growth": "超晚成", "personality": "天才", "style": "靈氣新星", "stats": [48, 42, 54, 56, 56, 52], "cap": [72, 60, 74, 80, 74, 76], "salary": 520},
+		{"name": "清水蓮", "pos": "FW", "nat": "日本", "age": 21, "growth": "早熟", "personality": "熱血", "style": "衝鋒替補", "stats": [54, 28, 56, 50, 60, 46], "cap": [70, 40, 70, 64, 74, 60], "salary": 540},
+	]
+	for item: Variant in starters:
+		var d: Dictionary = item as Dictionary
+		squad.append(_create_player_dict(
+			String(d["name"]),
+			String(d["pos"]),
+			String(d["nat"]),
+			int(d["age"]),
+			String(d["growth"]),
+			String(d["personality"]),
+			String(d["style"]),
+			d["stats"] as Array,
+			d["cap"] as Array,
+			int(d["salary"]),
+			2,
+			false
+		))
+
+
+func _make_edit_player(p_name: String, p_pos: String, p_growth: String) -> Dictionary:
+	var base_stats: Array = [66, 42, 68, 66, 70, 64]
+	var base_cap: Array = [94, 62, 90, 92, 92, 88]
+	var style_str: String = "球會象徵射手"
+	if p_pos == "GK":
+		base_stats = [28, 68, 66, 50, 62, 68]
+		base_cap = [42, 95, 88, 66, 82, 94]
+		style_str = "球會傳奇門神"
+	elif p_pos == "DF":
+		base_stats = [46, 68, 70, 56, 64, 66]
+		base_cap = [66, 95, 92, 76, 84, 92]
+		style_str = "球會鐵血中堅"
+	elif p_pos == "MF":
+		base_stats = [62, 58, 70, 70, 66, 68]
+		base_cap = [86, 80, 92, 95, 86, 94]
+		style_str = "球會核心指揮官"
+
+	return _create_player_dict(
+		p_name, p_pos, "香港", 18, p_growth, "熱血", style_str,
+		base_stats, base_cap, 900, 3, true
+	)
+
+
+func _create_player_dict(
+	p_name: String,
+	p_pos: String,
+	p_nat: String,
+	p_age: int,
+	p_growth: String,
+	p_personality: String,
+	p_style: String,
+	p_stats: Array,
+	p_cap: Array,
+	p_salary: int,
+	p_years: int,
+	p_is_edit: bool,
+	p_transfer_fee: int = 0,
+	p_tier: int = 1
+) -> Dictionary:
+	var pid: int = _next_player_id
+	_next_player_id += 1
+	var stats_copy: Array = []
+	var cap_copy: Array = []
+	for i: int in range(6):
+		stats_copy.append(clampi(int(p_stats[i]), 1, 99))
+		cap_copy.append(clampi(int(p_cap[i]), int(p_stats[i]), 99))
+	return {
+		"id": pid,
+		"name": p_name,
+		"pos": p_pos,
+		"nat": p_nat,
+		"age": p_age,
+		"growth": p_growth,
+		"personality": p_personality,
+		"style": p_style,
+		"stats": stats_copy,
+		"cap": cap_copy,
+		"cond": randi_range(62, 84),
+		"fatigue": randi_range(4, 14),
+		"salary": p_salary,
+		"contract_years": p_years,
+		"goals": 0,
+		"assists": 0,
+		"apps": 0,
+		"study_left": 0,
+		"study_dest": "",
+		"study_bonus": [0, 0, 0, 0, 0, 0],
+		"injured_left": 0,
+		"is_edit": p_is_edit,
+		"chem": {},
+		"transfer_fee": p_transfer_fee,
+		"tier": p_tier,
+	}
+
+
+func _init_all_chemistry() -> void:
+	for i: int in range(squad.size()):
+		var pi: Dictionary = squad[i]
+		var chem_i: Dictionary = pi["chem"] as Dictionary
+		for j: int in range(squad.size()):
+			if i == j:
+				continue
+			var pj: Dictionary = squad[j]
+			var key_j: String = str(int(pj["id"]))
+			if not chem_i.has(key_j):
+				var base_val: int = _calc_base_chem(pi, pj)
+				chem_i[key_j] = base_val
+				var chem_j: Dictionary = pj["chem"] as Dictionary
+				chem_j[str(int(pi["id"]))] = base_val
+
+
+func _calc_base_chem(a: Dictionary, b: Dictionary) -> int:
+	var base: int = 44
+	var pa: String = String(a.get("personality", "普通"))
+	var pb: String = String(b.get("personality", "普通"))
+	if pa == pb:
+		base += 8
+	elif (pa == "熱血" and pb == "努力") or (pa == "努力" and pb == "熱血"):
+		base += 10
+	elif (pa == "冷靜" and pb == "天才") or (pa == "天才" and pb == "冷靜"):
+		base += 8
+	elif pa == "孤高" or pb == "孤高":
+		base -= 8
+	if String(a.get("nat", "")) == String(b.get("nat", "")):
+		base += 4
+	return clampi(base + randi_range(-4, 6), 20, 75)
+
+
+static func format_yen(man_yen: int) -> String:
+	var sign_str: String = "-" if man_yen < 0 else ""
+	var abs_val: int = absi(man_yen)
+	if abs_val >= 10000:
+		var oku: int = abs_val / 10000
+		var rem: int = abs_val % 10000
+		if rem == 0:
+			return "%s%d億円" % [sign_str, oku]
+		return "%s%d億%d萬円" % [sign_str, oku, rem]
+	return "%s%d萬円" % [sign_str, abs_val]
+
+
+static func calc_overall(p: Dictionary) -> int:
+	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	if st.size() < 6:
+		return 50
+	var atk: float = float(st[0])
+	var def_v: float = float(st[1])
+	var sta: float = float(st[2])
+	var tec: float = float(st[3])
+	var spd: float = float(st[4])
+	var tac: float = float(st[5])
+	var pos: String = String(p.get("pos", "MF"))
+	var score: float = 0.0
+	if pos == "GK":
+		score = def_v * 0.42 + tac * 0.24 + sta * 0.14 + spd * 0.10 + tec * 0.06 + atk * 0.04
+	elif pos == "DF":
+		score = def_v * 0.36 + tac * 0.22 + sta * 0.16 + spd * 0.12 + tec * 0.08 + atk * 0.06
+	elif pos == "FW":
+		score = atk * 0.38 + spd * 0.20 + tec * 0.18 + sta * 0.10 + tac * 0.08 + def_v * 0.06
+	else:
+		score = tec * 0.26 + tac * 0.24 + sta * 0.18 + atk * 0.12 + def_v * 0.10 + spd * 0.10
+	return clampi(int(round(score)), 1, 99)
+
+
+static func get_sega_comment(ovr: int) -> Dictionary:
+	if ovr >= 88:
+		return {"text": "屈指可數的世界頂尖超人！足以名留足球史冊", "color": Color("#ff55bb")}
+	elif ovr >= 80:
+		return {"text": "世界級巨星！在歐洲豪門亦是絕對核心", "color": Color("#ffaa22")}
+	elif ovr >= 72:
+		return {"text": "日本球界屈指可數的頂級名將，國家隊主力", "color": Color("#ffdd33")}
+	elif ovr >= 64:
+		return {"text": "在 J1 聯賽也能獨當一面的優秀先發球員", "color": Color("#55ee77")}
+	elif ovr >= 56:
+		return {"text": "穩健實用的聯賽主力戰力，值得悉心栽培", "color": Color("#55ccff")}
+	elif ovr >= 48:
+		return {"text": "在 J2 聯賽尚堪一用，仍有不小成長空間", "color": Color("#ccd4e0")}
+	return {"text": "目前實力仍待磨練，需要透過實戰累積經驗", "color": Color("#8899aa")}
+
+
+static func get_cond_tag(cond: int) -> String:
+	if cond >= 85:
+		return "絕好調"
+	elif cond >= 65:
+		return "好調"
+	elif cond >= 40:
+		return "普通"
+	return "不調"
+
+
+func get_stadium_capacity() -> int:
+	var lv: int = clampi(int(facilities.get("stadium", 0)), 0, 3)
+	var def: Dictionary = FACILITIES_DEF[0] as Dictionary
+	var caps: Array = def["cap"] as Array
+	return int(caps[lv])
+
+
+func get_date_text() -> String:
+	var half_str: String = "前半" if half == 0 else "後半"
+	return "第 %d 年 %d 月 %s" % [year, month, half_str]
+
+
+func get_player_by_id(pid: int) -> Dictionary:
+	for p: Dictionary in squad:
+		if int(p["id"]) == pid:
+			return p
+	return {}
+
+
+func get_team_power() -> int:
+	var count: int = mini(11, squad.size())
+	if count == 0:
+		return 30
+	var slots: Array = _get_formation_slots()
+	var total: float = 0.0
+	for i: int in range(count):
+		var p: Dictionary = squad[i]
+		var ovr: float = float(calc_overall(p))
+		var role: String = String((slots[i] as Dictionary)["role"])
+		if String(p["pos"]) != role:
+			ovr *= 0.80
+		if int(p["study_left"]) > 0 or int(p["injured_left"]) > 0:
+			ovr *= 0.55
+		var cond_mod: float = (float(int(p["cond"])) - 60.0) * 0.08
+		var fat_pen: float = float(int(p["fatigue"])) * 0.09
+		total += maxf(15.0, ovr + cond_mod - fat_pen)
+	var avg_pwr: float = total / float(count)
+	var chem_bonus: float = (get_avg_starter_chem() - 50.0) * 0.14
+	var facility_bonus: float = float(int(facilities.get("clubhouse", 0))) * 0.6
+	return clampi(int(round(avg_pwr + chem_bonus + facility_bonus)), 1, 99)
+
+
+func get_avg_starter_chem() -> float:
+	var count: int = mini(11, squad.size())
+	if count <= 1:
+		return 50.0
+	var sum_val: float = 0.0
+	var pairs: int = 0
+	for i: int in range(count):
+		var pi: Dictionary = squad[i]
+		var chem_i: Dictionary = pi.get("chem", {}) as Dictionary
+		for j: int in range(i + 1, count):
+			var pj: Dictionary = squad[j]
+			var key_j: String = str(int(pj["id"]))
+			sum_val += float(int(chem_i.get(key_j, 42)))
+			pairs += 1
+	if pairs == 0:
+		return 50.0
+	return sum_val / float(pairs)
+
+
+func get_sorted_table() -> Array[Dictionary]:
+	var copy: Array[Dictionary] = []
+	for row: Dictionary in league_table:
+		copy.append(row)
+	copy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = int(a["pts"])
+		var pb: int = int(b["pts"])
+		if pa != pb:
+			return pa > pb
+		var gda: int = int(a["gf"]) - int(a["ga"])
+		var gdb: int = int(b["gf"]) - int(b["ga"])
+		if gda != gdb:
+			return gda > gdb
+		var gfa: int = int(a["gf"])
+		var gfb: int = int(b["gf"])
+		if gfa != gfb:
+			return gfa > gfb
+		return String(a["name"]) < String(b["name"])
+	)
+	return copy
+
+
+func get_player_rank() -> int:
+	var sorted_tbl: Array[Dictionary] = get_sorted_table()
+	for i: int in range(sorted_tbl.size()):
+		if bool(sorted_tbl[i].get("is_player", false)):
+			return i + 1
+	return sorted_tbl.size()
+
+
+func get_current_fixture() -> Dictionary:
+	for f: Dictionary in fixtures:
+		if not bool(f["played"]) and int(f["month"]) == month and int(f["half"]) == half:
+			return f
+	return {}
+
+
+func get_next_fixture() -> Dictionary:
+	var cur_tick: int = month * 2 + half
+	var best: Dictionary = {}
+	var best_tick: int = 9999
+	for f: Dictionary in fixtures:
+		if bool(f["played"]):
+			continue
+		var f_tick: int = int(f["month"]) * 2 + int(f["half"])
+		if f_tick >= cur_tick and f_tick < best_tick:
+			best_tick = f_tick
+			best = f
+	return best
+
+
+func swap_squad(idx_a: int, idx_b: int) -> void:
+	if idx_a < 0 or idx_b < 0 or idx_a >= squad.size() or idx_b >= squad.size() or idx_a == idx_b:
+		return
+	var tmp: Dictionary = squad[idx_a]
+	squad[idx_a] = squad[idx_b]
+	squad[idx_b] = tmp
+
+
+func auto_pick_best_xi() -> void:
+	if squad.is_empty():
+		return
+	var slots: Array = _get_formation_slots()
+	var remaining: Array[Dictionary] = []
+	for p: Dictionary in squad:
+		remaining.append(p)
+
+	var picked: Array[Dictionary] = []
+	for i: int in range(mini(11, slots.size())):
+		if remaining.is_empty():
+			break
+		var role: String = String((slots[i] as Dictionary)["role"])
+		var best_idx: int = 0
+		var best_score: float = -99999.0
+		for j: int in range(remaining.size()):
+			var cand: Dictionary = remaining[j]
+			var s: float = _score_player_for_role(cand, role)
+			if s > best_score:
+				best_score = s
+				best_idx = j
+		picked.append(remaining[best_idx])
+		remaining.remove_at(best_idx)
+
+	# 後備席依綜合能力排序 (健康可用者優先)
+	remaining.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var avail_a: int = 0 if (int(a["study_left"]) > 0 or int(a["injured_left"]) > 0) else 1
+		var avail_b: int = 0 if (int(b["study_left"]) > 0 or int(b["injured_left"]) > 0) else 1
+		if avail_a != avail_b:
+			return avail_a > avail_b
+		return calc_overall(a) > calc_overall(b)
+	)
+
+	squad.clear()
+	for p: Dictionary in picked:
+		squad.append(p)
+	for p: Dictionary in remaining:
+		squad.append(p)
+
+
+func _score_player_for_role(p: Dictionary, role: String) -> float:
+	var ovr: float = float(calc_overall(p))
+	var pos: String = String(p["pos"])
+	var score: float = ovr
+	if pos == role:
+		score += 32.0
+	elif role == "GK" or pos == "GK":
+		score -= 40.0
+	else:
+		score -= 10.0
+	score += (float(int(p["cond"])) - 50.0) * 0.12
+	score -= float(int(p["fatigue"])) * 0.22
+	if int(p["study_left"]) > 0:
+		score -= 200.0
+	if int(p["injured_left"]) > 0:
+		score -= 180.0
+	return score
+
+
+func send_study_abroad(player_id: int, dest_id: String) -> Dictionary:
+	var idx: int = _find_squad_index(player_id)
+	if idx == -1:
+		return {"ok": false, "msg": "找不到指定球員。"}
+	var p: Dictionary = squad[idx]
+	if int(p["study_left"]) > 0:
+		return {"ok": false, "msg": "%s 正在海外留學中。" % String(p["name"])}
+	if int(p["injured_left"]) > 0:
+		return {"ok": false, "msg": "%s 目前受傷中，無法出發留學。" % String(p["name"])}
+
+	# 確保留學後至少仍有 11 名健康可用球員
+	var avail_count: int = 0
+	for sp: Dictionary in squad:
+		if int(sp["study_left"]) == 0 and int(sp["injured_left"]) == 0:
+			avail_count += 1
+	if avail_count <= 11:
+		return {"ok": false, "msg": "可用球員不足 12 人，暫時無法派出海外留學！"}
+
+	var dest: Dictionary = {}
+	for d: Variant in STUDY_DESTS:
+		var dd: Dictionary = d as Dictionary
+		if String(dd["id"]) == dest_id:
+			dest = dd
+			break
+	if dest.is_empty():
+		return {"ok": false, "msg": "無效的留學地點。"}
+
+	var cost: int = int(dest["cost"])
+	if funds < cost:
+		return {"ok": false, "msg": "球會資金不足！需要 %s。" % format_yen(cost)}
+
+	funds -= cost
+	var dest_name: String = String(dest["name"])
+	var dur: int = int(dest["duration"])
+	var bonus_arr: Array = (dest["bonus"] as Array).duplicate()
+	p["study_left"] = dur
+	p["study_dest"] = dest_name
+	p["study_bonus"] = bonus_arr
+	_record_ledger("海外留學：%s (%s)" % [String(p["name"]), dest_name], -cost)
+
+	# 若該球員原在正選 11 人，自動與後備席最佳可用人選互換
+	if idx < 11:
+		var best_bench: int = -1
+		var best_sc: float = -99999.0
+		var role: String = String((_get_formation_slots()[idx] as Dictionary)["role"])
+		for b: int in range(11, squad.size()):
+			var bp: Dictionary = squad[b]
+			if int(bp["study_left"]) > 0 or int(bp["injured_left"]) > 0:
+				continue
+			var sc: float = _score_player_for_role(bp, role)
+			if sc > best_sc:
+				best_sc = sc
+				best_bench = b
+		if best_bench != -1:
+			swap_squad(idx, best_bench)
+
+	var msg: String = "%s 已啟程前往 %s 進行 6 個月海外修業！歸隊後將大幅蛻變。" % [String(p["name"]), dest_name]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func run_camp(camp_id: String) -> Dictionary:
+	if month != 1 and month != 7:
+		return {"ok": false, "msg": "集訓營僅於 1 月及 7 月開放舉辦！"}
+	if camp_done_month == month:
+		return {"ok": false, "msg": "本月已完成集訓營，請靜待下次集訓期。"}
+
+	var camp: Dictionary = {}
+	for c: Variant in CAMPS_DEF:
+		var cd: Dictionary = c as Dictionary
+		if String(cd["id"]) == camp_id:
+			camp = cd
+			break
+	if camp.is_empty():
+		return {"ok": false, "msg": "無效的集訓營選項。"}
+
+	var cost: int = int(camp["cost"])
+	if funds < cost:
+		return {"ok": false, "msg": "資金不足！舉辦 %s 需要 %s。" % [String(camp["name"]), format_yen(cost)]}
+
+	funds -= cost
+	camp_done_month = month
+	_record_ledger("球會集訓營：%s" % String(camp["name"]), -cost)
+
+	var bonuses: Array = camp["stats_bonus"] as Array
+	var chem_add: int = int(camp["chem_bonus"])
+	var fat_add: int = maxi(4, int(camp["fatigue"]) - int(facilities.get("medical", 0)) * 3)
+	var gym_lv: int = int(facilities.get("gym", 0))
+	var active_ids: Array[int] = []
+
+	for p: Dictionary in squad:
+		if int(p["study_left"]) > 0 or int(p["injured_left"]) > 0:
+			continue
+		active_ids.append(int(p["id"]))
+		var st: Array = p["stats"] as Array
+		var cp: Array = p["cap"] as Array
+		for k: int in range(6):
+			var gain: int = int(bonuses[k]) + (1 if (gym_lv >= 2 and randf() < 0.35) else 0)
+			st[k] = mini(int(cp[k]), int(st[k]) + gain)
+		p["fatigue"] = clampi(int(p["fatigue"]) + fat_add, 0, 100)
+		p["cond"] = clampi(int(p["cond"]) + 6, 0, 100)
+
+	# 增進參訓隊友彼此連攜
+	for i: int in range(active_ids.size()):
+		var pi: Dictionary = get_player_by_id(active_ids[i])
+		var ci: Dictionary = pi["chem"] as Dictionary
+		for j: int in range(i + 1, active_ids.size()):
+			var pj: Dictionary = get_player_by_id(active_ids[j])
+			var cj: Dictionary = pj["chem"] as Dictionary
+			var ki: String = str(active_ids[i])
+			var kj: String = str(active_ids[j])
+			var cur_val: int = int(ci.get(kj, 44))
+			var nxt_val: int = clampi(cur_val + chem_add, 0, 100)
+			ci[kj] = nxt_val
+			cj[ki] = nxt_val
+
+	var msg: String = "全隊圓滿結束「%s」！球員能力與連攜大幅提升！" % String(camp["name"])
+	secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func hire_scout(target_level: int) -> Dictionary:
+	if target_level < 1 or target_level > SCOUTS_DEF.size():
+		return {"ok": false, "msg": "無效的球探等級。"}
+	if target_level <= scout_level:
+		return {"ok": false, "msg": "目前球探等級已達標或更高。"}
+
+	var def: Dictionary = SCOUTS_DEF[target_level - 1] as Dictionary
+	var cost: int = int(def["hire_cost"])
+	if funds < cost:
+		return {"ok": false, "msg": "資金不足！聘請 %s 需要 %s。" % [String(def["name"]), format_yen(cost)]}
+
+	funds -= cost
+	scout_level = target_level
+	_record_ledger("聘請球探：%s" % String(def["name"]), -cost)
+	refresh_scout_list(false)
+	var msg: String = "成功延攬「%s」加盟！已立即更新高素質球探名單。" % String(def["name"])
+	secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func refresh_scout_list(paid: bool = false) -> Dictionary:
+	var sdef: Dictionary = SCOUTS_DEF[clampi(scout_level - 1, 0, SCOUTS_DEF.size() - 1)] as Dictionary
+	if paid:
+		var cost: int = int(sdef["refresh_cost"])
+		if funds < cost:
+			return {"ok": false, "msg": "資金不足！重新搜羅名單需要 %s。" % format_yen(cost)}
+		funds -= cost
+		_record_ledger("球探調查費：%s" % String(sdef["name"]), -cost)
+
+	# 排除已在隊中的同名球員
+	var owned_names: Dictionary = {}
+	for sp: Dictionary in squad:
+		owned_names[String(sp["name"])] = true
+
+	var t1: Array[Dictionary] = []
+	var t2: Array[Dictionary] = []
+	var t3: Array[Dictionary] = []
+	for item: Variant in LEGEND_POOL:
+		var ld: Dictionary = item as Dictionary
+		if owned_names.has(String(ld["name"])):
+			continue
+		var tier: int = int(ld["tier"])
+		if tier == 1:
+			t1.append(ld)
+		elif tier == 2:
+			t2.append(ld)
+		else:
+			t3.append(ld)
+
+	t1.shuffle()
+	t2.shuffle()
+	t3.shuffle()
+
+	scout_list.clear()
+	var youth_lv: int = int(facilities.get("youth", 0))
+	var slots_target: int = 6
+
+	# 依球探等級決定抽中各 Tier 比例
+	for i: int in range(slots_target):
+		var chosen: Dictionary = {}
+		var roll: float = randf()
+		if scout_level == 1:
+			if roll < 0.25 + float(youth_lv) * 0.06 and not t2.is_empty():
+				chosen = t2.pop_back()
+			elif not t1.is_empty():
+				chosen = t1.pop_back()
+			elif not t2.is_empty():
+				chosen = t2.pop_back()
+		elif scout_level == 2:
+			if roll < 0.28 + float(youth_lv) * 0.06 and not t3.is_empty():
+				chosen = t3.pop_back()
+			elif roll < 0.80 and not t2.is_empty():
+				chosen = t2.pop_back()
+			elif not t1.is_empty():
+				chosen = t1.pop_back()
+			elif not t3.is_empty():
+				chosen = t3.pop_back()
+		else:
+			if roll < 0.72 and not t3.is_empty():
+				chosen = t3.pop_back()
+			elif not t2.is_empty():
+				chosen = t2.pop_back()
+			elif not t3.is_empty():
+				chosen = t3.pop_back()
+			elif not t1.is_empty():
+				chosen = t1.pop_back()
+
+		if not chosen.is_empty():
+			var p: Dictionary = _create_player_dict(
+				String(chosen["name"]),
+				String(chosen["pos"]),
+				String(chosen["nat"]),
+				int(chosen["age"]),
+				String(chosen["growth"]),
+				String(chosen["personality"]),
+				String(chosen["style"]),
+				chosen["stats"] as Array,
+				chosen["cap"] as Array,
+				int(chosen["salary"]),
+				2,
+				false,
+				int(chosen["transfer_fee"]),
+				int(chosen["tier"])
+			)
+			scout_list.append(p)
+		else:
+			scout_list.append(_generate_procedural_prospect(scout_level, youth_lv))
+
+	var msg: String = "%s 帶回了最新 %d 名推薦球員名單！" % [String(sdef["name"]), scout_list.size()]
+	if paid:
+		secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func _generate_procedural_prospect(s_lv: int, y_lv: int) -> Dictionary:
+	var surnames: Array[String] = ["森本", "藤田", "大塚", "原口", "長谷川", "石井", "岡崎", "三浦", "武藤", "柴崎", "阿部", "內田"]
+	var given_names: Array[String] = ["悠人", "颯太", "陽向", "湊", "大翔", "蓮", "陸斗", "健司", "拓海", "直樹"]
+	var positions: Array[String] = ["GK", "DF", "MF", "FW"]
+	var growths: Array[String] = ["早熟", "普通", "晚成", "超晚成"]
+	var pers: Array[String] = ["熱血", "冷靜", "努力", "天才", "自信"]
+
+	var p_name: String = "%s%s" % [surnames[randi() % surnames.size()], given_names[randi() % given_names.size()]]
+	var p_pos: String = positions[randi() % positions.size()]
+	var p_growth: String = growths[randi() % growths.size()]
+	var p_pers: String = pers[randi() % pers.size()]
+	var base: int = 50 + s_lv * 7 + y_lv * 2 + randi_range(-3, 5)
+	var st: Array = []
+	var cp: Array = []
+	for k: int in range(6):
+		var v: int = clampi(base + randi_range(-8, 10), 30, 82)
+		if p_pos == "GK" and k == 0:
+			v = clampi(v - 25, 20, 45)
+		st.append(v)
+		cp.append(clampi(v + randi_range(12, 24), v, 95))
+	var sal: int = clampi(600 + s_lv * 750 + randi_range(0, 500), 600, 4500)
+	var fee: int = sal * 2
+	return _create_player_dict(
+		p_name, p_pos, "日本", randi_range(18, 22), p_growth, p_pers, "青訓潛力新星",
+		st, cp, sal, 2, false, fee, s_lv
+	)
+
+
+func negotiate_offer(
+	player: Dictionary,
+	is_renewal: bool,
+	offer_salary: int,
+	years: int,
+	round_num: int
+) -> Dictionary:
+	var clean_years: int = clampi(years, 1, 5)
+	var clean_salary: int = maxi(100, offer_salary)
+	var transfer_fee: int = 0 if is_renewal else int(player.get("transfer_fee", 0))
+	var total_cost: int = transfer_fee + clean_salary * clean_years
+
+	if not is_renewal and squad.size() >= MAX_SQUAD_SIZE:
+		return {
+			"status": "failed",
+			"ok": false,
+			"accepted": false,
+			"total_cost": total_cost,
+			"counter_salary": int(player.get("salary", 1000)),
+			"msg": "一線隊已達上限 (%d 人)，請先釋出球員再進行引援！" % MAX_SQUAD_SIZE,
+		}
+
+	if funds < total_cost:
+		return {
+			"status": "insufficient",
+			"ok": false,
+			"accepted": false,
+			"total_cost": total_cost,
+			"counter_salary": int(player.get("salary", 1000)),
+			"msg": "資金不足！一次付清轉會費及 %d 年年薪共需 %s。" % [clean_years, format_yen(total_cost)],
+		}
+
+	var base_sal: float = float(maxi(400, int(player.get("salary", 1000))))
+	var ovr: int = calc_overall(player)
+	if is_renewal:
+		# 續約依表現與能力微調期待年薪
+		var perf_bonus: float = float(int(player.get("goals", 0))) * 0.015 + float(int(player.get("assists", 0))) * 0.01
+		base_sal *= (1.02 + minf(0.25, perf_bonus))
+	else:
+		# J2 球會挖角高能力巨星會要求更高溢價
+		if division == "J2" and ovr >= 76:
+			base_sal *= 1.15
+		elif division == "J1" and ovr >= 82:
+			base_sal *= 1.06
+
+	# 長約給予少許折扣，短約略有溢價
+	if clean_years >= 3:
+		base_sal *= 0.95
+	elif clean_years == 1:
+		base_sal *= 1.05
+
+	var ask_salary: int = maxi(300, int(round(base_sal / 50.0)) * 50)
+	var pers: String = String(player.get("personality", "普通"))
+	var accept_ratio: float = 0.96
+	if pers == "努力" or pers == "熱血":
+		accept_ratio = 0.92
+	elif pers == "孤高" or pers == "自信":
+		accept_ratio = 1.00
+	if round_num >= 3:
+		accept_ratio -= 0.02
+
+	var threshold: int = int(round(float(ask_salary) * accept_ratio))
+
+	if clean_salary >= threshold:
+		funds -= total_cost
+		var pname: String = String(player.get("name", "球員"))
+		if is_renewal:
+			var idx: int = _find_squad_index(int(player.get("id", -1)))
+			if idx != -1:
+				var sq_p: Dictionary = squad[idx]
+				sq_p["salary"] = clean_salary
+				sq_p["contract_years"] = clean_years
+				sq_p["cond"] = clampi(int(sq_p["cond"]) + 8, 0, 100)
+			_record_ledger("球員續約：%s (%d年)" % [pname, clean_years], -total_cost)
+			var ok_msg: String = "%s 滿意合約條件，正式完成 %d 年續約！(總支出 %s)" % [pname, clean_years, format_yen(total_cost)]
+			secretary_msg = ok_msg
+			return {
+				"status": "signed",
+				"ok": true,
+				"accepted": true,
+				"total_cost": total_cost,
+				"counter_salary": clean_salary,
+				"msg": ok_msg,
+			}
+		else:
+			var signed: Dictionary = player.duplicate(true)
+			signed["id"] = _next_player_id
+			_next_player_id += 1
+			signed["salary"] = clean_salary
+			signed["contract_years"] = clean_years
+			signed["transfer_fee"] = 0
+			signed["chem"] = {}
+			squad.append(signed)
+			_init_all_chemistry()
+			# 從球探名單移除該球員
+			var orig_id: int = int(player.get("id", -1))
+			for s_i: int in range(scout_list.size() - 1, -1, -1):
+				if int(scout_list[s_i].get("id", -2)) == orig_id or String(scout_list[s_i].get("name", "")) == pname:
+					scout_list.remove_at(s_i)
+					break
+			_record_ledger("轉會簽約：%s (%d年)" % [pname, clean_years], -total_cost)
+			var sign_msg: String = "交涉大成功！%s 正式加盟 %s！(合計花費 %s)" % [pname, club_name, format_yen(total_cost)]
+			secretary_msg = sign_msg
+			return {
+				"status": "signed",
+				"ok": true,
+				"accepted": true,
+				"total_cost": total_cost,
+				"counter_salary": clean_salary,
+				"msg": sign_msg,
+			}
+
+	# 報價過低或已達第 3 回合仍未滿足 -> 交涉破局
+	if clean_salary < int(float(ask_salary) * 0.65) or round_num >= 3:
+		var fail_msg: String = "%s 對報價感到失望，談判宣告破局！" % String(player.get("name", "球員"))
+		if round_num >= 3:
+			fail_msg = "經過三回合拉鋸仍未達成共識，%s 決定中止談判。" % String(player.get("name", "球員"))
+		return {
+			"status": "failed",
+			"ok": false,
+			"accepted": false,
+			"total_cost": total_cost,
+			"counter_salary": ask_salary,
+			"msg": fail_msg,
+		}
+
+	# 第 1~2 回合還價
+	var soften: float = 0.98 if round_num == 1 else 0.94
+	var counter_sal: int = maxi(clean_salary + 50, int(round(float(ask_salary) * soften / 50.0)) * 50)
+	var counter_msg: String = "%s 表示：「這個條件還差一點，若年薪能提高到 %s，我願意點頭！」" % [
+		String(player.get("name", "球員")),
+		format_yen(counter_sal),
+	]
+	return {
+		"status": "counter",
+		"ok": false,
+		"accepted": false,
+		"total_cost": total_cost,
+		"counter_salary": counter_sal,
+		"msg": counter_msg,
+	}
+
+
+func release_player(player_id: int) -> bool:
+	if squad.size() <= MIN_SQUAD_SIZE:
+		return false
+	var idx: int = _find_squad_index(player_id)
+	if idx == -1:
+		return false
+	var pname: String = String(squad[idx]["name"])
+	squad.remove_at(idx)
+	var key_str: String = str(player_id)
+	for sp: Dictionary in squad:
+		var ch: Dictionary = sp.get("chem", {}) as Dictionary
+		if ch.has(key_str):
+			ch.erase(key_str)
+	secretary_msg = "已與 %s 達成解約協議，祝福他未來一切順利。" % pname
+	return true
+
+
+func upgrade_facility(fkey: String) -> Dictionary:
+	if not facilities.has(fkey):
+		return {"ok": false, "msg": "無效的設施項目。", "new_level": 0}
+	var def: Dictionary = {}
+	for f: Variant in FACILITIES_DEF:
+		var fd: Dictionary = f as Dictionary
+		if String(fd["key"]) == fkey:
+			def = fd
+			break
+	if def.is_empty():
+		return {"ok": false, "msg": "找不到設施定義。", "new_level": 0}
+
+	var cur_lv: int = int(facilities[fkey])
+	var costs: Array = def["costs"] as Array
+	var levels: Array = def["levels"] as Array
+	if cur_lv >= costs.size() - 1:
+		return {"ok": false, "msg": "%s 已升級至最高等級！" % String(def["name"]), "new_level": cur_lv}
+
+	var next_lv: int = cur_lv + 1
+	var cost: int = int(costs[next_lv])
+	if funds < cost:
+		return {
+			"ok": false,
+			"msg": "資金不足！升級 %s 需要 %s。" % [String(def["name"]), format_yen(cost)],
+			"new_level": cur_lv,
+		}
+
+	funds -= cost
+	facilities[fkey] = next_lv
+	var lv_name: String = String(levels[next_lv])
+	_record_ledger("設施興建：%s (%s)" % [String(def["name"]), lv_name], -cost)
+
+	if fkey == "stadium" or fkey == "clubhouse" or fkey == "shop":
+		fans += 650 * next_lv
+
+	var msg: String = "%s 已完成擴建，升級為「%s」！" % [String(def["name"]), lv_name]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg, "new_level": next_lv}
+
+
+func switch_sponsor(sp_id: String) -> Dictionary:
+	var target: Dictionary = {}
+	for s: Variant in SPONSORS_DEF:
+		var sd: Dictionary = s as Dictionary
+		if String(sd["id"]) == sp_id:
+			target = sd
+			break
+	if target.is_empty():
+		return {"ok": false, "msg": "無效的贊助商。"}
+	if String(sponsor.get("id", "")) == sp_id:
+		return {"ok": false, "msg": "目前已經與 %s 簽約中。" % String(target["name"])}
+	if String(target["min_div"]) == "J1" and division != "J1":
+		return {"ok": false, "msg": "%s 僅贊助 J1 聯賽球會，請先成功升班！" % String(target["name"])}
+
+	sponsor = target.duplicate(true)
+	var msg: String = "已與「%s」締結新贊助合約！年費 %s，勝場獎金 %s。" % [
+		String(sponsor["name"]),
+		format_yen(int(sponsor["annual"])),
+		format_yen(int(sponsor["win_bonus"])),
+	]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func apply_match_result(
+	fix: Dictionary,
+	my_goals: int,
+	opp_goals: int,
+	attendance: int,
+	goal_scorers: Array,
+	assisters: Array,
+	starters_used: Array
+) -> Dictionary:
+	var target_fix: Dictionary = fix
+	var fix_id: int = int(fix.get("id", -1))
+	for f: Dictionary in fixtures:
+		if (fix_id != -1 and int(f["id"]) == fix_id) or (
+			int(f["month"]) == int(fix.get("month", -1)) and int(f["half"]) == int(fix.get("half", -1))
+		):
+			target_fix = f
+			break
+
+	target_fix["played"] = true
+	target_fix["my_goals"] = my_goals
+	target_fix["opp_goals"] = opp_goals
+	fix["played"] = true
+	fix["my_goals"] = my_goals
+	fix["opp_goals"] = opp_goals
+
+	var is_cup: bool = bool(target_fix.get("is_cup", false))
+	var is_home: bool = bool(target_fix.get("is_home", true))
+	var result_str: String = "draw"
+	if my_goals > opp_goals:
+		result_str = "win"
+	elif my_goals < opp_goals:
+		result_str = "loss"
+
+	# 門票收益與獎金結算 (萬円)
+	var gate_rev: int = 0
+	if is_home or is_cup:
+		var share: float = 0.60 if is_cup else 1.0
+		gate_rev = int(round(float(attendance) * float(ticket_price) * share / 10000.0))
+	var win_bonus: int = int(sponsor.get("win_bonus", 350)) if result_str == "win" else 0
+	var cup_prize: int = 0
+	var trophy_won: String = ""
+
+	if is_cup:
+		if result_str == "win":
+			cup_prize = 12000
+			trophy_won = "第%d年 J聯賽盃冠軍" % year
+			if not trophies.has(trophy_won):
+				trophies.append(trophy_won)
+		elif result_str == "draw":
+			cup_prize = 4000
+
+	var total_income: int = gate_rev + win_bonus + cup_prize
+	if total_income > 0:
+		funds += total_income
+	if gate_rev > 0:
+		_record_ledger("主場門票收入 (%d人)" % attendance, gate_rev)
+	if win_bonus > 0:
+		_record_ledger("贊助商勝場獎金", win_bonus)
+	if cup_prize > 0:
+		_record_ledger("J聯賽盃獎金", cup_prize)
+
+	# 球迷增減
+	var club_lv: int = int(facilities.get("clubhouse", 0))
+	var fan_delta: int = 0
+	if result_str == "win":
+		fan_delta = 180 + club_lv * 70 + (350 if is_cup else 0)
+	elif result_str == "draw":
+		fan_delta = 45 + club_lv * 15
+	else:
+		fan_delta = -maxi(0, 85 - club_lv * 20)
+	fans = maxi(1000, fans + fan_delta)
+
+	# 解析出場名單、入球者與助攻者 ID
+	var used_ids: Array[int] = _extract_player_ids(starters_used)
+	if used_ids.is_empty():
+		for i: int in range(mini(11, squad.size())):
+			var sp: Dictionary = squad[i]
+			if int(sp["study_left"]) == 0 and int(sp["injured_left"]) == 0:
+				used_ids.append(int(sp["id"]))
+	var scorer_ids: Array[int] = _extract_player_ids(goal_scorers)
+	var assist_ids: Array[int] = _extract_player_ids(assisters)
+
+	for sid: int in scorer_ids:
+		var sp: Dictionary = get_player_by_id(sid)
+		if not sp.is_empty():
+			sp["goals"] = int(sp["goals"]) + 1
+	for aid: int in assist_ids:
+		var ap: Dictionary = get_player_by_id(aid)
+		if not ap.is_empty():
+			ap["assists"] = int(ap["assists"]) + 1
+
+	# 試合成長、疲勞、傷病判定
+	var growth_notes: Array[String] = []
+	var injury_notes: Array[String] = []
+	var turf_lv: int = int(facilities.get("turf", 0))
+	var med_lv: int = int(facilities.get("medical", 0))
+	var youth_lv: int = int(facilities.get("youth", 0))
+
+	for uid: int in used_ids:
+		var p: Dictionary = get_player_by_id(uid)
+		if p.is_empty():
+			continue
+		p["apps"] = int(p["apps"]) + 1
+
+		# 疲勞累積
+		var fat_gain: int = randi_range(12, 18) - med_lv * 2 - turf_lv
+		if press == "high":
+			fat_gain += 4
+		elif press == "low":
+			fat_gain -= 2
+		p["fatigue"] = clampi(int(p["fatigue"]) + maxi(5, fat_gain), 0, 100)
+
+		# 狀態變化
+		if result_str == "win":
+			p["cond"] = clampi(int(p["cond"]) + randi_range(2, 6), 0, 100)
+		elif result_str == "loss":
+			p["cond"] = clampi(int(p["cond"]) - randi_range(1, 5), 0, 100)
+
+		# 試合成長 (依成長型、年齡、青訓等級、勝負加成)
+		var g_rate: float = _calc_growth_chance(p, youth_lv)
+		if result_str == "win":
+			g_rate += 0.12
+		if randf() < g_rate:
+			var st: Array = p["stats"] as Array
+			var cp: Array = p["cap"] as Array
+			var stat_idx: int = _pick_weighted_stat_for_pos(String(p["pos"]))
+			if int(st[stat_idx]) < int(cp[stat_idx]):
+				var inc: int = 2 if (bool(p.get("is_edit", false)) and randf() < 0.35) else 1
+				st[stat_idx] = mini(int(cp[stat_idx]), int(st[stat_idx]) + inc)
+				growth_notes.append("%s 透過實戰獲得成長！" % String(p["name"]))
+
+		# 高疲勞受傷判定
+		if int(p["fatigue"]) >= 78 and int(p["injured_left"]) == 0:
+			var inj_chance: float = maxf(0.02, 0.14 - float(turf_lv) * 0.03 - float(med_lv) * 0.03)
+			if randf() < inj_chance:
+				p["injured_left"] = randi_range(2, 4)
+				injury_notes.append("%s 賽後拉傷肌肉，預計休養 %d 個半月。" % [String(p["name"]), int(p["injured_left"])])
+
+	# 正選連攜線成長 (+2~+4，進球助攻組合額外 +2)
+	var chem_step: int = 3 if result_str == "win" else 2
+	for i: int in range(used_ids.size()):
+		var pi: Dictionary = get_player_by_id(used_ids[i])
+		if pi.is_empty():
+			continue
+		var ci: Dictionary = pi["chem"] as Dictionary
+		for j: int in range(i + 1, used_ids.size()):
+			var pj: Dictionary = get_player_by_id(used_ids[j])
+			if pj.is_empty():
+				continue
+			var cj: Dictionary = pj["chem"] as Dictionary
+			var ki: String = str(used_ids[i])
+			var kj: String = str(used_ids[j])
+			var nxt: int = clampi(int(ci.get(kj, 44)) + chem_step, 0, 100)
+			ci[kj] = nxt
+			cj[ki] = nxt
+
+	for k: int in range(mini(scorer_ids.size(), assist_ids.size())):
+		var s_id: int = scorer_ids[k]
+		var a_id: int = assist_ids[k]
+		if s_id != a_id:
+			var ps: Dictionary = get_player_by_id(s_id)
+			var pa: Dictionary = get_player_by_id(a_id)
+			if not ps.is_empty() and not pa.is_empty():
+				var cs: Dictionary = ps["chem"] as Dictionary
+				var ca: Dictionary = pa["chem"] as Dictionary
+				var nv: int = clampi(int(cs.get(str(a_id), 45)) + 3, 0, 100)
+				cs[str(a_id)] = nv
+				ca[str(s_id)] = nv
+
+	# 若為聯賽賽事，更新積分榜並模擬該輪其餘 AI 對賽
+	if not is_cup:
+		var opp_id: String = String(target_fix.get("opp_id", ""))
+		_update_table_row("player", my_goals, opp_goals)
+		_update_table_row(opp_id, opp_goals, my_goals)
+		_simulate_ai_round(opp_id)
+
+	if trophy_won != "":
+		secretary_msg = "★ 恭喜奪得 %s！球會上下歡聲雷動，獎金 %s 已入帳！" % [trophy_won, format_yen(cup_prize)]
+	elif result_str == "win":
+		secretary_msg = "精彩勝仗！擊敗 %s，球迷熱情持續升溫！" % String(target_fix.get("opp_name", "對手"))
+	elif result_str == "draw":
+		secretary_msg = "與 %s 握手言和，穩健收穫積分。" % String(target_fix.get("opp_name", "對手"))
+	else:
+		secretary_msg = "惜敗給 %s，請調整陣型與訓練菜單，下場捲土重來！" % String(target_fix.get("opp_name", "對手"))
+
+	var verdict_txt: String = "★ 勝利！！" if result_str == "win" else ("握手言和" if result_str == "draw" else "遺憾落敗")
+	return {
+		"result": result_str,
+		"verdict": verdict_txt,
+		"total_inc": gate_rev + win_bonus + cup_prize,
+		"gate_rev": gate_rev,
+		"win_bonus": win_bonus,
+		"cup_prize": cup_prize,
+		"trophy_won": trophy_won,
+		"fan_delta": fan_delta,
+		"growth_notes": growth_notes,
+		"injury_notes": injury_notes,
+	}
+
+
+func advance_half_month() -> Dictionary:
+	var toasts: Array[String] = []
+
+	# 若當期有未進行的賽事，自動快速模擬以免賽程停滯
+	var cur_fix: Dictionary = get_current_fixture()
+	if not cur_fix.is_empty():
+		var my_p: int = get_team_power()
+		var op_p: int = int(cur_fix.get("opp_power", 55))
+		var sim_res: Array = _quick_score_sim(my_p, op_p, bool(cur_fix.get("is_home", true)))
+		var att: int = mini(get_stadium_capacity(), int(float(fans) * randf_range(0.85, 1.35)))
+		apply_match_result(cur_fix, int(sim_res[0]), int(sim_res[1]), att, [], [], [])
+		toasts.append("自動完賽：%s %d-%d %s" % [club_name, int(sim_res[0]), int(sim_res[1]), String(cur_fix["opp_name"])])
+
+	# 半月訓練、疲勞恢復、傷病康復與海外留學倒數
+	var gym_lv: int = int(facilities.get("gym", 0))
+	var turf_lv: int = int(facilities.get("turf", 0))
+	var club_lv: int = int(facilities.get("clubhouse", 0))
+	var med_lv: int = int(facilities.get("medical", 0))
+	var youth_lv: int = int(facilities.get("youth", 0))
+
+	for p: Dictionary in squad:
+		# 海外留學倒數
+		if int(p["study_left"]) > 0:
+			p["study_left"] = int(p["study_left"]) - 1
+			if int(p["study_left"]) <= 0:
+				var st: Array = p["stats"] as Array
+				var cp: Array = p["cap"] as Array
+				var sb: Array = p.get("study_bonus", [0, 0, 0, 0, 0, 0]) as Array
+				for k: int in range(6):
+					var add_v: int = int(sb[k])
+					cp[k] = mini(99, int(cp[k]) + int(add_v / 2))
+					st[k] = mini(int(cp[k]), int(st[k]) + add_v)
+				var dest_done: String = String(p["study_dest"])
+				p["study_dest"] = ""
+				p["study_bonus"] = [0, 0, 0, 0, 0, 0]
+				p["cond"] = clampi(int(p["cond"]) + 15, 0, 100)
+				p["fatigue"] = 10
+				toasts.append("★ %s 結束 %s 留學凱旋歸隊！能力大幅覺醒！" % [String(p["name"]), dest_done])
+			continue
+
+		# 傷兵康復
+		if int(p["injured_left"]) > 0:
+			var rec_step: int = 2 if (med_lv >= 2 and randf() < 0.40) else 1
+			p["injured_left"] = maxi(0, int(p["injured_left"]) - rec_step)
+			p["fatigue"] = maxi(0, int(p["fatigue"]) - 18)
+			if int(p["injured_left"]) == 0:
+				toasts.append("%s 傷癒復出，已重返球隊訓練！" % String(p["name"]))
+			continue
+
+		# 日常訓練菜單處理
+		var rec_fat: int = 10 + med_lv * 4 + club_lv * 3
+		if training_menu == "rest":
+			p["fatigue"] = maxi(0, int(p["fatigue"]) - (rec_fat + 18))
+			p["cond"] = clampi(int(p["cond"]) + randi_range(4, 10), 0, 100)
+		else:
+			var train_load: int = 8 if training_menu == "physical" else 5
+			p["fatigue"] = clampi(int(p["fatigue"]) - rec_fat + train_load, 0, 100)
+			var base_g: float = _calc_growth_chance(p, youth_lv) + float(gym_lv) * 0.06 + float(turf_lv) * 0.03
+			if randf() < base_g:
+				var stat_i: int = _pick_stat_for_training(training_menu, String(p["pos"]))
+				var st_arr: Array = p["stats"] as Array
+				var cp_arr: Array = p["cap"] as Array
+				if int(st_arr[stat_i]) < int(cp_arr[stat_i]):
+					st_arr[stat_i] = mini(int(cp_arr[stat_i]), int(st_arr[stat_i]) + 1)
+
+		# 狀態自然波動
+		var cond_val: int = int(p["cond"])
+		var drift: int = randi_range(-6, 7)
+		if cond_val < 55:
+			drift += 3
+		elif cond_val > 85:
+			drift -= 3
+		p["cond"] = clampi(cond_val + drift, 20, 100)
+
+	# 推進日期
+	var year_ended: bool = false
+	var year_summary: Dictionary = {}
+
+	if half == 0:
+		half = 1
+	else:
+		half = 0
+		month += 1
+		# 每月精品店周邊收益
+		var shop_lv: int = int(facilities.get("shop", 0))
+		var merch_rev: int = int(round(float(fans) * (0.04 + float(shop_lv) * 0.055)))
+		if merch_rev > 0:
+			funds += merch_rev
+			_record_ledger("官方周邊月度收益", merch_rev)
+
+		if month > 12:
+			year_ended = true
+			year_summary = _process_year_end()
+			toasts.append("第 %d 年賽季圓滿落幕！新球季揭開序幕！" % (year - 1))
+
+	_update_calendar_secretary_msg(year_ended)
+	var toast_str: String = " / ".join(toasts)
+	return {
+		"year_ended": year_ended,
+		"year_summary": year_summary,
+		"toast": toast_str,
+	}
+
+
+func _process_year_end() -> Dictionary:
+	var finished_year: int = year
+	var old_div: String = division
+	var final_rank: int = get_player_rank()
+	var promoted: bool = false
+	var relegated: bool = false
+	var champion: bool = false
+	var prize: int = 0
+
+	if old_div == "J2":
+		if final_rank == 1:
+			champion = true
+			promoted = true
+			division = "J1"
+			prize = 15000
+			var tr: String = "第%d年 J2聯賽冠軍" % finished_year
+			if not trophies.has(tr):
+				trophies.append(tr)
+		elif final_rank == 2:
+			promoted = true
+			division = "J1"
+			prize = 8000
+		elif final_rank <= 5:
+			prize = 4000
+		else:
+			prize = 2000
+	else:
+		if final_rank == 1:
+			champion = true
+			prize = 40000
+			var tr1: String = "第%d年 J1聯賽冠軍" % finished_year
+			if not trophies.has(tr1):
+				trophies.append(tr1)
+		elif final_rank == 2:
+			prize = 22000
+		elif final_rank == 3:
+			prize = 15000
+		elif final_rank >= 15:
+			relegated = true
+			division = "J2"
+			prize = 3000
+			if String(sponsor.get("min_div", "J2")) == "J1":
+				sponsor = (SPONSORS_DEF[0] as Dictionary).duplicate(true)
+		else:
+			prize = 7000
+
+	var sponsor_income: int = int(sponsor.get("annual", 14000))
+	var scout_fee: int = int((SCOUTS_DEF[clampi(scout_level - 1, 0, 2)] as Dictionary)["annual_fee"])
+	var club_ops: int = 1500
+	funds += prize + sponsor_income - scout_fee - club_ops
+
+	if prize > 0:
+		_record_ledger("第%d年聯賽排名獎金 (第%d名)" % [finished_year, final_rank], prize)
+	_record_ledger("年度贊助商結算：%s" % String(sponsor.get("name", "")), sponsor_income)
+	_record_ledger("年度球探與球會營運費", -(scout_fee + club_ops))
+
+	# 找出隊內金靴
+	var top_name: String = "無"
+	var top_goals: int = -1
+	for sp: Dictionary in squad:
+		var g: int = int(sp["goals"])
+		if g > top_goals:
+			top_goals = g
+			top_name = "%s (%d球)" % [String(sp["name"]), g]
+
+	# 球員增長一歲、合約倒數與自動續約、老將衰退/退役
+	var renewal_cost: int = 0
+	var retired: Array[String] = []
+	for i: int in range(squad.size() - 1, -1, -1):
+		var p: Dictionary = squad[i]
+		p["age"] = int(p["age"]) + 1
+		p["goals"] = 0
+		p["assists"] = 0
+		p["apps"] = 0
+
+		# 高齡衰退
+		var decline_age: int = 36 if String(p["growth"]) == "超晚成" else 33
+		if int(p["age"]) >= decline_age:
+			var st: Array = p["stats"] as Array
+			for k: int in range(6):
+				if randf() < 0.45:
+					st[k] = maxi(20, int(st[k]) - randi_range(1, 2))
+
+		# 38 歲以上有機率退役 (保持陣容不少於 MIN_SQUAD_SIZE)
+		if int(p["age"]) >= 38 and squad.size() > MIN_SQUAD_SIZE and not bool(p.get("is_edit", false)):
+			if randf() < 0.55:
+				retired.append(String(p["name"]))
+				var rem_id: String = str(int(p["id"]))
+				squad.remove_at(i)
+				for op: Dictionary in squad:
+					var och: Dictionary = op.get("chem", {}) as Dictionary
+					if och.has(rem_id):
+						och.erase(rem_id)
+				continue
+
+		p["contract_years"] = int(p["contract_years"]) - 1
+		if int(p["contract_years"]) <= 0:
+			var auto_sal: int = int(p["salary"])
+			p["contract_years"] = 1
+			renewal_cost += auto_sal
+
+	if renewal_cost > 0:
+		funds -= renewal_cost
+		_record_ledger("到期球員自動續約支出", -renewal_cost)
+
+	year += 1
+	month = 1
+	half = 0
+	camp_done_month = 0
+	_build_season_schedule()
+	refresh_scout_list(false)
+
+	return {
+		"year": finished_year,
+		"division": old_div,
+		"new_division": division,
+		"rank": final_rank,
+		"promoted": promoted,
+		"relegated": relegated,
+		"champion": champion,
+		"prize": prize,
+		"sponsor_income": sponsor_income,
+		"renewal_cost": renewal_cost,
+		"retired": retired,
+		"top_scorer": top_name,
+	}
+
+
+func _build_season_schedule() -> void:
+	league_table.clear()
+	fixtures.clear()
+
+	league_table.append({
+		"id": "player",
+		"name": club_name,
+		"is_player": true,
+		"power": get_team_power(),
+		"played": 0,
+		"w": 0,
+		"d": 0,
+		"l": 0,
+		"gf": 0,
+		"ga": 0,
+		"pts": 0,
+	})
+
+	var rivals_src: Array = J1_CLUBS if division == "J1" else J2_CLUBS
+	var rivals: Array[Dictionary] = []
+	for item: Variant in rivals_src:
+		var r: Dictionary = item as Dictionary
+		var row: Dictionary = {
+			"id": String(r["id"]),
+			"name": String(r["name"]),
+			"is_player": false,
+			"power": int(r["power"]) + randi_range(-2, 2),
+			"played": 0,
+			"w": 0,
+			"d": 0,
+			"l": 0,
+			"gf": 0,
+			"ga": 0,
+			"pts": 0,
+		}
+		league_table.append(row)
+		rivals.append(row)
+
+	# 18 輪聯賽時間點 (1 月與 7 月前半空出給集訓營，9 月後半為 J聯賽盃決賽)
+	var league_slots: Array = [
+		[2, 1], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0],
+		[5, 1], [6, 0], [6, 1], [7, 1], [8, 0], [8, 1],
+		[9, 0], [10, 0], [10, 1], [11, 0], [11, 1], [12, 0],
+	]
+
+	var shuffled: Array[Dictionary] = rivals.duplicate()
+	shuffled.shuffle()
+	var comp_label: String = "J1聯賽" if division == "J1" else "J2聯賽"
+
+	for i: int in range(league_slots.size()):
+		var slot: Array = league_slots[i] as Array
+		var opp: Dictionary = shuffled[i % shuffled.size()]
+		var is_home_match: bool = (i % 2 == 0)
+		fixtures.append({
+			"id": _next_fixture_id,
+			"month": int(slot[0]),
+			"half": int(slot[1]),
+			"opp_id": String(opp["id"]),
+			"opp_name": String(opp["name"]),
+			"opp_power": int(opp["power"]),
+			"is_home": is_home_match,
+			"comp": comp_label,
+			"is_cup": false,
+			"played": false,
+			"my_goals": 0,
+			"opp_goals": 0,
+		})
+		_next_fixture_id += 1
+
+	# 9 月後半：J聯賽盃決賽 (迎戰 J1 強豪)
+	var cup_boss: Dictionary = J1_CLUBS[randi() % 5] as Dictionary
+	fixtures.append({
+		"id": _next_fixture_id,
+		"month": 9,
+		"half": 1,
+		"opp_id": String(cup_boss["id"]),
+		"opp_name": String(cup_boss["name"]),
+		"opp_power": int(cup_boss["power"]) - (4 if division == "J2" else 0),
+		"is_home": true,
+		"comp": "J聯賽盃",
+		"is_cup": true,
+		"played": false,
+		"my_goals": 0,
+		"opp_goals": 0,
+	})
+	_next_fixture_id += 1
+
+	fixtures.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (int(a["month"]) * 2 + int(a["half"])) < (int(b["month"]) * 2 + int(b["half"]))
+	)
+
+
+func _update_table_row(team_id: String, gf_add: int, ga_add: int) -> void:
+	for row: Dictionary in league_table:
+		if String(row["id"]) == team_id:
+			row["played"] = int(row["played"]) + 1
+			row["gf"] = int(row["gf"]) + gf_add
+			row["ga"] = int(row["ga"]) + ga_add
+			if gf_add > ga_add:
+				row["w"] = int(row["w"]) + 1
+				row["pts"] = int(row["pts"]) + 3
+			elif gf_add == ga_add:
+				row["d"] = int(row["d"]) + 1
+				row["pts"] = int(row["pts"]) + 1
+			else:
+				row["l"] = int(row["l"]) + 1
+			return
+
+
+func _simulate_ai_round(exclude_opp_id: String) -> void:
+	var pool: Array[Dictionary] = []
+	for row: Dictionary in league_table:
+		var tid: String = String(row["id"])
+		if tid == "player" or tid == exclude_opp_id:
+			continue
+		pool.append(row)
+	pool.shuffle()
+	var idx: int = 0
+	while idx + 1 < pool.size():
+		var home_t: Dictionary = pool[idx]
+		var away_t: Dictionary = pool[idx + 1]
+		var sc: Array = _quick_score_sim(int(home_t["power"]), int(away_t["power"]), true)
+		_update_table_row(String(home_t["id"]), int(sc[0]), int(sc[1]))
+		_update_table_row(String(away_t["id"]), int(sc[1]), int(sc[0]))
+		idx += 2
+
+
+func _quick_score_sim(pwr_a: int, pwr_b: int, a_is_home: bool) -> Array:
+	var diff: float = float(pwr_a - pwr_b) + (2.5 if a_is_home else -2.5)
+	var exp_a: float = clampf(1.25 + diff * 0.045, 0.25, 3.6)
+	var exp_b: float = clampf(1.25 - diff * 0.045, 0.25, 3.6)
+	var ga: int = 0
+	var gb: int = 0
+	for _i: int in range(5):
+		if randf() < exp_a * 0.22:
+			ga += 1
+		if randf() < exp_b * 0.22:
+			gb += 1
+	return [ga, gb]
+
+
+func _extract_player_ids(arr: Array) -> Array[int]:
+	var out: Array[int] = []
+	for item: Variant in arr:
+		if item is int:
+			out.append(int(item))
+		elif item is float:
+			out.append(int(item))
+		elif item is Dictionary:
+			var d: Dictionary = item as Dictionary
+			if d.has("id"):
+				out.append(int(d["id"]))
+	return out
+
+
+func _calc_growth_chance(p: Dictionary, youth_lv: int) -> float:
+	var age: int = int(p["age"])
+	var gtype: String = String(p.get("growth", "普通"))
+	var chance: float = 0.22
+	if gtype == "早熟":
+		chance = 0.36 if age <= 23 else (0.14 if age <= 27 else 0.05)
+	elif gtype == "晚成":
+		chance = 0.20 if age <= 22 else (0.34 if age <= 30 else 0.12)
+	elif gtype == "超晚成":
+		chance = 0.16 if age <= 23 else (0.36 if age <= 33 else 0.16)
+	else:
+		chance = 0.30 if age <= 26 else (0.15 if age <= 30 else 0.06)
+	if age <= 23:
+		chance += float(youth_lv) * 0.05
+	if bool(p.get("is_edit", false)):
+		chance += 0.08
+	return clampf(chance, 0.03, 0.72)
+
+
+func _pick_weighted_stat_for_pos(pos: String) -> int:
+	var r: float = randf()
+	if pos == "GK":
+		return 1 if r < 0.45 else (5 if r < 0.75 else 2)
+	elif pos == "DF":
+		return 1 if r < 0.40 else (5 if r < 0.65 else (2 if r < 0.85 else 4))
+	elif pos == "FW":
+		return 0 if r < 0.42 else (4 if r < 0.65 else (3 if r < 0.85 else 5))
+	return 3 if r < 0.30 else (5 if r < 0.58 else (2 if r < 0.78 else (0 if r < 0.90 else 1)))
+
+
+func _pick_stat_for_training(menu: String, pos: String) -> int:
+	if menu == "attack":
+		return 0 if randf() < 0.60 else 3
+	elif menu == "defense":
+		return 1 if randf() < 0.60 else 5
+	elif menu == "physical":
+		return 2 if randf() < 0.55 else 4
+	elif menu == "tactics":
+		return 5 if randf() < 0.55 else 3
+	return _pick_weighted_stat_for_pos(pos)
+
+
+func _update_calendar_secretary_msg(year_ended: bool) -> void:
+	if year_ended:
+		secretary_msg = "第 %d 年全新賽季展開！1 月可立即安排冬訓營，衝擊 %s 聯賽冠軍吧！" % [year, division]
+		return
+	var cur_fix: Dictionary = get_current_fixture()
+	if not cur_fix.is_empty():
+		if bool(cur_fix.get("is_cup", false)):
+			secretary_msg = "★ 本期迎來「J聯賽盃決賽」！對手是 %s，全力捧起冠軍獎盃吧！" % String(cur_fix["opp_name"])
+		else:
+			var side: String = "主場" if bool(cur_fix["is_home"]) else "作客"
+			secretary_msg = "本期聯賽將%s對陣「%s」(戰力 %d)，請確認正選陣容與戰術設定！" % [
+				side,
+				String(cur_fix["opp_name"]),
+				int(cur_fix["opp_power"]),
+			]
+	elif (month == 1 or month == 7) and camp_done_month != month:
+		secretary_msg = "現在正值 %d 月集訓期，記得安排「集訓營」大幅強化球員能力與全隊連攜！" % month
+	elif month == 12:
+		secretary_msg = "球季即將進入年終結算，請檢查財務狀況與即將到期的球員合約。"
+	else:
+		secretary_msg = "目前球隊士氣良好，可趁休賽空檔強化設施或派潛力新星海外留學。"
+
+
+func _get_formation_slots() -> Array:
+	if FORMATIONS.has(formation):
+		return FORMATIONS[formation] as Array
+	return FORMATIONS["4-4-2"] as Array
+
+
+func _find_squad_index(player_id: int) -> int:
+	for i: int in range(squad.size()):
+		if int(squad[i]["id"]) == player_id:
+			return i
+	return -1
+
+
+func _find_slot_for_role(role: String) -> int:
+	var slots: Array = _get_formation_slots()
+	var lowest_idx: int = -1
+	var lowest_ovr: int = 999
+	for i: int in range(mini(11, slots.size())):
+		var srole: String = String((slots[i] as Dictionary)["role"])
+		if srole == role and i < squad.size():
+			var ov: int = calc_overall(squad[i])
+			if ov < lowest_ovr:
+				lowest_ovr = ov
+				lowest_idx = i
+	if lowest_idx != -1:
+		return lowest_idx
+	return 10 if squad.size() > 10 else 0
+
+
+func _record_ledger(desc: String, amount: int) -> void:
+	ledger.push_front({
+		"year": year,
+		"month": month,
+		"half": half,
+		"desc": desc,
+		"amount": amount,
+		"balance": funds,
+	})
+	if ledger.size() > 60:
+		ledger.resize(60)
+
+
+func save_to_disk() -> bool:
+	var payload: Dictionary = {
+		"version": 1,
+		"club_name": club_name,
+		"hometown": hometown,
+		"kit_color": "#" + kit_color.to_html(false),
+		"division": division,
+		"year": year,
+		"month": month,
+		"half": half,
+		"funds": funds,
+		"fans": fans,
+		"ticket_price": ticket_price,
+		"formation": formation,
+		"mentality": mentality,
+		"press": press,
+		"training_menu": training_menu,
+		"camp_done_month": camp_done_month,
+		"scout_level": scout_level,
+		"sponsor": sponsor,
+		"facilities": facilities,
+		"squad": squad,
+		"scout_list": scout_list,
+		"league_table": league_table,
+		"fixtures": fixtures,
+		"trophies": trophies,
+		"ledger": ledger,
+		"secretary_msg": secretary_msg,
+		"_next_player_id": _next_player_id,
+		"_next_fixture_id": _next_fixture_id,
+	}
+	var json_str: String = JSON.stringify(payload)
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(json_str)
+	f.close()
+	return true
+
+
+func load_from_disk() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var raw: String = f.get_as_text()
+	f.close()
+
+	var parsed: Variant = JSON.parse_string(raw)
+	if not (parsed is Dictionary):
+		return false
+	var data: Dictionary = parsed as Dictionary
+
+	club_name = String(data.get("club_name", "九龍FC"))
+	hometown = String(data.get("hometown", "九龍城"))
+	var hex_str: String = String(data.get("kit_color", "#0055cc"))
+	kit_color = Color.html(hex_str) if Color.html_is_valid(hex_str) else Color("#0055cc")
+	division = String(data.get("division", "J2"))
+	year = int(data.get("year", 1))
+	month = int(data.get("month", 1))
+	half = int(data.get("half", 0))
+	funds = int(data.get("funds", 35000))
+	fans = int(data.get("fans", 4500))
+	ticket_price = int(data.get("ticket_price", 2200))
+	formation = String(data.get("formation", "4-4-2"))
+	mentality = String(data.get("mentality", "balanced"))
+	press = String(data.get("press", "medium"))
+	training_menu = String(data.get("training_menu", "balanced"))
+	camp_done_month = int(data.get("camp_done_month", 0))
+	scout_level = clampi(int(data.get("scout_level", 1)), 1, 3)
+	secretary_msg = String(data.get("secretary_msg", ""))
+	_next_player_id = int(data.get("_next_player_id", 500))
+	_next_fixture_id = int(data.get("_next_fixture_id", 100))
+
+	var sp_raw: Variant = data.get("sponsor", {})
+	if sp_raw is Dictionary and not (sp_raw as Dictionary).is_empty():
+		var spd: Dictionary = sp_raw as Dictionary
+		sponsor = {
+			"id": String(spd.get("id", "sega")),
+			"name": String(spd.get("name", "SEGA 互動娛樂")),
+			"min_div": String(spd.get("min_div", "J2")),
+			"annual": int(spd.get("annual", 14000)),
+			"win_bonus": int(spd.get("win_bonus", 350)),
+			"desc": String(spd.get("desc", "")),
+		}
+	else:
+		sponsor = (SPONSORS_DEF[0] as Dictionary).duplicate(true)
+
+	var fac_raw: Variant = data.get("facilities", {})
+	if fac_raw is Dictionary:
+		var fd: Dictionary = fac_raw as Dictionary
+		for key: String in ["stadium", "turf", "clubhouse", "gym", "medical", "youth", "shop"]:
+			facilities[key] = int(fd.get(key, 0))
+
+	squad = _sanitize_players_array(data.get("squad", []))
+	scout_list = _sanitize_players_array(data.get("scout_list", []))
+
+	league_table.clear()
+	var lt_raw: Variant = data.get("league_table", [])
+	if lt_raw is Array:
+		for item: Variant in (lt_raw as Array):
+			if item is Dictionary:
+				var r: Dictionary = item as Dictionary
+				league_table.append({
+					"id": String(r.get("id", "")),
+					"name": String(r.get("name", "")),
+					"is_player": bool(r.get("is_player", false)),
+					"power": int(r.get("power", 55)),
+					"played": int(r.get("played", 0)),
+					"w": int(r.get("w", 0)),
+					"d": int(r.get("d", 0)),
+					"l": int(r.get("l", 0)),
+					"gf": int(r.get("gf", 0)),
+					"ga": int(r.get("ga", 0)),
+					"pts": int(r.get("pts", 0)),
+				})
+
+	fixtures.clear()
+	var fx_raw: Variant = data.get("fixtures", [])
+	if fx_raw is Array:
+		for item: Variant in (fx_raw as Array):
+			if item is Dictionary:
+				var fx: Dictionary = item as Dictionary
+				fixtures.append({
+					"id": int(fx.get("id", 0)),
+					"month": int(fx.get("month", 1)),
+					"half": int(fx.get("half", 0)),
+					"opp_id": String(fx.get("opp_id", "")),
+					"opp_name": String(fx.get("opp_name", "")),
+					"opp_power": int(fx.get("opp_power", 55)),
+					"is_home": bool(fx.get("is_home", true)),
+					"comp": String(fx.get("comp", "J2聯賽")),
+					"is_cup": bool(fx.get("is_cup", false)),
+					"played": bool(fx.get("played", false)),
+					"my_goals": int(fx.get("my_goals", 0)),
+					"opp_goals": int(fx.get("opp_goals", 0)),
+				})
+
+	trophies.clear()
+	var tr_raw: Variant = data.get("trophies", [])
+	if tr_raw is Array:
+		for item: Variant in (tr_raw as Array):
+			trophies.append(String(item))
+
+	ledger.clear()
+	var lg_raw: Variant = data.get("ledger", [])
+	if lg_raw is Array:
+		for item: Variant in (lg_raw as Array):
+			if item is Dictionary:
+				var ld: Dictionary = item as Dictionary
+				ledger.append({
+					"year": int(ld.get("year", 1)),
+					"month": int(ld.get("month", 1)),
+					"half": int(ld.get("half", 0)),
+					"desc": String(ld.get("desc", "")),
+					"amount": int(ld.get("amount", 0)),
+					"balance": int(ld.get("balance", 0)),
+				})
+
+	return true
+
+
+func _sanitize_players_array(raw_val: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not (raw_val is Array):
+		return out
+	for item: Variant in (raw_val as Array):
+		if not (item is Dictionary):
+			continue
+		var d: Dictionary = item as Dictionary
+		var st_arr: Array = []
+		var cp_arr: Array = []
+		var sb_arr: Array = []
+		var raw_st: Array = d.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+		var raw_cp: Array = d.get("cap", [70, 70, 70, 70, 70, 70]) as Array
+		var raw_sb: Array = d.get("study_bonus", [0, 0, 0, 0, 0, 0]) as Array
+		for i: int in range(6):
+			st_arr.append(int(raw_st[i]) if i < raw_st.size() else 50)
+			cp_arr.append(int(raw_cp[i]) if i < raw_cp.size() else 70)
+			sb_arr.append(int(raw_sb[i]) if i < raw_sb.size() else 0)
+		var chem_clean: Dictionary = {}
+		var raw_chem: Variant = d.get("chem", {})
+		if raw_chem is Dictionary:
+			for k: Variant in (raw_chem as Dictionary).keys():
+				chem_clean[str(k)] = int((raw_chem as Dictionary)[k])
+		out.append({
+			"id": int(d.get("id", _next_player_id)),
+			"name": String(d.get("name", "球員")),
+			"pos": String(d.get("pos", "MF")),
+			"nat": String(d.get("nat", "日本")),
+			"age": int(d.get("age", 22)),
+			"growth": String(d.get("growth", "普通")),
+			"personality": String(d.get("personality", "普通")),
+			"style": String(d.get("style", "均衡球員")),
+			"stats": st_arr,
+			"cap": cp_arr,
+			"cond": int(d.get("cond", 70)),
+			"fatigue": int(d.get("fatigue", 10)),
+			"salary": int(d.get("salary", 700)),
+			"contract_years": int(d.get("contract_years", 1)),
+			"goals": int(d.get("goals", 0)),
+			"assists": int(d.get("assists", 0)),
+			"apps": int(d.get("apps", 0)),
+			"study_left": int(d.get("study_left", 0)),
+			"study_dest": String(d.get("study_dest", "")),
+			"study_bonus": sb_arr,
+			"injured_left": int(d.get("injured_left", 0)),
+			"is_edit": bool(d.get("is_edit", false)),
+			"chem": chem_clean,
+			"transfer_fee": int(d.get("transfer_fee", 0)),
+			"tier": int(d.get("tier", 1)),
+		})
+	return out
+
+
+static func has_save_file() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+static func delete_save_file() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))

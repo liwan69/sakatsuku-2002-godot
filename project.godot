@@ -1,0 +1,33 @@
+; Engine configuration file.
+; SEGA 創造球會特大號 2002 加強版 (Sakatsuku 2002 Tokudai-gou) — Godot 4.3 / iPhone Xogot
+
+config_version=5
+
+[application]
+
+config/name="創造球會特大號 2002"
+config/description="SEGA Sakatsuku 2002 Tokudai-gou / PC Power-Up Kit Recreation with 3D Stadium Match Engine"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.04, 0.12, 0.28, 1)
+anti_aliasing/quality/msaa_3d=0
+scaling_3d/scale=0.8
