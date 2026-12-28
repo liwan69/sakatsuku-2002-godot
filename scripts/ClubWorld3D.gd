@@ -1,11 +1,14 @@
 class_name ClubWorld3D
 extends Node3D
 
-## SEGA 創造球會特大號 2002 加強版 — v2.0 Full-Screen 100% 3D Club Complex & Match World
-## Always-alive 3D J-League Stadium (4 tiers), Clubhouse & Facilities Plaza,
-## Live Animated 3D Practice Pitch (3 turf tiers + 8 footballers),
-## 3D Tactical Formation & Glowing Chemistry Beams, and Full 3D Stadium Match Engine.
-## Optimized for 60fps on iPhone Xogot (1 shadowless DirectionalLight3D, lightweight meshes).
+## SEGA 創造球會特大號 2002 加強版 — v3.0 Authentic Full-Screen 3D World
+## Includes:
+## - 3D President's Office ("office", default start view) with Tokyo skyline window & animated 3D Secretary
+## - Realistic 3D J-League Stadium (4 tiers) with crowd_stands.jpg & pitch_grass.png
+## - 3D Clubhouse & Facilities Plaza + Live 3D Practice Pitch (3 turf tiers + 8 animated footballers)
+## - Pre-Match 3D Waving Dual Club Flags ("prematch")
+## - 45-degree 3D Formation Stage ("formation") with vertical 3D stat bars, blue ZONE band & chemistry beams
+## - Low-angle Full-Screen 3D Live Stadium Match Engine ("match") with carrier_changed signal
 
 signal score_changed(home_score: int, away_score: int, home_scorers: Array, away_scorers: Array)
 signal clock_changed(minute: int, half_label: String)
@@ -13,6 +16,7 @@ signal commentary_posted(tag: String, text: String)
 signal hikari_triggered(title: String, subtitle: String)
 signal sfx_requested(sfx_name: String)
 signal match_finished(summary: Dictionary)
+signal carrier_changed(pos_code: String, jersey_num: int, player_name: String, is_mine: bool)
 
 # Stadium Pitch Dimensions (centered at X=0, Z=0)
 const PITCH_W: float = 34.0
@@ -24,6 +28,7 @@ const GOAL_DEPTH: float = 1.45
 const PLAY_Z_LIMIT: float = 9.6
 
 # Complex Anchor Coordinates
+const OFFICE_CENTER: Vector3 = Vector3(0.0, 0.0, 120.0)
 const CLUBHOUSE_CENTER: Vector3 = Vector3(-22.0, 0.0, 24.0)
 const PRACTICE_CENTER: Vector3 = Vector3(10.0, 0.0, 24.0)
 const CHEM_NEIGHBOR_DIST: float = 36.0
@@ -96,14 +101,20 @@ var _world_built: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _world_time: float = 0.0
 
-# Camera & Scenic View Mode
+# Camera & Scenic View Mode (DEFAULT: "office" President's Office!)
 var _cam: Camera3D
-var _cam_look_target: Vector3 = Vector3(-4.0, 2.0, 14.0)
-var _camera_mode: String = "hub"
+var _cam_look_target: Vector3 = OFFICE_CENTER + Vector3(-0.3, 1.35, -2.0)
+var _camera_mode: String = "office"
 
-# Shared World Materials (recolored dynamically with club kit_color)
+# Loaded Realistic Textures
+var _tex_pitch: Texture2D = null
+var _tex_crowd: Texture2D = null
+var _tex_city_window: Texture2D = null
+
+# Shared World Materials
 var _mat_club_accent: StandardMaterial3D
 var _mat_club_dark: StandardMaterial3D
+var _mat_away_flag: StandardMaterial3D
 var _mat_pitch_tex: StandardMaterial3D
 var _mat_concrete: StandardMaterial3D
 var _mat_white: StandardMaterial3D
@@ -120,7 +131,13 @@ var _mat_shadow_disc: StandardMaterial3D
 var _clouds: Array[Node3D] = []
 var _waving_flags: Array[MeshInstance3D] = []
 
-# A. Stadium (4 visual upgrade tiers: lv 0..3)
+# 0. President's 3D Office ("office" at Vector3(0, 0, 120))
+var _office_root: Node3D
+var _office_secretary: Node3D
+var _office_sec_head: Node3D
+var _office_sec_body: Node3D
+
+# A. Stadium (4 visual upgrade tiers: lv 0..3 with crowd_stands.jpg)
 var _stadium_root: Node3D
 var _stadium_tiers: Array[Node3D] = []
 var _fireworks_west: CPUParticles3D
@@ -147,9 +164,15 @@ var _train_pass_timer: float = 1.4
 var _train_pass_count: int = 0
 var _train_rondo_spots: Array[Vector3] = []
 
-# D. 3D Formation & Glowing Chemistry Beams on Stadium Pitch
+# C2. Pre-Match 3D Waving Dual Club Flags ("prematch")
+var _prematch_flags_root: Node3D
+var _prematch_home_segs: Array[MeshInstance3D] = []
+var _prematch_away_segs: Array[MeshInstance3D] = []
+
+# D. 3D Formation & Glowing Chemistry Beams & Blue Tactical ZONE Band
 var _formation_root: Node3D
 var _formation_actors: Array[Player3DActor] = []
+var _formation_zone_band: Node3D
 var _chem_beams_root: Node3D
 var _chem_pulse_mats: Array[StandardMaterial3D] = []
 var _selected_formation_slot: int = -1
@@ -163,13 +186,14 @@ var _ball_sparks: CPUParticles3D
 var _carrier_ring: MeshInstance3D
 var _agents: Array = []
 
-# Match Simulation State (100% locked contract)
+# Match Simulation State
 var _running: bool = false
 var _finished: bool = false
 var _speed: int = 2
 var _mentality: String = "balanced"
 var _minute: float = 0.0
 var _last_emitted_min: int = -1
+var _last_emitted_carrier_idx: int = -2
 var _halftime_done: bool = false
 var _phase_pause: float = 0.0
 var _decision_cd: float = 0.0
@@ -232,17 +256,19 @@ func _ensure_world_built() -> void:
 		return
 	_world_built = true
 
+	_load_textures()
 	_init_shared_materials()
 	_build_environment_and_sun()
+	_build_office_interior()
 	_build_parklands_and_clouds()
 	_build_stadium_complex()
 	_build_clubhouse_and_facilities()
 	_build_practice_pitch_and_squad()
+	_build_prematch_flags_stage()
 	_build_formation_stage()
 	_build_match_stage()
 	_build_camera()
 
-	# Default starter visual tiers (Lv 0)
 	_apply_facility_tiers({
 		"stadium": 0,
 		"turf": 0,
@@ -255,6 +281,20 @@ func _ensure_world_built() -> void:
 	_update_stage_visibility()
 
 
+func _load_tex_safe(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Texture2D:
+			return res as Texture2D
+	return null
+
+
+func _load_textures() -> void:
+	_tex_pitch = _load_tex_safe("res://assets/textures/pitch_grass.png")
+	_tex_crowd = _load_tex_safe("res://assets/textures/crowd_stands.jpg")
+	_tex_city_window = _load_tex_safe("res://assets/textures/city_window.jpg")
+
+
 func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.albedo_color = col
@@ -264,9 +304,21 @@ func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> S
 	return m
 
 
+func _make_crowd_ramp_mat(uv_scale: Vector3) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.roughness = 0.85
+	if _tex_crowd != null:
+		m.albedo_texture = _tex_crowd
+		m.uv1_scale = uv_scale
+	else:
+		m.albedo_color = Color(0.32, 0.44, 0.64, 1.0)
+	return m
+
+
 func _init_shared_materials() -> void:
 	_mat_club_accent = _make_std_mat(_club_kit_color, 0.50)
 	_mat_club_dark = _make_std_mat(_club_kit_color.darkened(0.45), 0.65)
+	_mat_away_flag = _make_std_mat(_away_kit_color, 0.50)
 	_mat_concrete = _make_std_mat(Color(0.80, 0.83, 0.87, 1.0), 0.86)
 	_mat_white = _make_std_mat(Color(0.96, 0.97, 0.99, 1.0), 0.55)
 	_mat_glass = _make_std_mat(Color(0.42, 0.78, 0.96, 1.0), 0.22)
@@ -278,19 +330,14 @@ func _init_shared_materials() -> void:
 	_mat_ball_dark = _make_std_mat(Color(0.10, 0.12, 0.18, 1.0), 0.42)
 
 	_mat_shadow_disc = StandardMaterial3D.new()
-	_mat_shadow_disc.albedo_color = Color(0.0, 0.0, 0.0, 0.40)
+	_mat_shadow_disc.albedo_color = Color(0.03, 0.08, 0.03, 0.46)
 	_mat_shadow_disc.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat_shadow_disc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	_mat_pitch_tex = StandardMaterial3D.new()
 	_mat_pitch_tex.roughness = 0.88
-	var tex_path: String = "res://assets/textures/pitch_grass.png"
-	if ResourceLoader.exists(tex_path):
-		var tex_res: Resource = ResourceLoader.load(tex_path)
-		if tex_res is Texture2D:
-			_mat_pitch_tex.albedo_texture = tex_res as Texture2D
-		else:
-			_mat_pitch_tex.albedo_color = Color(0.14, 0.52, 0.22, 1.0)
+	if _tex_pitch != null:
+		_mat_pitch_tex.albedo_texture = _tex_pitch
 	else:
 		_mat_pitch_tex.albedo_color = Color(0.14, 0.52, 0.22, 1.0)
 
@@ -340,6 +387,18 @@ func _add_sphere(parent: Node3D, r: float, pos: Vector3, mat: Material, segs: in
 	return mi
 
 
+func _add_crowd_slope(parent: Node3D, w: float, slope_len: float, pos: Vector3, rot_deg: Vector3, uv_scale: Vector3) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var pm: PlaneMesh = PlaneMesh.new()
+	pm.size = Vector2(w, slope_len)
+	mi.mesh = pm
+	mi.material_override = _make_crowd_ramp_mat(uv_scale)
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
 func _build_environment_and_sun() -> void:
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -353,8 +412,8 @@ func _build_environment_and_sun() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.86, 0.92, 1.0, 1.0)
-	env.ambient_light_energy = 0.66
+	env.ambient_light_color = Color(0.88, 0.92, 0.98, 1.0)
+	env.ambient_light_energy = 0.72
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 
 	var we: WorldEnvironment = WorldEnvironment.new()
@@ -362,14 +421,268 @@ func _build_environment_and_sun() -> void:
 	we.environment = env
 	add_child(we)
 
-	# Single sunny DirectionalLight3D, shadowless for silky 60fps on iPhone Xogot
+	# Single sunny DirectionalLight3D, shadowless for locked 60fps on iPhone Xogot
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "SunLight"
 	sun.light_color = Color(1.0, 0.97, 0.90, 1.0)
-	sun.light_energy = 1.22
+	sun.light_energy = 1.18
 	sun.shadow_enabled = false
 	sun.rotation_degrees = Vector3(-46.0, 34.0, 0.0)
 	add_child(sun)
+
+
+# ==============================================================================
+# 0. AUTHENTIC 3D PRESIDENT'S OFFICE ("office" at Vector3(0, 0, 120))
+#    Matches original Sakatsuku 2002 PC President's Office with Tokyo skyline
+# ==============================================================================
+func _build_office_interior() -> void:
+	_office_root = Node3D.new()
+	_office_root.name = "PresidentOffice3D"
+	_office_root.position = OFFICE_CENTER
+	add_child(_office_root)
+
+	var floor_wood: StandardMaterial3D = _make_std_mat(Color(0.58, 0.38, 0.21, 1.0), 0.46)
+	var floor_plank: StandardMaterial3D = _make_std_mat(Color(0.50, 0.32, 0.17, 1.0), 0.50)
+	var wall_cream: StandardMaterial3D = _make_std_mat(Color(0.94, 0.91, 0.84, 1.0), 0.86)
+	var ceiling_mat: StandardMaterial3D = _make_std_mat(Color(0.96, 0.95, 0.92, 1.0), 0.90)
+	var baseboard_wood: StandardMaterial3D = _make_std_mat(Color(0.42, 0.26, 0.14, 1.0), 0.65)
+	var door_oak: StandardMaterial3D = _make_std_mat(Color(0.48, 0.29, 0.15, 1.0), 0.58)
+	var hallway_glow: StandardMaterial3D = _make_std_mat(Color(1.0, 0.94, 0.80, 1.0), 0.2, true)
+	var marble_top: StandardMaterial3D = _make_std_mat(Color(0.92, 0.91, 0.89, 1.0), 0.24)
+	var desk_mahogany: StandardMaterial3D = _make_std_mat(Color(0.36, 0.20, 0.12, 1.0), 0.52)
+	var curtain_red: StandardMaterial3D = _make_std_mat(Color(0.58, 0.10, 0.14, 1.0), 0.88)
+	var curtain_plaid: StandardMaterial3D = _make_std_mat(Color(0.38, 0.06, 0.09, 1.0), 0.88)
+	var curtain_gold: StandardMaterial3D = _make_std_mat(Color(0.84, 0.68, 0.28, 1.0), 0.42)
+	var chair_purple: StandardMaterial3D = _make_std_mat(Color(0.40, 0.18, 0.56, 1.0), 0.68)
+	var crt_silver: StandardMaterial3D = _make_std_mat(Color(0.80, 0.81, 0.78, 1.0), 0.45)
+	var crt_screen: StandardMaterial3D = _make_std_mat(Color(0.38, 0.72, 0.96, 1.0), 0.12, true)
+	var copier_grey: StandardMaterial3D = _make_std_mat(Color(0.84, 0.85, 0.87, 1.0), 0.55)
+	var dark_trim: StandardMaterial3D = _make_std_mat(Color(0.16, 0.18, 0.22, 1.0), 0.50)
+	var lamp_glow: StandardMaterial3D = _make_std_mat(Color(1.0, 0.90, 0.48, 1.0), 0.15, true)
+	var plant_leaf: StandardMaterial3D = _make_std_mat(Color(0.14, 0.48, 0.20, 1.0), 0.78)
+	var pot_clay: StandardMaterial3D = _make_std_mat(Color(0.68, 0.36, 0.22, 1.0), 0.80)
+
+	# --- 1. WARM HARDWOOD FLOOR & CLASSIC PATTERNED PERSIAN RUG ---
+	_add_box(_office_root, Vector3(10.0, 0.14, 8.2), Vector3(0.0, -0.07, 0.0), floor_wood)
+	for px in range(-4, 5):
+		_add_box(_office_root, Vector3(0.04, 0.01, 8.0), Vector3(float(px) * 1.05, 0.004, 0.0), floor_plank)
+
+	var rug_crimson: StandardMaterial3D = _make_std_mat(Color(0.56, 0.12, 0.15, 1.0), 0.92)
+	var rug_navy: StandardMaterial3D = _make_std_mat(Color(0.14, 0.20, 0.40, 1.0), 0.92)
+	var rug_cream: StandardMaterial3D = _make_std_mat(Color(0.92, 0.88, 0.76, 1.0), 0.92)
+	_add_box(_office_root, Vector3(4.3, 0.018, 3.1), Vector3(-0.2, 0.009, 0.15), rug_cream)
+	_add_box(_office_root, Vector3(3.9, 0.022, 2.85), Vector3(-0.2, 0.011, 0.15), curtain_gold)
+	_add_box(_office_root, Vector3(3.5, 0.026, 2.45), Vector3(-0.2, 0.013, 0.15), rug_crimson)
+	_add_box(_office_root, Vector3(1.65, 0.030, 1.15), Vector3(-0.2, 0.015, 0.15), rug_navy)
+	_add_box(_office_root, Vector3(0.92, 0.033, 0.62), Vector3(-0.2, 0.017, 0.15), curtain_gold)
+
+	# --- 2. CREAM WALLS + WOOD BASEBOARDS + CEILING + RECESSED LIGHT PANELS ---
+	# Ceiling
+	_add_box(_office_root, Vector3(10.0, 0.16, 8.2), Vector3(0.0, 3.88, 0.0), ceiling_mat)
+	_add_box(_office_root, Vector3(1.8, 0.04, 0.9), Vector3(-1.4, 3.79, -0.4), hallway_glow)
+	_add_box(_office_root, Vector3(1.8, 0.04, 0.9), Vector3(1.6, 3.79, -0.4), hallway_glow)
+
+	# Right East Wall + Wood Baseboard
+	_add_box(_office_root, Vector3(0.20, 3.85, 8.2), Vector3(4.85, 1.92, 0.0), wall_cream)
+	_add_box(_office_root, Vector3(0.24, 0.20, 8.2), Vector3(4.82, 0.10, 0.0), baseboard_wood)
+
+	# Left West Wall with Half-Open Wooden Doorway Cutout (z = 0.0..1.5)
+	_add_box(_office_root, Vector3(0.20, 3.85, 3.9), Vector3(-4.75, 1.92, -2.05), wall_cream)
+	_add_box(_office_root, Vector3(0.20, 3.85, 2.5), Vector3(-4.75, 1.92, 2.85), wall_cream)
+	_add_box(_office_root, Vector3(0.20, 1.35, 1.7), Vector3(-4.75, 3.18, 0.75), wall_cream)
+	_add_box(_office_root, Vector3(0.24, 0.20, 3.9), Vector3(-4.72, 0.10, -2.05), baseboard_wood)
+	_add_box(_office_root, Vector3(0.24, 0.20, 2.5), Vector3(-4.72, 0.10, 2.85), baseboard_wood)
+
+	# Glowing sunlit hallway behind left doorway + Half-open wooden door leaf
+	_add_box(_office_root, Vector3(0.12, 2.60, 1.85), Vector3(-5.35, 1.30, 0.75), hallway_glow)
+	_add_box(_office_root, Vector3(0.24, 2.55, 0.10), Vector3(-4.70, 1.28, -0.08), baseboard_wood)
+	_add_box(_office_root, Vector3(0.24, 2.55, 0.10), Vector3(-4.70, 1.28, 1.58), baseboard_wood)
+	_add_box(_office_root, Vector3(0.24, 0.12, 1.76), Vector3(-4.70, 2.52, 0.75), baseboard_wood)
+	var door_pivot: Node3D = Node3D.new()
+	door_pivot.position = Vector3(-4.62, 0.0, -0.02)
+	door_pivot.rotation_degrees = Vector3(0.0, 42.0, 0.0)
+	_office_root.add_child(door_pivot)
+	_add_box(door_pivot, Vector3(0.09, 2.45, 1.48), Vector3(0.0, 1.225, 0.74), door_oak)
+	_add_sphere(door_pivot, 0.06, Vector3(0.09, 1.12, 1.32), curtain_gold, 8, 5)
+
+	# --- 3. NORTH REAR WALL WITH TWO TALL FLOOR-TO-CEILING WINDOWS + TOKYO SKYLINE ---
+	# Pillars between/around two wide tall windows (Window L: x=-3.3..-0.35, Window R: x=+0.35..+3.3)
+	_add_box(_office_root, Vector3(1.5, 3.85, 0.24), Vector3(-4.10, 1.92, -3.75), wall_cream)
+	_add_box(_office_root, Vector3(0.75, 3.85, 0.24), Vector3(0.0, 1.92, -3.75), wall_cream)
+	_add_box(_office_root, Vector3(1.5, 3.85, 0.24), Vector3(4.10, 1.92, -3.75), wall_cream)
+	_add_box(_office_root, Vector3(9.8, 0.42, 0.24), Vector3(0.0, 3.64, -3.75), wall_cream)
+	_add_box(_office_root, Vector3(9.8, 0.34, 0.26), Vector3(0.0, 0.17, -3.75), wall_cream)
+	_add_box(_office_root, Vector3(9.8, 0.18, 0.30), Vector3(0.0, 0.09, -3.68), baseboard_wood)
+
+	# Window Mullion Frames + Subtle Translucent Glass Panes
+	var win_glass: StandardMaterial3D = StandardMaterial3D.new()
+	win_glass.albedo_color = Color(0.84, 0.94, 1.0, 0.12)
+	win_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	win_glass.roughness = 0.1
+	for wx in [-1.85, 1.85]:
+		_add_box(_office_root, Vector3(2.96, 3.12, 0.04), Vector3(wx, 1.88, -3.75), win_glass)
+		_add_box(_office_root, Vector3(0.07, 3.12, 0.12), Vector3(wx, 1.88, -3.72), _mat_white)
+		_add_box(_office_root, Vector3(2.96, 0.07, 0.12), Vector3(wx, 1.55, -3.72), _mat_white)
+		# Brass Curtain Rod
+		_add_cyl(_office_root, 0.03, 0.03, 3.55, Vector3(wx, 3.44, -3.52), curtain_gold, 8, Vector3(0.0, 0.0, 90.0))
+		# Deep Crimson Checkered/Plaid Curtains flanking each window
+		for side in [-1.0, 1.0]:
+			var cx: float = wx + side * 1.38
+			_add_box(_office_root, Vector3(0.46, 3.24, 0.14), Vector3(cx, 1.80, -3.52), curtain_red)
+			_add_box(_office_root, Vector3(0.14, 3.24, 0.16), Vector3(cx - 0.10, 1.80, -3.50), curtain_plaid)
+			_add_box(_office_root, Vector3(0.12, 3.24, 0.16), Vector3(cx + 0.12, 1.80, -3.50), curtain_plaid)
+			for hy in [0.65, 1.35, 2.05, 2.75]:
+				_add_box(_office_root, Vector3(0.47, 0.07, 0.16), Vector3(cx, hy, -3.50), curtain_plaid)
+
+	# Sunny Tokyo Skyline Backdrop outside windows (city_window.jpg!)
+	var city_plane: MeshInstance3D = MeshInstance3D.new()
+	var qm: QuadMesh = QuadMesh.new()
+	qm.size = Vector2(11.6, 6.2)
+	city_plane.mesh = qm
+	var city_mat: StandardMaterial3D = StandardMaterial3D.new()
+	city_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if _tex_city_window != null:
+		city_mat.albedo_texture = _tex_city_window
+	else:
+		city_mat.albedo_color = Color(0.45, 0.78, 0.98, 1.0)
+	city_plane.material_override = city_mat
+	city_plane.position = Vector3(0.0, 2.15, -5.1)
+	_office_root.add_child(city_plane)
+
+	# --- 4. CURVED MARBLE EXECUTIVE DESK + 2 CRT MONITORS + LAPTOP + DESK LAMP ---
+	var desk_root: Node3D = Node3D.new()
+	desk_root.position = Vector3(0.75, 0.0, -0.85)
+	_office_root.add_child(desk_root)
+
+	# 3-segment curved marble desktop + mahogany modesty panels
+	_add_box(desk_root, Vector3(2.25, 0.09, 0.96), Vector3(0.0, 0.80, 0.0), marble_top)
+	_add_box(desk_root, Vector3(2.15, 0.76, 0.84), Vector3(0.0, 0.38, 0.0), desk_mahogany)
+	_add_box(desk_root, Vector3(1.10, 0.09, 0.88), Vector3(-1.35, 0.80, 0.28), marble_top, Vector3(0.0, 26.0, 0.0))
+	_add_box(desk_root, Vector3(1.02, 0.76, 0.78), Vector3(-1.35, 0.38, 0.28), desk_mahogany, Vector3(0.0, 26.0, 0.0))
+	_add_box(desk_root, Vector3(1.10, 0.09, 0.88), Vector3(1.35, 0.80, 0.28), marble_top, Vector3(0.0, -26.0, 0.0))
+	_add_box(desk_root, Vector3(1.02, 0.76, 0.78), Vector3(1.35, 0.38, 0.28), desk_mahogany, Vector3(0.0, -26.0, 0.0))
+
+	# Two 2002-era Silver-Grey CRT Monitors (slightly angled on desk)
+	for m_cfg in [[Vector3(-0.75, 0.85, -0.05), 18.0], [Vector3(0.95, 0.85, 0.02), -24.0]]:
+		var m_node: Node3D = Node3D.new()
+		m_node.position = m_cfg[0] as Vector3
+		m_node.rotation_degrees = Vector3(0.0, float(m_cfg[1]), 0.0)
+		desk_root.add_child(m_node)
+		_add_box(m_node, Vector3(0.32, 0.06, 0.28), Vector3(0.0, 0.03, 0.0), crt_silver)
+		_add_box(m_node, Vector3(0.46, 0.40, 0.34), Vector3(0.0, 0.26, 0.0), crt_silver)
+		_add_box(m_node, Vector3(0.30, 0.26, 0.22), Vector3(0.0, 0.26, -0.20), crt_silver)
+		_add_box(m_node, Vector3(0.38, 0.30, 0.02), Vector3(0.0, 0.27, 0.175), crt_screen)
+		_add_box(m_node, Vector3(0.42, 0.03, 0.15), Vector3(0.0, 0.015, 0.30), crt_silver)
+
+	# Silver Laptop centered on executive desk
+	var lap: Node3D = Node3D.new()
+	lap.position = Vector3(0.08, 0.85, 0.12)
+	lap.rotation_degrees = Vector3(0.0, -8.0, 0.0)
+	desk_root.add_child(lap)
+	_add_box(lap, Vector3(0.38, 0.03, 0.28), Vector3(0.0, 0.015, 0.0), crt_silver)
+	_add_box(lap, Vector3(0.38, 0.26, 0.025), Vector3(0.0, 0.14, -0.14), crt_silver, Vector3(-16.0, 0.0, 0.0))
+	_add_box(lap, Vector3(0.33, 0.21, 0.01), Vector3(0.0, 0.14, -0.122), crt_screen, Vector3(-16.0, 0.0, 0.0))
+
+	# Warm Yellow Executive Desk Lamp
+	_add_cyl(desk_root, 0.10, 0.13, 0.05, Vector3(-1.42, 0.87, 0.12), curtain_gold, 10)
+	_add_cyl(desk_root, 0.025, 0.025, 0.34, Vector3(-1.42, 1.05, 0.12), curtain_gold, 8)
+	_add_cyl(desk_root, 0.11, 0.20, 0.22, Vector3(-1.42, 1.26, 0.12), lamp_glow, 10)
+
+	# --- 5. PURPLE HIGH-BACK ROLLING EXECUTIVE CHAIR ---
+	var chair: Node3D = Node3D.new()
+	chair.position = Vector3(0.75, 0.0, -1.85)
+	chair.rotation_degrees = Vector3(0.0, 12.0, 0.0)
+	_office_root.add_child(chair)
+	_add_cyl(chair, 0.05, 0.05, 0.44, Vector3(0.0, 0.26, 0.0), _mat_steel, 8)
+	for leg_ang in [0.0, 72.0, 144.0, 216.0, 288.0]:
+		var rad: float = deg_to_rad(leg_ang)
+		_add_box(chair, Vector3(0.36, 0.05, 0.06), Vector3(cos(rad) * 0.18, 0.08, sin(rad) * 0.18), dark_trim, Vector3(0.0, -leg_ang, 0.0))
+		_add_sphere(chair, 0.045, Vector3(cos(rad) * 0.34, 0.045, sin(rad) * 0.34), dark_trim, 6, 4)
+	_add_box(chair, Vector3(0.62, 0.12, 0.58), Vector3(0.0, 0.52, 0.0), chair_purple)
+	_add_box(chair, Vector3(0.58, 0.88, 0.13), Vector3(0.0, 0.98, -0.25), chair_purple, Vector3(-6.0, 0.0, 0.0))
+	_add_box(chair, Vector3(0.38, 0.22, 0.14), Vector3(0.0, 1.46, -0.28), chair_purple)
+	_add_box(chair, Vector3(0.08, 0.24, 0.42), Vector3(-0.34, 0.68, 0.0), dark_trim)
+	_add_box(chair, Vector3(0.08, 0.24, 0.42), Vector3(0.34, 0.68, 0.0), dark_trim)
+
+	# --- 6. LEFT WALL OFFICE PHOTOCOPIER + POTTED PLANTS + TROPHY CABINET ---
+	var copier: Node3D = Node3D.new()
+	copier.position = Vector3(-3.85, 0.0, -1.75)
+	_office_root.add_child(copier)
+	_add_box(copier, Vector3(0.95, 1.05, 0.82), Vector3(0.0, 0.525, 0.0), copier_grey)
+	_add_box(copier, Vector3(0.98, 0.10, 0.85), Vector3(0.0, 1.10, 0.0), _mat_white)
+	_add_box(copier, Vector3(0.04, 0.22, 0.62), Vector3(0.48, 0.32, 0.0), dark_trim)
+	_add_box(copier, Vector3(0.04, 0.22, 0.62), Vector3(0.48, 0.64, 0.0), dark_trim)
+	_add_box(copier, Vector3(0.18, 0.06, 0.28), Vector3(0.38, 1.06, 0.20), dark_trim)
+	var led_green: StandardMaterial3D = _make_std_mat(Color(0.22, 0.96, 0.36, 1.0), 0.1, true)
+	_add_box(copier, Vector3(0.05, 0.04, 0.06), Vector3(0.44, 1.08, 0.20), led_green)
+
+	# Two Lush Potted Green Office Plants framing the sunlit windows
+	for p_pos in [Vector3(-3.85, 0.0, -3.05), Vector3(3.75, 0.0, -2.95)]:
+		var pl: Node3D = Node3D.new()
+		pl.position = p_pos
+		_office_root.add_child(pl)
+		_add_cyl(pl, 0.30, 0.22, 0.54, Vector3(0.0, 0.27, 0.0), pot_clay, 10)
+		_add_cyl(pl, 0.05, 0.07, 1.15, Vector3(0.0, 0.95, 0.0), baseboard_wood, 6)
+		_add_sphere(pl, 0.54, Vector3(0.0, 1.65, 0.0), plant_leaf, 8, 5, Vector3(1.1, 0.88, 1.1))
+		_add_sphere(pl, 0.42, Vector3(-0.34, 1.35, 0.22), plant_leaf, 8, 5)
+		_add_sphere(pl, 0.42, Vector3(0.32, 1.42, -0.18), plant_leaf, 8, 5)
+
+	# Side Trophy & Binder Shelf on right wall
+	_add_box(_office_root, Vector3(0.55, 2.1, 1.8), Vector3(4.35, 1.05, -0.4), desk_mahogany)
+	_add_cyl(_office_root, 0.14, 0.08, 0.34, Vector3(4.15, 2.28, -0.6), curtain_gold, 10)
+	_add_cyl(_office_root, 0.12, 0.07, 0.28, Vector3(4.15, 2.25, -0.1), _mat_steel, 10)
+
+	# --- 7. ANIMATED 3D SECRETARY CHARACTER STANDING BESIDE DESK ---
+	_build_office_secretary()
+
+
+func _build_office_secretary() -> void:
+	_office_secretary = Node3D.new()
+	_office_secretary.name = "OfficeSecretary3D"
+	_office_secretary.position = Vector3(-1.55, 0.0, -0.35)
+	_office_secretary.rotation_degrees = Vector3(0.0, 26.0, 0.0)
+	_office_root.add_child(_office_secretary)
+
+	var blazer_navy: StandardMaterial3D = _make_std_mat(Color(0.14, 0.24, 0.48, 1.0), 0.65)
+	var skirt_navy: StandardMaterial3D = _make_std_mat(Color(0.11, 0.19, 0.38, 1.0), 0.68)
+	var blouse_white: StandardMaterial3D = _make_std_mat(Color(0.98, 0.98, 1.0, 1.0), 0.60)
+	var skin_mat: StandardMaterial3D = _make_std_mat(Color(0.97, 0.82, 0.72, 1.0), 0.65)
+	var hair_brown: StandardMaterial3D = _make_std_mat(Color(0.20, 0.12, 0.08, 1.0), 0.72)
+	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.16, 1.0), 0.42)
+	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.42, 0.26, 0.15, 1.0), 0.65)
+
+	# Contact floor shadow
+	_add_cyl(_office_secretary, 0.36, 0.36, 0.015, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 12)
+
+	# Legs & heels
+	for lx in [-0.10, 0.10]:
+		_add_cyl(_office_secretary, 0.06, 0.05, 0.64, Vector3(lx, 0.36, 0.0), skin_mat, 8)
+		_add_box(_office_secretary, Vector3(0.11, 0.08, 0.20), Vector3(lx, 0.04, 0.03), shoe_mat)
+
+	# Upper body pivot for gentle breathing animation
+	_office_sec_body = Node3D.new()
+	_office_sec_body.position = Vector3(0.0, 0.66, 0.0)
+	_office_secretary.add_child(_office_sec_body)
+
+	# Pencil skirt & tailored blazer + white blouse V-collar
+	_add_cyl(_office_sec_body, 0.18, 0.22, 0.42, Vector3(0.0, 0.12, 0.0), skirt_navy, 10)
+	_add_box(_office_sec_body, Vector3(0.36, 0.46, 0.22), Vector3(0.0, 0.52, 0.0), blazer_navy)
+	_add_box(_office_sec_body, Vector3(0.14, 0.22, 0.23), Vector3(0.0, 0.62, 0.01), blouse_white)
+
+	# Arms gently holding wooden clipboard with schedule sheet
+	_add_box(_office_sec_body, Vector3(0.11, 0.38, 0.11), Vector3(-0.23, 0.50, 0.08), blazer_navy, Vector3(-36.0, 0.0, 10.0))
+	_add_box(_office_sec_body, Vector3(0.11, 0.38, 0.11), Vector3(0.23, 0.50, 0.08), blazer_navy, Vector3(-36.0, 0.0, -10.0))
+	_add_box(_office_sec_body, Vector3(0.26, 0.34, 0.025), Vector3(0.0, 0.46, 0.24), board_mat, Vector3(-28.0, 0.0, 0.0))
+	_add_box(_office_sec_body, Vector3(0.21, 0.27, 0.03), Vector3(0.0, 0.46, 0.248), blouse_white, Vector3(-28.0, 0.0, 0.0))
+
+	# Neck & animated Head with neat bobbed hair
+	_add_cyl(_office_sec_body, 0.055, 0.06, 0.10, Vector3(0.0, 0.79, 0.0), skin_mat, 8)
+	_office_sec_head = Node3D.new()
+	_office_sec_head.position = Vector3(0.0, 0.94, 0.0)
+	_office_sec_body.add_child(_office_sec_head)
+	_add_sphere(_office_sec_head, 0.155, Vector3.ZERO, skin_mat, 12, 6)
+	_add_sphere(_office_sec_head, 0.168, Vector3(0.0, 0.04, -0.02), hair_brown, 12, 6, Vector3(1.04, 1.02, 1.06))
+	_add_box(_office_sec_head, Vector3(0.32, 0.18, 0.16), Vector3(0.0, -0.08, -0.06), hair_brown)
 
 
 func _build_parklands_and_clouds() -> void:
@@ -377,9 +690,9 @@ func _build_parklands_and_clouds() -> void:
 	land_root.name = "Parklands"
 	add_child(land_root)
 
-	# Wide lush Japanese sports park ground plane
+	# Wide lush Japanese sports park ground plane (stops well before Office at Z=120)
 	var ground_mesh: PlaneMesh = PlaneMesh.new()
-	ground_mesh.size = Vector2(240.0, 240.0)
+	ground_mesh.size = Vector2(220.0, 150.0)
 	var ground_mi: MeshInstance3D = MeshInstance3D.new()
 	ground_mi.mesh = ground_mesh
 	ground_mi.position = Vector3(0.0, -0.14, 10.0)
@@ -389,13 +702,9 @@ func _build_parklands_and_clouds() -> void:
 	# Paved walkways connecting Stadium, Clubhouse Plaza, Practice Pitch, and Youth Pitch
 	var path_mat: StandardMaterial3D = _make_std_mat(Color(0.76, 0.78, 0.80, 1.0), 0.90)
 	var curb_mat: StandardMaterial3D = _make_std_mat(Color(0.88, 0.89, 0.91, 1.0), 0.82)
-	# East-West promenade south of stadium
 	_add_box(land_root, Vector3(58.0, 0.12, 4.2), Vector3(-6.0, -0.07, 15.2), path_mat)
-	# North-South connector from Stadium to Clubhouse Plaza
 	_add_box(land_root, Vector3(4.6, 0.12, 14.0), Vector3(-16.0, -0.07, 20.0), path_mat)
-	# Plaza to Practice Pitch avenue
 	_add_box(land_root, Vector3(24.0, 0.12, 3.6), Vector3(-6.0, -0.07, 24.5), path_mat)
-	# Clubhouse main plaza pavement
 	_add_box(land_root, Vector3(26.0, 0.14, 18.0), Vector3(-23.5, -0.06, 24.5), curb_mat)
 
 	# Distant rolling Japanese hillside silhouettes & pastel city skyline along far horizon
@@ -442,7 +751,7 @@ func _build_parklands_and_clouds() -> void:
 		_add_sphere(cl, 2.1, Vector3(0.4, 1.2, 0.1), cloud_mat, 8, 5, Vector3(1.2, 0.72, 0.85))
 		_clouds.append(cl)
 
-	# Japanese Cherry Blossom Trees (Sakura) + Park Pine Trees around the club complex
+	# Japanese Cherry Blossom Trees (Sakura) + Park Pine Trees
 	var sakura_coords: Array[Vector3] = [
 		Vector3(-15.5, 0.0, 14.5),
 		Vector3(-6.5, 0.0, 14.2),
@@ -506,7 +815,7 @@ func _build_pine_tree(parent: Node3D, pos: Vector3) -> void:
 
 
 # ==============================================================================
-# A. CENTER-NORTH (X=0, Z=0): 3D J-LEAGUE STADIUM (4 VISUAL UPGRADE TIERS)
+# A. CENTER-NORTH (X=0, Z=0): 3D J-LEAGUE STADIUM (4 TIERS + crowd_stands.jpg)
 # ==============================================================================
 func _build_stadium_complex() -> void:
 	_stadium_root = Node3D.new()
@@ -519,7 +828,7 @@ func _build_stadium_complex() -> void:
 	var track_mi: MeshInstance3D = MeshInstance3D.new()
 	track_mi.mesh = track_mesh
 	track_mi.position = Vector3(0.0, -0.07, 0.0)
-	track_mi.material_override = _make_std_mat(Color(0.60, 0.26, 0.19, 1.0), 0.92)
+	track_mi.material_override = _make_std_mat(Color(0.58, 0.25, 0.18, 1.0), 0.92)
 	_stadium_root.add_child(track_mi)
 
 	# Lush grass apron surrounding main pitch
@@ -528,7 +837,7 @@ func _build_stadium_complex() -> void:
 	var apron_mi: MeshInstance3D = MeshInstance3D.new()
 	apron_mi.mesh = apron_mesh
 	apron_mi.position = Vector3(0.0, -0.03, 0.0)
-	apron_mi.material_override = _make_std_mat(Color(0.10, 0.40, 0.16, 1.0), 0.90)
+	apron_mi.material_override = _make_std_mat(Color(0.12, 0.42, 0.16, 1.0), 0.90)
 	_stadium_root.add_child(apron_mi)
 
 	# Main 34x22 3D Pitch textured with res://assets/textures/pitch_grass.png
@@ -544,11 +853,15 @@ func _build_stadium_complex() -> void:
 	_build_goal(_stadium_root, Vector3(-GOAL_X, 0.0, 0.0), -1.0, GOAL_HALF_W, GOAL_H, GOAL_DEPTH)
 	_build_goal(_stadium_root, Vector3(GOAL_X, 0.0, 0.0), 1.0, GOAL_HALF_W, GOAL_H, GOAL_DEPTH)
 
-	# Perimeter ad boards (always present, South low barrier never blocks camera!)
+	# Perimeter ad boards + Colorful behind-goal supporter banners + Low South barrier
 	_build_stadium_ad_boards(_stadium_root)
+	_build_supporter_banners(_stadium_root)
 	_add_box(_stadium_root, Vector3(38.0, 0.55, 0.35), Vector3(0.0, 0.28, 12.1), _mat_club_dark)
 
-	# Build 4 toggleable 3D Stadium Upgrade Tiers (Lv 0..3)
+	# 4 Tall Corner Floodlight Towers visible across all stadium tiers
+	_build_floodlight_towers(_stadium_root)
+
+	# 4 Toggleable 3D Stadium Upgrade Tiers (Lv 0..3) using realistic crowd_stands.jpg!
 	_stadium_tiers.clear()
 	for lv in range(4):
 		var t_node: Node3D = Node3D.new()
@@ -561,11 +874,56 @@ func _build_stadium_complex() -> void:
 	_build_stadium_tier2(_stadium_tiers[2])
 	_build_stadium_tier3(_stadium_tiers[3])
 
-	# Stadium Goal Celebration Fireworks Emitters above West & East ends
+	# Stadium Goal Celebration Fireworks Emitters
 	_fireworks_west = _make_fireworks_emitter("FireworksWest", Vector3(-16.5, 5.5, -5.0))
 	_fireworks_east = _make_fireworks_emitter("FireworksEast", Vector3(16.5, 5.5, -5.0))
 	_stadium_root.add_child(_fireworks_west)
 	_stadium_root.add_child(_fireworks_east)
+
+
+func _build_supporter_banners(parent: Node3D) -> void:
+	var banner_cols: Array[Color] = [
+		Color(0.96, 0.78, 0.12, 1.0),
+		Color(0.88, 0.16, 0.22, 1.0),
+		Color(0.10, 0.44, 0.90, 1.0),
+		Color(0.96, 0.97, 0.99, 1.0),
+		Color(0.14, 0.68, 0.34, 1.0),
+	]
+	for side_sign in [-1.0, 1.0]:
+		for i in range(5):
+			var bz: float = -9.2 + float(i) * 4.6
+			var bm: StandardMaterial3D = _make_std_mat(banner_cols[(i + (2 if side_sign > 0.0 else 0)) % banner_cols.size()], 0.52)
+			_add_box(parent, Vector3(0.14, 1.05, 4.1), Vector3(side_sign * 19.35, 1.38, bz), bm)
+	for i in range(8):
+		var bx: float = -15.4 + float(i) * 4.4
+		var bm_n: StandardMaterial3D = _make_std_mat(banner_cols[i % banner_cols.size()], 0.52)
+		_add_box(parent, Vector3(3.9, 0.98, 0.14), Vector3(bx, 1.34, -13.05), bm_n)
+
+
+func _build_floodlight_towers(parent: Node3D) -> void:
+	var frame_mat: StandardMaterial3D = _make_std_mat(Color(0.16, 0.22, 0.32, 1.0), 0.50)
+	var lamp_mat: StandardMaterial3D = _make_std_mat(Color(1.0, 0.97, 0.84, 1.0), 0.1, true)
+	var corners: Array[Vector3] = [
+		Vector3(-24.2, 0.0, -18.2),
+		Vector3(24.2, 0.0, -18.2),
+		Vector3(-24.2, 0.0, 14.5),
+		Vector3(24.2, 0.0, 14.5),
+	]
+	for corner in corners:
+		var tower: Node3D = Node3D.new()
+		tower.position = corner
+		parent.add_child(tower)
+		_add_cyl(tower, 0.26, 0.46, 18.5, Vector3(0.0, 9.25, 0.0), _mat_steel, 8)
+		var head: Node3D = Node3D.new()
+		head.position = Vector3(0.0, 18.4, 0.0)
+		tower.add_child(head)
+		var to_center: Vector3 = Vector3(-corner.x, -12.0, -corner.z).normalized()
+		var yaw: float = atan2(to_center.x, to_center.z)
+		head.rotation = Vector3(0.45, yaw, 0.0)
+		_add_box(head, Vector3(3.8, 2.2, 0.34), Vector3.ZERO, frame_mat)
+		for r in range(2):
+			for c in range(4):
+				_add_box(head, Vector3(0.72, 0.62, 0.14), Vector3(-1.26 + float(c) * 0.84, -0.44 + float(r) * 0.88, 0.20), lamp_mat)
 
 
 func _make_fireworks_emitter(e_name: String, pos: Vector3) -> CPUParticles3D:
@@ -615,7 +973,6 @@ func _build_goal(parent: Node3D, g_pos: Vector3, outward_sign: float, half_w: fl
 	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, goal_h * 0.92, 0.0), _mat_white)
 	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, 0.04, 0.0), _mat_white)
 
-	# Translucent net walls
 	_add_box(g_root, Vector3(0.03, goal_h * 0.92, half_w * 2.0), Vector3(back_x, goal_h * 0.46, 0.0), net_mat)
 	_add_box(g_root, Vector3(depth, 0.03, half_w * 2.0), Vector3(back_x * 0.5, goal_h * 0.95, 0.0), net_mat)
 	_add_box(g_root, Vector3(depth, goal_h * 0.92, 0.03), Vector3(back_x * 0.5, goal_h * 0.46, -half_w), net_mat)
@@ -649,188 +1006,125 @@ func _build_stadium_ad_boards(parent: Node3D) -> void:
 		_add_box(parent, Vector3(0.18, 0.82, seg_d - 0.12), Vector3(18.2, 0.41, z_pos), ad_mats[(i + 2) % ad_mats.size()])
 
 
-func _make_crowd_mats() -> Array[StandardMaterial3D]:
-	return [
-		_make_std_mat(Color(0.16, 0.50, 0.92, 1.0), 0.85),
-		_make_std_mat(Color(0.92, 0.24, 0.26, 1.0), 0.85),
-		_make_std_mat(Color(0.98, 0.82, 0.16, 1.0), 0.85),
-		_make_std_mat(Color(0.95, 0.96, 0.98, 1.0), 0.85),
-		_make_std_mat(Color(0.18, 0.74, 0.40, 1.0), 0.85),
-	]
-
-
-# Stadium Lv 0 (5,000人): Low wooden/concrete main stand + grass embankments
+# Stadium Lv 0 (1萬人): Realistic crowd_stands.jpg main stand + grassy side embankments
 func _build_stadium_tier0(parent: Node3D) -> void:
 	var grass_bank: StandardMaterial3D = _make_std_mat(Color(0.18, 0.50, 0.22, 1.0), 0.92)
-	var crowd_mats: Array[StandardMaterial3D] = _make_crowd_mats()
 
-	# Low main North stand (3 timber/concrete rows + modest central shelter)
-	_add_box(parent, Vector3(32.0, 0.75, 0.45), Vector3(0.0, 0.38, -13.2), _mat_concrete)
-	for t in range(3):
-		var ty: float = 0.85 + float(t) * 0.78
-		var tz: float = -14.1 - float(t) * 1.35
-		_add_box(parent, Vector3(32.0, 0.65, 1.35), Vector3(0.0, ty - 0.25, tz), _mat_wood if (t % 2 == 0) else _mat_concrete)
-		for b in range(4):
-			var bx: float = -11.2 + float(b) * 7.5
-			_add_box(parent, Vector3(5.6, 0.42, 0.72), Vector3(bx, ty + 0.26, tz), crowd_mats[(t + b) % crowd_mats.size()])
-	# Small central wooden/steel canopy over VIP seats
-	_add_box(parent, Vector3(14.0, 0.28, 4.8), Vector3(0.0, 5.2, -15.6), _mat_club_accent, Vector3(6.0, 0.0, 0.0))
-	for px_val in [-6.4, 0.0, 6.4]:
-		_add_box(parent, Vector3(0.28, 5.2, 0.28), Vector3(px_val, 2.6, -17.4), _mat_steel)
+	# North Main Stand concrete base + realistic tiled crowd_stands.jpg slope
+	_add_box(parent, Vector3(38.0, 1.0, 0.5), Vector3(0.0, 0.50, -13.2), _mat_concrete)
+	_add_crowd_slope(parent, 38.0, 5.4, Vector3(0.0, 2.45, -15.6), Vector3(32.0, 0.0, 0.0), Vector3(3.6, 0.72, 1.0))
+	_add_box(parent, Vector3(38.4, 4.1, 0.6), Vector3(0.0, 2.05, -18.0), _mat_concrete)
 
-	# Sloped grassy embankments on West & East ends
+	# Central club canopy over VIP section
+	_add_box(parent, Vector3(16.0, 0.30, 5.4), Vector3(0.0, 5.6, -16.0), _mat_club_accent, Vector3(6.0, 0.0, 0.0))
+	for px_val in [-7.4, 0.0, 7.4]:
+		_add_box(parent, Vector3(0.28, 5.6, 0.28), Vector3(px_val, 2.8, -17.8), _mat_steel)
+
+	# Sloped grassy embankments + lower crowd strips on West & East ends
 	for side_sign in [-1.0, 1.0]:
-		_add_box(parent, Vector3(5.2, 2.1, 24.0), Vector3(side_sign * 21.8, 0.85, 0.0), grass_bank, Vector3(0.0, 0.0, -side_sign * 18.0))
-		_add_box(parent, Vector3(0.25, 0.85, 24.0), Vector3(side_sign * 19.3, 0.42, 0.0), _mat_white)
+		_add_box(parent, Vector3(0.5, 0.9, 24.4), Vector3(side_sign * 19.4, 0.45, 0.0), _mat_concrete)
+		_add_crowd_slope(
+			parent,
+			24.4,
+			4.6,
+			Vector3(side_sign * 21.5, 2.0, 0.0),
+			Vector3(28.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
+			Vector3(2.4, 0.65, 1.0)
+		)
+		_add_box(parent, Vector3(1.6, 2.8, 24.4), Vector3(side_sign * 23.8, 1.4, 0.0), grass_bank)
 
 
-# Stadium Lv 1 (15,000人): Concrete 4-sided stands + crowd strips + 4 floodlight towers
+# Stadium Lv 1 (2.2萬人): Full 4-sided realistic crowd_stands.jpg concrete bowl
 func _build_stadium_tier1(parent: Node3D) -> void:
-	var crowd_mats: Array[StandardMaterial3D] = _make_crowd_mats()
+	# North Main Stand (wide packed realistic crowd slope)
+	_add_box(parent, Vector3(44.0, 1.15, 0.6), Vector3(0.0, 0.58, -13.2), _mat_club_dark)
+	_add_crowd_slope(parent, 44.0, 9.2, Vector3(0.0, 3.65, -17.2), Vector3(34.0, 0.0, 0.0), Vector3(4.2, 1.25, 1.0))
+	_add_box(parent, Vector3(44.4, 6.8, 0.7), Vector3(0.0, 3.4, -21.2), _mat_club_dark)
 
-	# North concrete stand (5 stepped tiers)
-	_add_box(parent, Vector3(42.0, 1.0, 0.6), Vector3(0.0, 0.50, -13.2), _mat_club_dark)
-	for t in range(5):
-		var ty: float = 1.15 + float(t) * 0.98
-		var tz: float = -14.2 - float(t) * 1.40
-		_add_box(parent, Vector3(42.0, 0.90, 1.45), Vector3(0.0, ty - 0.35, tz), _mat_concrete)
-		for b in range(6):
-			var bx: float = -17.5 + float(b) * 7.0
-			_add_box(parent, Vector3(6.6, 0.52, 0.88), Vector3(bx, ty + 0.30, tz), crowd_mats[(t + b) % crowd_mats.size()])
-	_add_box(parent, Vector3(42.4, 6.4, 0.65), Vector3(0.0, 3.2, -20.8), _mat_club_dark)
-
-	# West & East goal stands (4 stepped tiers)
+	# West & East Behind-Goal Stands (packed realistic crowd slopes)
 	for side_sign in [-1.0, 1.0]:
-		_add_box(parent, Vector3(0.6, 1.0, 25.0), Vector3(side_sign * 19.6, 0.50, 0.0), _mat_club_dark)
-		for t in range(4):
-			var ty: float = 1.10 + float(t) * 0.96
-			var tx: float = side_sign * (20.6 + float(t) * 1.38)
-			_add_box(parent, Vector3(1.42, 0.88, 25.0), Vector3(tx, ty - 0.34, 0.0), _mat_concrete)
-			for b in range(4):
-				var bz: float = -9.0 + float(b) * 6.0
-				_add_box(parent, Vector3(0.88, 0.50, 5.7), Vector3(tx, ty + 0.28, bz), crowd_mats[(t + b + (2 if side_sign > 0.0 else 0)) % crowd_mats.size()])
-		_add_box(parent, Vector3(0.65, 5.4, 25.4), Vector3(side_sign * 25.6, 2.7, 0.0), _mat_club_dark)
+		_add_box(parent, Vector3(0.6, 1.15, 26.0), Vector3(side_sign * 19.6, 0.58, 0.0), _mat_club_dark)
+		_add_crowd_slope(
+			parent,
+			26.0,
+			8.0,
+			Vector3(side_sign * 23.0, 3.25, 0.0),
+			Vector3(33.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
+			Vector3(2.8, 1.1, 1.0)
+		)
+		_add_box(parent, Vector3(0.7, 5.8, 26.4), Vector3(side_sign * 26.4, 2.9, 0.0), _mat_club_dark)
 
-	# Low 2-row South terrace (stays safely below camera sightline!)
-	for t in range(2):
-		var sty: float = 0.65 + float(t) * 0.62
-		var stz: float = 12.9 + float(t) * 1.15
-		_add_box(parent, Vector3(36.0, 0.58, 1.12), Vector3(0.0, sty - 0.24, stz), _mat_concrete)
-		for b in range(5):
-			var sbx: float = -14.0 + float(b) * 7.0
-			_add_box(parent, Vector3(6.2, 0.36, 0.62), Vector3(sbx, sty + 0.20, stz), crowd_mats[(t + b + 1) % crowd_mats.size()])
-
-	# 4 Tall Steel Floodlight Towers
-	var frame_mat: StandardMaterial3D = _make_std_mat(Color(0.16, 0.22, 0.32, 1.0), 0.50)
-	var lamp_mat: StandardMaterial3D = _make_std_mat(Color(1.0, 0.97, 0.84, 1.0), 0.1, true)
-	var corners: Array[Vector3] = [
-		Vector3(-23.2, 0.0, -17.2),
-		Vector3(23.2, 0.0, -17.2),
-		Vector3(-23.4, 0.0, 14.0),
-		Vector3(23.4, 0.0, 14.0),
-	]
-	for corner in corners:
-		var tower: Node3D = Node3D.new()
-		tower.position = corner
-		parent.add_child(tower)
-		_add_cyl(tower, 0.24, 0.42, 16.5, Vector3(0.0, 8.25, 0.0), _mat_steel, 8)
-		var head: Node3D = Node3D.new()
-		head.position = Vector3(0.0, 16.4, 0.0)
-		tower.add_child(head)
-		var to_center: Vector3 = Vector3(-corner.x, -12.0, -corner.z).normalized()
-		var yaw: float = atan2(to_center.x, to_center.z)
-		head.rotation = Vector3(0.45, yaw, 0.0)
-		_add_box(head, Vector3(3.4, 2.0, 0.32), Vector3.ZERO, frame_mat)
-		for r in range(2):
-			for c in range(3):
-				_add_box(head, Vector3(0.76, 0.56, 0.14), Vector3(-1.0 + float(c) * 1.0, -0.42 + float(r) * 0.84, 0.20), lamp_mat)
+	# Low South Sideline Crowd Terrace (below camera line!)
+	_add_crowd_slope(parent, 38.0, 3.2, Vector3(0.0, 1.25, 13.8), Vector3(26.0, 180.0, 0.0), Vector3(3.6, 0.45, 1.0))
 
 
-# Stadium Lv 2 (30,000人): Upper double-tier stands + cantilevered canopies + glowing scoreboard
+# Stadium Lv 2 (3.8萬人): Upper double-tier crowd_stands.jpg decks + cantilevered roofs + scoreboard
 func _build_stadium_tier2(parent: Node3D) -> void:
-	var crowd_mats: Array[StandardMaterial3D] = _make_crowd_mats()
-
-	# Upper North deck (3 additional elevated rows)
-	for t in range(3):
-		var ty: float = 6.3 + float(t) * 1.05
-		var tz: float = -20.8 - float(t) * 1.42
-		_add_box(parent, Vector3(43.2, 0.95, 1.48), Vector3(0.0, ty - 0.32, tz), _mat_concrete)
-		for b in range(6):
-			var bx: float = -17.5 + float(b) * 7.0
-			_add_box(parent, Vector3(6.6, 0.54, 0.90), Vector3(bx, ty + 0.32, tz), crowd_mats[(t + b + 3) % crowd_mats.size()])
-	_add_box(parent, Vector3(43.6, 10.6, 0.72), Vector3(0.0, 5.3, -24.5), _mat_club_dark)
+	# Upper North Deck with realistic crowd_stands.jpg
+	_add_box(parent, Vector3(44.8, 0.85, 0.6), Vector3(0.0, 6.7, -21.0), _mat_concrete)
+	_add_crowd_slope(parent, 44.8, 6.2, Vector3(0.0, 8.75, -23.6), Vector3(36.0, 0.0, 0.0), Vector3(4.4, 0.88, 1.0))
+	_add_box(parent, Vector3(45.2, 11.2, 0.75), Vector3(0.0, 5.6, -26.2), _mat_club_dark)
 
 	# Cantilevered White + Club-Color Roof Canopy over North Stand
-	_add_box(parent, Vector3(44.4, 0.48, 10.2), Vector3(0.0, 11.4, -19.2), _mat_white, Vector3(7.0, 0.0, 0.0))
-	_add_box(parent, Vector3(44.6, 0.52, 1.8), Vector3(0.0, 10.75, -14.2), _mat_club_accent, Vector3(7.0, 0.0, 0.0))
-	for px_val in [-20.0, -6.8, 6.8, 20.0]:
-		_add_box(parent, Vector3(0.48, 11.2, 0.48), Vector3(px_val, 5.6, -23.8), _mat_steel)
+	_add_box(parent, Vector3(46.0, 0.48, 11.4), Vector3(0.0, 12.1, -20.6), _mat_white, Vector3(7.0, 0.0, 0.0))
+	_add_box(parent, Vector3(46.2, 0.52, 1.9), Vector3(0.0, 11.35, -15.0), _mat_club_accent, Vector3(7.0, 0.0, 0.0))
+	for px_val in [-20.5, -6.8, 6.8, 20.5]:
+		_add_box(parent, Vector3(0.48, 11.8, 0.48), Vector3(px_val, 5.9, -25.4), _mat_steel)
 
-	# Upper West & East decks + cantilevered roofs
+	# Upper West & East Decks + Roof Canopies
 	for side_sign in [-1.0, 1.0]:
-		for t in range(2):
-			var ty: float = 5.4 + float(t) * 1.02
-			var tx: float = side_sign * (25.4 + float(t) * 1.38)
-			_add_box(parent, Vector3(1.42, 0.92, 26.0), Vector3(tx, ty - 0.32, 0.0), _mat_concrete)
-			for b in range(4):
-				var bz: float = -9.0 + float(b) * 6.0
-				_add_box(parent, Vector3(0.90, 0.52, 5.7), Vector3(tx, ty + 0.30, bz), crowd_mats[(t + b) % crowd_mats.size()])
-		_add_box(parent, Vector3(0.70, 9.4, 26.6), Vector3(side_sign * 27.6, 4.7, 0.0), _mat_club_dark)
-		_add_box(parent, Vector3(8.2, 0.44, 27.4), Vector3(side_sign * 23.6, 9.8, 0.0), _mat_white, Vector3(0.0, 0.0, -side_sign * 7.5))
-		_add_box(parent, Vector3(1.45, 0.48, 27.6), Vector3(side_sign * 19.6, 9.25, 0.0), _mat_club_accent, Vector3(0.0, 0.0, -side_sign * 7.5))
+		_add_box(parent, Vector3(0.55, 0.75, 26.8), Vector3(side_sign * 26.2, 5.9, 0.0), _mat_concrete)
+		_add_crowd_slope(
+			parent,
+			26.8,
+			5.0,
+			Vector3(side_sign * 28.4, 7.55, 0.0),
+			Vector3(35.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
+			Vector3(2.9, 0.72, 1.0)
+		)
+		_add_box(parent, Vector3(0.70, 9.8, 27.4), Vector3(side_sign * 30.6, 4.9, 0.0), _mat_club_dark)
+		_add_box(parent, Vector3(9.4, 0.44, 28.0), Vector3(side_sign * 25.4, 10.3, 0.0), _mat_white, Vector3(0.0, 0.0, -side_sign * 7.5))
+		_add_box(parent, Vector3(1.5, 0.48, 28.2), Vector3(side_sign * 20.8, 9.65, 0.0), _mat_club_accent, Vector3(0.0, 0.0, -side_sign * 7.5))
 
 	# Glowing 3D Stadium Scoreboard Monolith on North-East Corner
 	var sb_root: Node3D = Node3D.new()
-	sb_root.position = Vector3(24.5, 0.0, -19.5)
+	sb_root.position = Vector3(25.2, 0.0, -20.2)
 	sb_root.rotation_degrees = Vector3(0.0, -34.0, 0.0)
 	parent.add_child(sb_root)
 	var sb_body: StandardMaterial3D = _make_std_mat(Color(0.09, 0.12, 0.18, 1.0), 0.45)
 	var sb_cyan: StandardMaterial3D = _make_std_mat(Color(0.24, 0.88, 1.0, 1.0), 0.1, true)
-	_add_box(sb_root, Vector3(0.7, 11.5, 0.7), Vector3(-2.6, 5.75, 0.0), _mat_steel)
-	_add_box(sb_root, Vector3(0.7, 11.5, 0.7), Vector3(2.6, 5.75, 0.0), _mat_steel)
-	_add_box(sb_root, Vector3(9.4, 4.8, 0.85), Vector3(0.0, 12.2, 0.0), sb_body)
-	_add_box(sb_root, Vector3(8.6, 0.55, 0.18), Vector3(0.0, 13.7, 0.46), _mat_club_accent)
-	_add_box(sb_root, Vector3(7.8, 2.2, 0.14), Vector3(0.0, 12.0, 0.45), sb_cyan)
-	_add_box(sb_root, Vector3(4.6, 0.72, 0.18), Vector3(0.0, 10.45, 0.46), _mat_gold_unshaded)
+	_add_box(sb_root, Vector3(0.7, 12.2, 0.7), Vector3(-2.6, 6.1, 0.0), _mat_steel)
+	_add_box(sb_root, Vector3(0.7, 12.2, 0.7), Vector3(2.6, 6.1, 0.0), _mat_steel)
+	_add_box(sb_root, Vector3(9.6, 5.0, 0.85), Vector3(0.0, 12.8, 0.0), sb_body)
+	_add_box(sb_root, Vector3(8.8, 0.55, 0.18), Vector3(0.0, 14.3, 0.46), _mat_club_accent)
+	_add_box(sb_root, Vector3(8.0, 2.3, 0.14), Vector3(0.0, 12.6, 0.45), sb_cyan)
+	_add_box(sb_root, Vector3(4.8, 0.72, 0.18), Vector3(0.0, 11.0, 0.46), _mat_gold_unshaded)
 
 
-# Stadium Lv 3 (50,000人 超級巨蛋): Monumental arched dome ribs + mega floodlight rings + packed crowd
+# Stadium Lv 3 (6萬人 九龍巨蛋): Monumental arched dome ribs + mega floodlight rings + packed banners
 func _build_stadium_tier3(parent: Node3D) -> void:
 	var dome_rib_mat: StandardMaterial3D = _make_std_mat(Color(0.95, 0.97, 1.0, 1.0), 0.35)
 	var halo_lamp_mat: StandardMaterial3D = _make_std_mat(Color(1.0, 0.96, 0.78, 1.0), 0.1, true)
-	var crowd_mats: Array[StandardMaterial3D] = _make_crowd_mats()
 
-	# Monumental white arched dome ribs spanning gracefully above North/West/East (camera-safe!)
-	for rx in [-18.0, -6.0, 6.0, 18.0]:
-		# Rear leg rising from behind North stand
-		_add_box(parent, Vector3(1.15, 16.5, 1.15), Vector3(rx, 8.25, -26.5), dome_rib_mat, Vector3(14.0, 0.0, 0.0))
-		# Sweeping upper arch truss
-		_add_box(parent, Vector3(1.05, 1.15, 15.5), Vector3(rx, 17.8, -19.5), dome_rib_mat, Vector3(22.0, 0.0, 0.0))
-		_add_box(parent, Vector3(1.05, 1.05, 11.5), Vector3(rx, 20.6, -7.8), dome_rib_mat, Vector3(5.0, 0.0, 0.0))
+	for rx in [-18.5, -6.2, 6.2, 18.5]:
+		_add_box(parent, Vector3(1.15, 17.5, 1.15), Vector3(rx, 8.75, -28.0), dome_rib_mat, Vector3(14.0, 0.0, 0.0))
+		_add_box(parent, Vector3(1.05, 1.15, 16.0), Vector3(rx, 18.6, -20.5), dome_rib_mat, Vector3(22.0, 0.0, 0.0))
+		_add_box(parent, Vector3(1.05, 1.05, 12.0), Vector3(rx, 21.5, -8.5), dome_rib_mat, Vector3(5.0, 0.0, 0.0))
 
-	# Grand Longitudinal Arch Spine & Club Accent Crown Ribbon
-	_add_box(parent, Vector3(56.0, 1.25, 2.2), Vector3(0.0, 21.0, -7.8), dome_rib_mat)
-	_add_box(parent, Vector3(56.4, 0.72, 2.4), Vector3(0.0, 20.1, -7.8), _mat_club_accent)
+	_add_box(parent, Vector3(58.0, 1.25, 2.2), Vector3(0.0, 21.8, -8.5), dome_rib_mat)
+	_add_box(parent, Vector3(58.4, 0.72, 2.4), Vector3(0.0, 20.9, -8.5), _mat_club_accent)
 
-	# Side Mega Dome Arches flanking West & East stands
 	for side_sign in [-1.0, 1.0]:
-		_add_box(parent, Vector3(1.3, 18.0, 1.3), Vector3(side_sign * 29.5, 9.0, -14.0), dome_rib_mat, Vector3(0.0, 0.0, side_sign * 16.0))
-		_add_box(parent, Vector3(1.3, 18.0, 1.3), Vector3(side_sign * 29.5, 9.0, 12.0), dome_rib_mat, Vector3(0.0, 0.0, side_sign * 16.0))
-		_add_box(parent, Vector3(1.4, 1.3, 30.0), Vector3(side_sign * 26.2, 16.8, -1.0), dome_rib_mat)
-		_add_box(parent, Vector3(1.5, 0.7, 30.2), Vector3(side_sign * 25.4, 15.9, -1.0), _mat_club_accent)
+		_add_box(parent, Vector3(1.3, 18.5, 1.3), Vector3(side_sign * 32.0, 9.25, -14.0), dome_rib_mat, Vector3(0.0, 0.0, side_sign * 16.0))
+		_add_box(parent, Vector3(1.3, 18.5, 1.3), Vector3(side_sign * 32.0, 9.25, 12.0), dome_rib_mat, Vector3(0.0, 0.0, side_sign * 16.0))
+		_add_box(parent, Vector3(1.4, 1.3, 30.0), Vector3(side_sign * 28.5, 17.4, -1.0), dome_rib_mat)
+		_add_box(parent, Vector3(1.5, 0.7, 30.2), Vector3(side_sign * 27.7, 16.5, -1.0), _mat_club_accent)
 
-	# Glowing Mega Floodlight Halo Rings suspended along the high dome spine
 	for lx in [-16.0, -5.5, 5.5, 16.0]:
-		_add_box(parent, Vector3(4.2, 0.55, 0.9), Vector3(lx, 19.6, -7.4), halo_lamp_mat)
+		_add_box(parent, Vector3(4.2, 0.55, 0.9), Vector3(lx, 20.4, -8.1), halo_lamp_mat)
 
-	# Extra Packed Upper VIP Crowd Deck along North Rim
-	for b in range(8):
-		var bx: float = -21.0 + float(b) * 6.0
-		_add_box(parent, Vector3(5.6, 0.65, 1.1), Vector3(bx, 9.75, -23.6), crowd_mats[(b + 2) % crowd_mats.size()])
-
-	# Giant Waving Club Banners along North Facade
 	for bx in [-14.0, 0.0, 14.0]:
-		var banner: MeshInstance3D = _add_box(parent, Vector3(3.2, 4.6, 0.16), Vector3(bx, 13.5, -13.6), _mat_club_accent)
+		var banner: MeshInstance3D = _add_box(parent, Vector3(3.2, 4.6, 0.16), Vector3(bx, 14.2, -14.4), _mat_club_accent)
 		_waving_flags.append(banner)
 
 
@@ -842,7 +1136,6 @@ func _build_clubhouse_and_facilities() -> void:
 	_clubhouse_root.name = "ClubhousePlaza"
 	add_child(_clubhouse_root)
 
-	# --- 1. MAIN CLUBHOUSE BUILDING (Lv 0..3 at X=-22, Z=+24) ---
 	_clubhouse_tiers.clear()
 	for lv in range(4):
 		var n: Node3D = Node3D.new()
@@ -851,14 +1144,14 @@ func _build_clubhouse_and_facilities() -> void:
 		_clubhouse_root.add_child(n)
 		_clubhouse_tiers.append(n)
 
-	# Clubhouse Lv 0: Humble 1-story prefab cabin
+	# Clubhouse Lv 0
 	var ch0: Node3D = _clubhouse_tiers[0]
 	_add_box(ch0, Vector3(7.4, 2.8, 5.2), Vector3(0.0, 1.4, 0.0), _mat_white)
 	_add_box(ch0, Vector3(8.0, 0.42, 5.8), Vector3(0.0, 2.95, 0.0), _mat_club_accent, Vector3(4.0, 0.0, 0.0))
 	_add_box(ch0, Vector3(2.4, 1.8, 0.15), Vector3(0.0, 0.9, 2.65), _mat_glass)
 	_add_box(ch0, Vector3(3.2, 0.35, 1.2), Vector3(0.0, 2.1, 3.1), _mat_club_dark)
 
-	# Clubhouse Lv 1: 2-story blue/white J-League Clubhouse with balcony
+	# Clubhouse Lv 1
 	var ch1: Node3D = _clubhouse_tiers[1]
 	_add_box(ch1, Vector3(10.5, 5.4, 6.8), Vector3(0.0, 2.7, 0.0), _mat_white)
 	_add_box(ch1, Vector3(10.8, 0.75, 7.1), Vector3(0.0, 2.9, 0.0), _mat_club_accent)
@@ -867,7 +1160,7 @@ func _build_clubhouse_and_facilities() -> void:
 	_add_box(ch1, Vector3(8.4, 1.3, 0.2), Vector3(0.0, 4.1, 3.45), _mat_glass)
 	_add_box(ch1, Vector3(4.2, 0.22, 1.5), Vector3(0.0, 2.5, 4.1), _mat_concrete)
 
-	# Clubhouse Lv 2: Modern 3-story Glass HQ with twin flagpoles
+	# Clubhouse Lv 2
 	var ch2: Node3D = _clubhouse_tiers[2]
 	_add_box(ch2, Vector3(12.6, 8.2, 8.0), Vector3(0.0, 4.1, 0.0), _mat_white)
 	_add_box(ch2, Vector3(10.6, 6.4, 0.28), Vector3(0.0, 4.2, 4.05), _mat_glass)
@@ -878,19 +1171,17 @@ func _build_clubhouse_and_facilities() -> void:
 		var fl: MeshInstance3D = _add_box(ch2, Vector3(1.5, 0.9, 0.08), Vector3(fx + 0.75, 5.6, 5.2), _mat_club_accent)
 		_waving_flags.append(fl)
 
-	# Clubhouse Lv 3: Grand 4-Story Dynasty Tower + 3 Waving Flags + Parked Club Team Bus!
+	# Clubhouse Lv 3
 	var ch3: Node3D = _clubhouse_tiers[3]
 	_add_box(ch3, Vector3(14.0, 11.2, 8.6), Vector3(0.0, 5.6, -0.6), _mat_white)
 	_add_box(ch3, Vector3(11.8, 9.2, 0.35), Vector3(0.0, 5.6, 3.78), _mat_glass)
 	_add_box(ch3, Vector3(14.6, 0.88, 9.4), Vector3(0.0, 11.4, -0.4), _mat_club_accent)
 	_add_box(ch3, Vector3(8.4, 1.8, 6.2), Vector3(0.0, 12.6, -0.6), _mat_club_dark)
 	_add_box(ch3, Vector3(5.8, 0.75, 0.25), Vector3(0.0, 12.6, 2.58), _mat_gold_unshaded)
-	# 3 Waving Dynasty Flags in front of HQ
 	for fx in [-4.5, 0.0, 4.5]:
 		_add_cyl(ch3, 0.08, 0.11, 7.6, Vector3(fx, 3.8, 6.0), _mat_steel, 6)
 		var fl3: MeshInstance3D = _add_box(ch3, Vector3(1.85, 1.1, 0.09), Vector3(fx + 0.92, 7.0, 6.0), _mat_club_accent)
 		_waving_flags.append(fl3)
-	# Parked 3D Club Team Bus painted in kit_color!
 	var bus: Node3D = Node3D.new()
 	bus.position = Vector3(4.5, 0.0, 7.2)
 	bus.rotation_degrees = Vector3(0.0, -18.0, 0.0)
@@ -905,37 +1196,31 @@ func _build_clubhouse_and_facilities() -> void:
 		for wz in [-0.95, 0.95]:
 			_add_cyl(bus, 0.42, 0.42, 0.28, Vector3(wx, 0.42, wz), tire_mat, 10, Vector3(90.0, 0.0, 0.0))
 
-	# --- 2. GYM BUILDING (gym lv 0..2 at X=-32, Z=+19) ---
+	# Gym (lv 0..2)
 	_gym_tiers = _create_tier_nodes(_clubhouse_root, "Gym", Vector3(-32.5, 0.0, 18.5), 3)
-	# Lv 0: Modest outdoor weight canopy
 	_add_box(_gym_tiers[0], Vector3(4.4, 0.22, 3.2), Vector3(0.0, 2.4, 0.0), _mat_club_dark)
 	for gx in [-1.9, 1.9]:
 		for gz in [-1.3, 1.3]:
 			_add_cyl(_gym_tiers[0], 0.08, 0.08, 2.4, Vector3(gx, 1.2, gz), _mat_steel, 6)
-	# Lv 1: Brick & steel Sports Gym Hall
 	var gym_wall: StandardMaterial3D = _make_std_mat(Color(0.84, 0.64, 0.50, 1.0), 0.85)
 	_add_box(_gym_tiers[1], Vector3(7.2, 3.8, 5.4), Vector3(0.0, 1.9, 0.0), gym_wall)
 	_add_box(_gym_tiers[1], Vector3(7.6, 0.55, 5.8), Vector3(0.0, 4.0, 0.0), _mat_club_accent)
 	_add_box(_gym_tiers[1], Vector3(5.2, 1.6, 0.16), Vector3(0.0, 2.2, 2.75), _mat_glass)
-	# Lv 2: Sports Science Center Dome Expansion
 	_add_box(_gym_tiers[2], Vector3(8.4, 5.0, 6.2), Vector3(0.0, 2.5, 0.0), _mat_white)
 	_add_box(_gym_tiers[2], Vector3(7.0, 2.6, 0.2), Vector3(0.0, 2.8, 3.15), _mat_glass)
 	_add_sphere(_gym_tiers[2], 3.4, Vector3(0.0, 4.9, 0.0), _mat_glass, 10, 6, Vector3(1.15, 0.52, 0.88))
 
-	# --- 3. MEDICAL CLINIC WITH RED CROSS (medical lv 0..2 at X=-32.5, Z=+29.5) ---
+	# Medical Clinic (lv 0..2)
 	_medical_tiers = _create_tier_nodes(_clubhouse_root, "Medical", Vector3(-32.5, 0.0, 29.5), 3)
-	# Lv 0: Compact first-aid cabin with small red cross
 	_add_box(_medical_tiers[0], Vector3(4.2, 2.4, 3.6), Vector3(0.0, 1.2, 0.0), _mat_white)
 	_add_box(_medical_tiers[0], Vector3(0.9, 0.25, 0.12), Vector3(0.0, 1.7, 1.85), _mat_red_cross)
 	_add_box(_medical_tiers[0], Vector3(0.25, 0.9, 0.12), Vector3(0.0, 1.7, 1.85), _mat_red_cross)
-	# Lv 1: 2-story Medical Clinic with bold 3D Red Cross on roof & front
 	_add_box(_medical_tiers[1], Vector3(6.8, 4.6, 5.4), Vector3(0.0, 2.3, 0.0), _mat_white)
 	_add_box(_medical_tiers[1], Vector3(7.1, 0.38, 5.7), Vector3(0.0, 4.7, 0.0), _mat_concrete)
 	_add_box(_medical_tiers[1], Vector3(2.2, 0.55, 0.22), Vector3(0.0, 3.3, 2.75), _mat_red_cross)
 	_add_box(_medical_tiers[1], Vector3(0.55, 2.2, 0.22), Vector3(0.0, 3.3, 2.75), _mat_red_cross)
 	_add_box(_medical_tiers[1], Vector3(2.4, 0.20, 0.65), Vector3(0.0, 4.98, 0.0), _mat_red_cross)
 	_add_box(_medical_tiers[1], Vector3(0.65, 0.20, 2.4), Vector3(0.0, 4.98, 0.0), _mat_red_cross)
-	# Lv 2: Advanced Sports Rehab Research Wing
 	_add_box(_medical_tiers[2], Vector3(8.2, 5.8, 6.2), Vector3(0.0, 2.9, 0.0), _mat_white)
 	_add_box(_medical_tiers[2], Vector3(6.2, 2.2, 0.2), Vector3(0.0, 1.6, 3.15), _mat_glass)
 	_add_box(_medical_tiers[2], Vector3(2.4, 0.62, 0.24), Vector3(0.0, 4.4, 3.16), _mat_red_cross)
@@ -943,22 +1228,19 @@ func _build_clubhouse_and_facilities() -> void:
 	_add_box(_medical_tiers[2], Vector3(2.8, 0.24, 0.72), Vector3(0.0, 6.02, 0.0), _mat_red_cross)
 	_add_box(_medical_tiers[2], Vector3(0.72, 0.24, 2.8), Vector3(0.0, 6.02, 0.0), _mat_red_cross)
 
-	# --- 4. YOUTH ACADEMY MINI-PITCH (youth lv 0..2 at X=-12.5, Z=+35.0) ---
+	# Youth Academy (lv 0..2)
 	_youth_tiers = _create_tier_nodes(_clubhouse_root, "Youth", Vector3(-12.5, 0.0, 35.0), 3)
 	var youth_dirt: StandardMaterial3D = _make_std_mat(Color(0.56, 0.45, 0.30, 1.0), 0.94)
 	var youth_grass: StandardMaterial3D = _make_std_mat(Color(0.18, 0.58, 0.26, 1.0), 0.88)
-	# Lv 0: Grassroots junior patch + mini goals
 	_add_box(_youth_tiers[0], Vector3(9.6, 0.06, 6.2), Vector3(0.0, -0.05, 0.0), youth_dirt)
 	_build_goal(_youth_tiers[0], Vector3(-4.3, 0.0, 0.0), -1.0, 0.95, 1.15, 0.75)
 	_build_goal(_youth_tiers[0], Vector3(4.3, 0.0, 0.0), 1.0, 0.95, 1.15, 0.75)
-	# Lv 1: Emerald Youth Mini-Pitch + Academy Dorm Cabin
 	_add_box(_youth_tiers[1], Vector3(11.4, 0.08, 7.2), Vector3(0.0, -0.04, 0.0), youth_grass)
 	_add_box(_youth_tiers[1], Vector3(0.12, 0.09, 6.8), Vector3(0.0, -0.03, 0.0), _mat_white)
 	_build_goal(_youth_tiers[1], Vector3(-5.1, 0.0, 0.0), -1.0, 1.10, 1.30, 0.85)
 	_build_goal(_youth_tiers[1], Vector3(5.1, 0.0, 0.0), 1.0, 1.10, 1.30, 0.85)
 	_add_box(_youth_tiers[1], Vector3(4.6, 3.2, 3.6), Vector3(-7.6, 1.6, -2.2), _mat_white)
 	_add_box(_youth_tiers[1], Vector3(5.0, 0.42, 4.0), Vector3(-7.6, 3.35, -2.2), _mat_club_accent)
-	# Lv 2: World-Class Youth Academy Complex + Lights + Dorm
 	_add_box(_youth_tiers[2], Vector3(12.2, 0.09, 7.8), Vector3(0.0, -0.03, 0.0), _mat_pitch_tex)
 	_build_goal(_youth_tiers[2], Vector3(-5.5, 0.0, 0.0), -1.0, 1.20, 1.38, 0.90)
 	_build_goal(_youth_tiers[2], Vector3(5.5, 0.0, 0.0), 1.0, 1.20, 1.38, 0.90)
@@ -968,20 +1250,17 @@ func _build_clubhouse_and_facilities() -> void:
 		_add_cyl(_youth_tiers[2], 0.08, 0.11, 5.4, Vector3(lx, 2.7, -4.4), _mat_steel, 6)
 		_add_box(_youth_tiers[2], Vector3(1.1, 0.45, 0.35), Vector3(lx, 5.4, -4.3), _mat_gold_unshaded)
 
-	# --- 5. FAN SHOP KIOSK (shop lv 0..2 at X=-10.5, Z=+17.5) ---
+	# Fan Shop (lv 0..2)
 	_shop_tiers = _create_tier_nodes(_clubhouse_root, "FanShop", Vector3(-10.5, 0.0, 17.5), 3)
-	# Lv 0: Charming outdoor club kiosk stall
 	_add_box(_shop_tiers[0], Vector3(3.4, 1.15, 2.2), Vector3(0.0, 0.58, 0.0), _mat_wood)
 	_add_box(_shop_tiers[0], Vector3(3.8, 0.32, 2.8), Vector3(0.0, 2.45, 0.0), _mat_club_accent, Vector3(10.0, 0.0, 0.0))
 	for kx in [-1.5, 1.5]:
 		_add_cyl(_shop_tiers[0], 0.07, 0.07, 2.4, Vector3(kx, 1.2, -0.9), _mat_white, 6)
 		_add_cyl(_shop_tiers[0], 0.07, 0.07, 2.4, Vector3(kx, 1.2, 0.9), _mat_white, 6)
-	# Lv 1: Official Club Fan Shop
 	_add_box(_shop_tiers[1], Vector3(5.4, 3.2, 4.0), Vector3(0.0, 1.6, 0.0), _mat_white)
 	_add_box(_shop_tiers[1], Vector3(5.8, 0.52, 4.4), Vector3(0.0, 3.4, 0.0), _mat_club_accent)
 	_add_box(_shop_tiers[1], Vector3(4.0, 1.6, 0.18), Vector3(0.0, 1.25, 2.04), _mat_glass)
 	_add_box(_shop_tiers[1], Vector3(4.8, 0.32, 1.1), Vector3(0.0, 2.3, 2.5), _mat_club_accent, Vector3(18.0, 0.0, 0.0))
-	# Lv 2: Flagship Club Megastore with rooftop glowing sign
 	_add_box(_shop_tiers[2], Vector3(7.0, 4.8, 4.8), Vector3(0.0, 2.4, 0.0), _mat_white)
 	_add_box(_shop_tiers[2], Vector3(5.8, 3.2, 0.20), Vector3(0.0, 2.2, 2.45), _mat_glass)
 	_add_box(_shop_tiers[2], Vector3(7.4, 0.65, 5.2), Vector3(0.0, 5.0, 0.0), _mat_club_accent)
@@ -1008,7 +1287,6 @@ func _build_practice_pitch_and_squad() -> void:
 	_practice_root.position = PRACTICE_CENTER
 	add_child(_practice_root)
 
-	# 3 Visual Turf Tiers (turf lv 0..2)
 	_practice_turf_tiers.clear()
 	for lv in range(3):
 		var tn: Node3D = Node3D.new()
@@ -1016,7 +1294,7 @@ func _build_practice_pitch_and_squad() -> void:
 		_practice_root.add_child(tn)
 		_practice_turf_tiers.append(tn)
 
-	# Turf Lv 0: Dusty brown dirt practice pitch
+	# Turf Lv 0: Dusty dirt pitch
 	var dirt_mat: StandardMaterial3D = _make_std_mat(Color(0.62, 0.48, 0.32, 1.0), 0.96)
 	var chalk_mat: StandardMaterial3D = _make_std_mat(Color(0.92, 0.90, 0.84, 1.0), 0.90)
 	_add_box(_practice_turf_tiers[0], Vector3(20.6, 0.08, 14.6), Vector3(0.0, -0.06, 0.0), dirt_mat)
@@ -1024,14 +1302,14 @@ func _build_practice_pitch_and_squad() -> void:
 	_add_box(_practice_turf_tiers[0], Vector3(19.2, 0.09, 0.14), Vector3(0.0, -0.05, 6.4), chalk_mat)
 	_add_box(_practice_turf_tiers[0], Vector3(0.14, 0.09, 12.8), Vector3(0.0, -0.05, 0.0), chalk_mat)
 
-	# Turf Lv 1: Fresh green natural grass pitch
+	# Turf Lv 1: Natural grass pitch
 	var nat_grass: StandardMaterial3D = _make_std_mat(Color(0.18, 0.56, 0.24, 1.0), 0.88)
 	_add_box(_practice_turf_tiers[1], Vector3(20.8, 0.08, 14.8), Vector3(0.0, -0.06, 0.0), nat_grass)
 	_add_box(_practice_turf_tiers[1], Vector3(19.4, 0.09, 0.16), Vector3(0.0, -0.05, -6.5), _mat_white)
 	_add_box(_practice_turf_tiers[1], Vector3(19.4, 0.09, 0.16), Vector3(0.0, -0.05, 6.5), _mat_white)
 	_add_box(_practice_turf_tiers[1], Vector3(0.16, 0.09, 13.0), Vector3(0.0, -0.05, 0.0), _mat_white)
 
-	# Turf Lv 2: Lush striped heated emerald turf with crisp pitch texture & golden rail trim
+	# Turf Lv 2: Lush striped heated emerald turf (pitch_grass.png)
 	var prem_plane: MeshInstance3D = MeshInstance3D.new()
 	var pm: PlaneMesh = PlaneMesh.new()
 	pm.size = Vector2(20.8, 14.8)
@@ -1042,27 +1320,23 @@ func _build_practice_pitch_and_squad() -> void:
 	_add_box(_practice_turf_tiers[2], Vector3(21.6, 0.10, 0.25), Vector3(0.0, 0.0, -7.5), _mat_club_accent)
 	_add_box(_practice_turf_tiers[2], Vector3(21.6, 0.10, 0.25), Vector3(0.0, 0.0, 7.5), _mat_club_accent)
 
-	# Low white perimeter training fence posts along North & East edge
 	for fx in [-10.0, -5.0, 0.0, 5.0, 10.0]:
 		_add_cyl(_practice_root, 0.06, 0.06, 1.1, Vector3(fx, 0.55, -7.6), _mat_white, 6)
 	_add_box(_practice_root, Vector3(20.4, 0.09, 0.09), Vector3(0.0, 1.0, -7.6), _mat_white)
 
-	# 3D Training Goal at East end of practice pitch
 	_build_goal(_practice_root, Vector3(8.8, 0.0, -0.8), 1.0, 1.85, 1.95, 1.25)
 
-	# 5 Bright Orange Slalom Training Cones
 	var cone_mat: StandardMaterial3D = _make_std_mat(Color(1.0, 0.44, 0.06, 1.0), 0.45)
 	for c in range(5):
 		var cx: float = -6.5 + float(c) * 2.5
 		_add_cyl(_practice_root, 0.04, 0.24, 0.52, Vector3(cx, 0.26, 3.8), cone_mat, 8)
 
-	# 8 Live Animated Training Player3DActors (0 = GK, 1..4 = rondo/shooters, 5..7 = cone slalom)
 	_train_rondo_spots = [
-		Vector3(7.6, 0.0, -0.8),  # 0: GK in front of training goal
-		Vector3(-5.8, 0.0, -3.5), # 1: Pass drill NW
-		Vector3(-0.8, 0.0, -4.4), # 2: Pass drill N
-		Vector3(-4.2, 0.0, 0.8),  # 3: Pass drill SW
-		Vector3(2.4, 0.0, -0.8),  # 4: Striker shooting spot
+		Vector3(7.6, 0.0, -0.8),
+		Vector3(-5.8, 0.0, -3.5),
+		Vector3(-0.8, 0.0, -4.4),
+		Vector3(-4.2, 0.0, 0.8),
+		Vector3(2.4, 0.0, -0.8),
 	]
 
 	_train_actors.clear()
@@ -1079,7 +1353,6 @@ func _build_practice_pitch_and_squad() -> void:
 		_practice_root.add_child(act)
 		_train_actors.append(act)
 
-	# Spinning 3D Training Soccer Ball
 	_train_ball_node = Node3D.new()
 	_train_ball_node.name = "TrainingBall"
 	_train_ball_mesh = _create_soccer_ball_mesh()
@@ -1087,6 +1360,61 @@ func _build_practice_pitch_and_squad() -> void:
 	_practice_root.add_child(_train_ball_node)
 	_train_ball_pos = _train_rondo_spots[1] + Vector3(0.4, 0.25, 0.0)
 	_train_ball_node.position = _train_ball_pos
+
+
+# ==============================================================================
+# C2. PRE-MATCH 3D WAVING DUAL CLUB FLAGS ("prematch", matches photo-3.png)
+# ==============================================================================
+func _build_prematch_flags_stage() -> void:
+	_prematch_flags_root = Node3D.new()
+	_prematch_flags_root.name = "PreMatchFlags3D"
+	_prematch_flags_root.visible = false
+	add_child(_prematch_flags_root)
+
+	_prematch_home_segs.clear()
+	_prematch_away_segs.clear()
+
+	# Left giant home club flag (X = -5.6, pole rising from pitch)
+	var home_pole: Node3D = Node3D.new()
+	home_pole.position = Vector3(-5.6, 0.0, -2.5)
+	_prematch_flags_root.add_child(home_pole)
+	_add_cyl(home_pole, 0.09, 0.11, 5.6, Vector3(0.0, 2.8, 0.0), _mat_steel, 8)
+	_add_sphere(home_pole, 0.16, Vector3(0.0, 5.68, 0.0), _mat_gold_unshaded, 8, 5)
+
+	# Right giant away club flag (X = +5.6, pole rising from pitch)
+	var away_pole: Node3D = Node3D.new()
+	away_pole.position = Vector3(5.6, 0.0, -2.5)
+	_prematch_flags_root.add_child(away_pole)
+	_add_cyl(away_pole, 0.09, 0.11, 5.6, Vector3(0.0, 2.8, 0.0), _mat_steel, 8)
+	_add_sphere(away_pole, 0.16, Vector3(0.0, 5.68, 0.0), _mat_gold_unshaded, 8, 5)
+
+	var seg_count: int = 8
+	var seg_w: float = 0.56
+	var flag_h: float = 2.65
+	for i in range(seg_count):
+		var h_mat: Material = _mat_white if (i == 3 or i == 4) else _mat_club_accent
+		var h_seg: MeshInstance3D = _add_box(home_pole, Vector3(seg_w + 0.03, flag_h, 0.07), Vector3(0.32 + float(i) * seg_w, 4.15, 0.0), h_mat)
+		_prematch_home_segs.append(h_seg)
+
+		var a_mat: Material = _mat_white if (i == 3 or i == 4) else _mat_away_flag
+		var a_seg: MeshInstance3D = _add_box(away_pole, Vector3(seg_w + 0.03, flag_h, 0.07), Vector3(-0.32 - float(i) * seg_w, 4.15, 0.0), a_mat)
+		_prematch_away_segs.append(a_seg)
+
+
+func _update_prematch_flags() -> void:
+	if _prematch_flags_root == null or not _prematch_flags_root.visible:
+		return
+	for i in range(_prematch_home_segs.size()):
+		var t: float = float(i + 1) / float(_prematch_home_segs.size())
+		var phase_h: float = _world_time * 5.2 - float(i) * 0.65
+		var h_seg: MeshInstance3D = _prematch_home_segs[i]
+		h_seg.position.z = sin(phase_h) * 0.42 * t
+		h_seg.rotation.y = cos(phase_h) * 0.24 * t
+
+		var phase_a: float = _world_time * 5.0 - float(i) * 0.65 + 1.4
+		var a_seg: MeshInstance3D = _prematch_away_segs[i]
+		a_seg.position.z = sin(phase_a) * 0.42 * t
+		a_seg.rotation.y = -cos(phase_a) * 0.24 * t
 
 
 func _create_soccer_ball_mesh() -> MeshInstance3D:
@@ -1122,7 +1450,6 @@ func _update_training_drill(dt: float) -> void:
 	if _train_actors.size() < 8:
 		return
 
-	# 1. Slalom cone runners (actors 5, 6, 7) continuously weaving around orange cones
 	for k in range(3):
 		var a_idx: int = 5 + k
 		var actor: Player3DActor = _train_actors[a_idx]
@@ -1141,7 +1468,6 @@ func _update_training_drill(dt: float) -> void:
 		else:
 			actor.animate_move(dt, 0.2)
 
-	# 2. Rondo passing + periodic shooting drill (actors 1..4 + GK 0)
 	for r_i in range(1, 5):
 		var act: Player3DActor = _train_actors[r_i]
 		var base_spot: Vector3 = _train_rondo_spots[r_i]
@@ -1153,7 +1479,6 @@ func _update_training_drill(dt: float) -> void:
 			act.rotation.y = lerp_angle(act.rotation.y, atan2(look_d.x, look_d.z), clampf(dt * 8.0, 0.0, 1.0))
 		act.animate_move(dt, 0.35)
 
-	# Training GK tracks ball Z in front of training goal
 	var gk_act: Player3DActor = _train_actors[0]
 	var gk_target: Vector3 = Vector3(7.6, 0.0, clampf(_train_ball_pos.z * 0.45 - 0.5, -2.2, 0.7))
 	var gk_diff: Vector3 = gk_target - gk_act.position
@@ -1161,7 +1486,6 @@ func _update_training_drill(dt: float) -> void:
 	gk_act.rotation.y = lerp_angle(gk_act.rotation.y, -PI * 0.5, clampf(dt * 8.0, 0.0, 1.0))
 	gk_act.animate_move(dt, clampf(gk_diff.length() * 2.0, 0.0, 0.8))
 
-	# Advance training ball flight
 	_train_ball_pos += _train_ball_vel * dt
 	if _train_ball_pos.y > 0.25 or _train_ball_vel.y > 0.0:
 		_train_ball_vel.y -= 12.0 * dt
@@ -1184,7 +1508,6 @@ func _update_training_drill(dt: float) -> void:
 		_train_ball_mesh.rotate_z(-_train_ball_vel.x * dt * 2.2)
 		_train_ball_mesh.rotate_x(_train_ball_vel.z * dt * 2.2)
 
-	# Trigger next training pass or shot on goal!
 	_train_pass_timer -= dt
 	if _train_pass_timer <= 0.0:
 		var from_actor: Player3DActor = _train_actors[_train_pass_idx]
@@ -1197,7 +1520,6 @@ func _update_training_drill(dt: float) -> void:
 			next_idx = 1
 			_train_pass_timer = 1.45
 		elif _train_pass_idx == 4 and (_train_pass_count % 3 == 0):
-			# Shoot at training goal & make GK dive!
 			next_idx = 0
 			var shot_z: float = _rng.randf_range(-1.9, 0.3)
 			var dir_shot: Vector3 = (Vector3(8.2, 0.0, shot_z) - _train_ball_pos).normalized()
@@ -1221,13 +1543,33 @@ func _update_training_drill(dt: float) -> void:
 
 
 # ==============================================================================
-# D. 3D FORMATION & GLOWING 3D CHEMISTRY BEAMS (ON STADIUM PITCH)
+# D. 3D FORMATION STAGE ("formation", matches photo-2.png)
+#    45-deg angled tactical view + Blue ZONE band + Vertical 3D stat bars + Chem beams
 # ==============================================================================
 func _build_formation_stage() -> void:
 	_formation_root = Node3D.new()
 	_formation_root.name = "FormationStage3D"
 	_formation_root.visible = false
 	add_child(_formation_root)
+
+	# Iconic Sakatsuku translucent blue tactical ZONE band across midfield
+	_formation_zone_band = Node3D.new()
+	_formation_zone_band.name = "TacticalZoneBand"
+	_formation_zone_band.position = Vector3(0.0, 0.06, 0.0)
+	_formation_root.add_child(_formation_zone_band)
+
+	var zone_fill_mat: StandardMaterial3D = StandardMaterial3D.new()
+	zone_fill_mat.albedo_color = Color(0.10, 0.48, 1.0, 0.30)
+	zone_fill_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	zone_fill_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var zone_edge_mat: StandardMaterial3D = StandardMaterial3D.new()
+	zone_edge_mat.albedo_color = Color(0.40, 0.84, 1.0, 0.82)
+	zone_edge_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	zone_edge_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	_add_box(_formation_zone_band, Vector3(11.6, 0.02, 21.6), Vector3.ZERO, zone_fill_mat)
+	_add_box(_formation_zone_band, Vector3(0.18, 0.03, 21.6), Vector3(-5.8, 0.01, 0.0), zone_edge_mat)
+	_add_box(_formation_zone_band, Vector3(0.18, 0.03, 21.6), Vector3(5.8, 0.01, 0.0), zone_edge_mat)
 
 	_chem_beams_root = Node3D.new()
 	_chem_beams_root.name = "ChemistryBeams3D"
@@ -1302,6 +1644,12 @@ func _rebuild_formation_display(state: GameState) -> void:
 	for i in range(mini(11, state.squad.size())):
 		starters.append(state.squad[i])
 
+	# Shift translucent blue ZONE band subtly with team mentality
+	if _formation_zone_band != null:
+		var m_str: String = String(state.mentality)
+		var zone_x: float = 2.6 if m_str == "attack" else (-2.6 if m_str == "defend" else 0.0)
+		_formation_zone_band.position = Vector3(zone_x, 0.06, 0.0)
+
 	var home_col: Color = _parse_color(state.get("kit_color"), _club_kit_color)
 	var gk_col: Color = Color(0.95, 0.78, 0.12, 1.0)
 	var shorts_col: Color = Color(0.96, 0.97, 0.99, 1.0)
@@ -1314,8 +1662,8 @@ func _rebuild_formation_display(state: GameState) -> void:
 
 		var actor: Player3DActor = _formation_actors[i]
 		actor.position = wpos
-		# Face East-South slightly toward broadcast/tactical camera so jerseys & faces read cleanly
-		actor.rotation = Vector3(0.0, 1.15, 0.0)
+		# Face East (+X) along attacking direction (matches 45-deg behind-goal camera!)
+		actor.rotation = Vector3(0.0, PI * 0.5, 0.0)
 
 		var p_dict: Dictionary = {}
 		if i < starters.size() and starters[i] is Dictionary:
@@ -1328,8 +1676,9 @@ func _rebuild_formation_display(state: GameState) -> void:
 		var tag_str: String = "[%s] %s 戰%d" % [pos_str, p_name, ovr_val]
 
 		var is_gk: bool = (i == 0)
-		actor.configure(gk_col if is_gk else home_col, shorts_col, is_gk, p_name, true)
+		actor.configure(gk_col if is_gk else home_col, shorts_col, is_gk, p_name, true, false)
 		actor.set_label_text(tag_str, true)
+		actor.show_stat_bar(clampf(float(ovr_val) / 99.0, 0.14, 1.0))
 		actor.set_selected(i == _selected_formation_slot)
 
 	# Rebuild glowing 3D CylinderMesh Chemistry Beams hovering 0.25m above grass
@@ -1391,7 +1740,6 @@ func _rebuild_formation_display(state: GameState) -> void:
 			if is_crimson:
 				_chem_pulse_mats.append(b_mat)
 
-			# Exact orthonormal basis aligning cylinder +Y axis along horizontal diff
 			var y_axis: Vector3 = diff / dist
 			var x_axis: Vector3 = Vector3.UP
 			var z_axis: Vector3 = x_axis.cross(y_axis).normalized()
@@ -1401,7 +1749,7 @@ func _rebuild_formation_display(state: GameState) -> void:
 
 
 # ==============================================================================
-# E. FULL-SCREEN 3D STADIUM MATCH ENGINE (22 Player3DActors)
+# E. FULL-SCREEN 3D STADIUM MATCH ENGINE (22 Player3DActors + Low-Angle TV Cam)
 # ==============================================================================
 func _build_match_stage() -> void:
 	_match_root = Node3D.new()
@@ -1409,7 +1757,6 @@ func _build_match_stage() -> void:
 	_match_root.visible = false
 	add_child(_match_root)
 
-	# 3D Match Soccer Ball + Shadow + Kick Sparks
 	_ball_node = Node3D.new()
 	_ball_node.name = "MatchBall"
 	_ball_node.position = Vector3(0.0, 0.26, 0.0)
@@ -1418,11 +1765,12 @@ func _build_match_stage() -> void:
 	_ball_mesh = _create_soccer_ball_mesh()
 	_ball_node.add_child(_ball_mesh)
 
+	# Grounded turf shadow disc under soccer ball
 	_ball_shadow = MeshInstance3D.new()
 	var bsm: CylinderMesh = CylinderMesh.new()
-	bsm.top_radius = 0.30
-	bsm.bottom_radius = 0.30
-	bsm.height = 0.02
+	bsm.top_radius = 0.32
+	bsm.bottom_radius = 0.32
+	bsm.height = 0.018
 	bsm.radial_segments = 12
 	_ball_shadow.mesh = bsm
 	_ball_shadow.material_override = _mat_shadow_disc
@@ -1448,7 +1796,6 @@ func _build_match_stage() -> void:
 	_ball_sparks.mesh = spark_mesh
 	_ball_node.add_child(_ball_sparks)
 
-	# Active carrier glowing ring on turf
 	_carrier_ring = MeshInstance3D.new()
 	var crm: TorusMesh = TorusMesh.new()
 	crm.inner_radius = 0.48
@@ -1465,7 +1812,6 @@ func _build_match_stage() -> void:
 	_carrier_ring.visible = false
 	_match_root.add_child(_carrier_ring)
 
-	# 22 Articulated Player3DActor Match Agents
 	_agents.clear()
 	for team in range(2):
 		for slot in range(11):
@@ -1476,7 +1822,8 @@ func _build_match_stage() -> void:
 			if is_gk:
 				kit_c = Color(0.95, 0.78, 0.12, 1.0) if team == 0 else Color(0.22, 0.86, 0.36, 1.0)
 			var shorts_c: Color = Color(0.96, 0.97, 0.99, 1.0) if team == 0 else Color(0.12, 0.16, 0.26, 1.0)
-			actor.configure(kit_c, shorts_c, is_gk, "", false)
+			actor.configure(kit_c, shorts_c, is_gk, "", false, team == 1)
+			actor.hide_stat_bar()
 			_match_root.add_child(actor)
 
 			_agents.append({
@@ -1497,12 +1844,13 @@ func _build_camera() -> void:
 	_cam = Camera3D.new()
 	_cam.name = "ClubWorldCamera"
 	_cam.fov = 46.0
-	_cam.near = 0.5
+	_cam.near = 0.25
 	_cam.far = 220.0
-	_cam.position = Vector3(-6.0, 22.0, 48.0)
+	# Default startup position inside the 3D President's Office ("office")!
+	_cam.position = OFFICE_CENTER + Vector3(0.45, 2.05, 3.35)
 	add_child(_cam)
 	_cam.current = true
-	_cam_look_target = Vector3(-4.0, 2.0, 14.0)
+	_cam_look_target = OFFICE_CENTER + Vector3(-0.30, 1.35, -2.0)
 	_safe_camera_look_at()
 
 
@@ -1523,12 +1871,17 @@ func sync_club_visuals(state: GameState) -> void:
 	_state_ref = state
 	_club_name = String(state.club_name) if not String(state.club_name).is_empty() else "九龍FC"
 
-	# Update club color accent across Stadium canopies, Clubhouse, Flags, Shop & Bus
 	_club_kit_color = _parse_color(state.get("kit_color"), Color(0.06, 0.36, 0.84, 1.0))
 	_mat_club_accent.albedo_color = _club_kit_color
 	_mat_club_dark.albedo_color = _club_kit_color.darkened(0.42)
 
-	# Recolor live 3D training squad with real club kit color & starter names
+	# Keep away pre-match flag color contrasting cleanly with home club kit
+	var away_c: Color = Color(0.86, 0.16, 0.20, 1.0)
+	if _club_kit_color.r > 0.65 and _club_kit_color.b < 0.35:
+		away_c = Color(0.10, 0.42, 0.88, 1.0)
+	_away_kit_color = away_c
+	_mat_away_flag.albedo_color = _away_kit_color
+
 	for i in range(_train_actors.size()):
 		var act: Player3DActor = _train_actors[i]
 		var is_gk: bool = (i == 0)
@@ -1538,17 +1891,14 @@ func sync_club_visuals(state: GameState) -> void:
 		var j_col: Color = Color(0.95, 0.78, 0.12, 1.0) if is_gk else _club_kit_color
 		act.configure(j_col, Color(0.96, 0.97, 0.99, 1.0), is_gk, p_name, false)
 
-	# Toggle 3D facility upgrade tiers immediately!
 	var fac_var: Variant = state.get("facilities")
 	if fac_var is Dictionary:
 		_apply_facility_tiers(fac_var as Dictionary)
 
-	# Refresh 3D formation players & chemistry beams
 	_rebuild_formation_display(state)
 
 
 func _apply_facility_tiers(fac: Dictionary) -> void:
-	# Stadium: Lv 0 standalone grassroots; Lv 1..3 build cumulatively for towering grandeur
 	var stad_lv: int = clampi(int(fac.get("stadium", 0)), 0, 3)
 	if _stadium_tiers.size() >= 4:
 		_stadium_tiers[0].visible = (stad_lv == 0)
@@ -1556,17 +1906,14 @@ func _apply_facility_tiers(fac: Dictionary) -> void:
 		_stadium_tiers[2].visible = (stad_lv >= 2)
 		_stadium_tiers[3].visible = (stad_lv >= 3)
 
-	# Clubhouse: 4 distinct buildings (only active level shown)
 	var ch_lv: int = clampi(int(fac.get("clubhouse", 0)), 0, 3)
 	for i in range(_clubhouse_tiers.size()):
 		_clubhouse_tiers[i].visible = (i == ch_lv)
 
-	# Practice Pitch Turf: 3 distinct surfaces (Lv 0 dirt, Lv 1 natural grass, Lv 2 heated emerald)
 	var turf_lv: int = clampi(int(fac.get("turf", 0)), 0, 2)
 	for i in range(_practice_turf_tiers.size()):
 		_practice_turf_tiers[i].visible = (i == turf_lv)
 
-	# Side Facilities (Gym, Medical, Youth, Shop: Lv 0..2)
 	_set_exclusive_tier(_gym_tiers, clampi(int(fac.get("gym", 0)), 0, 2))
 	_set_exclusive_tier(_medical_tiers, clampi(int(fac.get("medical", 0)), 0, 2))
 	_set_exclusive_tier(_youth_tiers, clampi(int(fac.get("youth", 0)), 0, 2))
@@ -1580,19 +1927,30 @@ func _set_exclusive_tier(nodes: Array[Node3D], active_lv: int) -> void:
 
 func set_camera_mode(mode: String) -> void:
 	_ensure_world_built()
-	if mode in ["hub", "training", "formation", "stadium", "match"]:
+	var prev_mode: String = _camera_mode
+	if mode in ["office", "hub", "training", "formation", "stadium", "prematch", "match"]:
 		_camera_mode = mode
 	else:
-		_camera_mode = "hub"
+		_camera_mode = "office"
 
 	if _camera_mode == "formation" and _state_ref != null:
 		_rebuild_formation_display(_state_ref)
 	_update_stage_visibility()
 
+	# Clean cut when transitioning between indoor President's Office (Z=120) and outdoor Stadium/Complex!
+	var crossed_indoor_outdoor: bool = (prev_mode == "office") != (_camera_mode == "office")
+	if crossed_indoor_outdoor and _cam != null:
+		var snap: Array = _compute_camera_target()
+		_cam.position = snap[0] as Vector3
+		_cam_look_target = snap[1] as Vector3
+		_safe_camera_look_at()
+
 
 func _update_stage_visibility() -> void:
 	if _formation_root != null:
 		_formation_root.visible = (_camera_mode == "formation" and not _running)
+	if _prematch_flags_root != null:
+		_prematch_flags_root.visible = (_camera_mode == "prematch" and not _running)
 	if _match_root != null:
 		_match_root.visible = (_camera_mode == "match" or _running)
 
@@ -1649,6 +2007,7 @@ func _build_opponent_squad(power: float) -> Array:
 			"id": "opp_%d" % i,
 			"name": s_name + g_name,
 			"pos": role,
+			"jersey_num": i + 1,
 			"stats": [int(atk), int(def_v), int(sta), int(tec), int(spd), int(tac)],
 			"ovr": int(roundf((atk + def_v + sta + tec + spd + tac) / 6.0)),
 		})
@@ -1684,6 +2043,22 @@ func _compute_attendance(state: GameState, fix: Dictionary) -> int:
 	return clampi(int(roundf(float(base_fans) * fill_factor)), 1200, maxi(1200, cap))
 
 
+func _emit_carrier_if_changed(force: bool = false) -> void:
+	if _ball_owner_idx < 0 or _ball_owner_idx >= _agents.size():
+		return
+	if not force and _ball_owner_idx == _last_emitted_carrier_idx:
+		return
+	_last_emitted_carrier_idx = _ball_owner_idx
+	var a: Dictionary = _agents[_ball_owner_idx] as Dictionary
+	var p: Dictionary = a["player"] as Dictionary
+	var pos_code: String = String(p.get("pos", a.get("role", "MF")))
+	var slot_i: int = int(a.get("slot", 0))
+	var jersey_num: int = int(p.get("jersey_num", slot_i + 1))
+	var p_name: String = String(p.get("name", "隊員"))
+	var is_mine: bool = (int(a.get("team", 0)) == 0)
+	carrier_changed.emit(pos_code, jersey_num, p_name, is_mine)
+
+
 func start_match(state: GameState, fix: Dictionary) -> void:
 	_ensure_world_built()
 	sync_club_visuals(state)
@@ -1703,8 +2078,8 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 	if absf(away_col.r - home_col.r) + absf(away_col.g - home_col.g) + absf(away_col.b - home_col.b) < 0.45:
 		away_col = Color(0.92, 0.46, 0.10, 1.0) if home_col.b > 0.5 else Color(0.14, 0.46, 0.86, 1.0)
 	_away_kit_color = away_col
+	_mat_away_flag.albedo_color = _away_kit_color
 
-	# Prepare live starters & bench
 	_live_starters.clear()
 	_live_bench.clear()
 	_starters_used_ids.clear()
@@ -1745,6 +2120,7 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 
 	_minute = 0.0
 	_last_emitted_min = -1
+	_last_emitted_carrier_idx = -2
 	_halftime_done = false
 	_phase_pause = 0.65
 	_decision_cd = 0.25
@@ -1763,7 +2139,6 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 	_attendance = _compute_attendance(state, fix)
 	fix["last_attendance"] = _attendance
 
-	# Configure all 22 Player3DActors with real kits & names
 	var form_name: String = String(state.formation)
 	var home_slots: Array = FORMATIONS_FALLBACK.get(form_name, FORMATIONS_FALLBACK["4-4-2"]) as Array
 	var opp_slots: Array = FORMATIONS_FALLBACK["4-4-2"] as Array
@@ -1783,7 +2158,8 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 		a_home["base_pos"] = _formation_to_world(h_slot, 0)
 		a_home["stamina"] = 100.0
 		var h_actor: Player3DActor = a_home["actor"] as Player3DActor
-		h_actor.configure(home_gk_col if i == 0 else home_col, home_shorts, i == 0, String(hp.get("name", "")), false)
+		h_actor.configure(home_gk_col if i == 0 else home_col, home_shorts, i == 0, String(hp.get("name", "")), false, false)
+		h_actor.hide_stat_bar()
 
 		var a_away: Dictionary = _agents[11 + i] as Dictionary
 		var o_slot: Dictionary = opp_slots[i] as Dictionary
@@ -1793,14 +2169,15 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 		a_away["base_pos"] = _formation_to_world(o_slot, 1)
 		a_away["stamina"] = 100.0
 		var o_actor: Player3DActor = a_away["actor"] as Player3DActor
-		o_actor.configure(away_gk_col if i == 0 else away_col, away_shorts, i == 0, String(op.get("name", "")), false)
+		o_actor.configure(away_gk_col if i == 0 else away_col, away_shorts, i == 0, String(op.get("name", "")), false, true)
+		o_actor.hide_stat_bar()
 
 	_reset_kickoff(0)
 	_running = true
 	_finished = false
-	_camera_mode = "match"
-	_update_stage_visibility()
+	set_camera_mode("match")
 	_sync_match_visuals(0.016)
+	_emit_carrier_if_changed(true)
 
 	clock_changed.emit(0, "前半")
 	score_changed.emit(0, 0, [], [])
@@ -1850,7 +2227,8 @@ func make_substitution(starter_slot: int, bench_idx: int) -> Dictionary:
 		agent["cooldown"] = 0.0
 		var actor: Player3DActor = agent["actor"] as Player3DActor
 		var is_gk: bool = (starter_slot == 0)
-		actor.configure(Color(0.95, 0.78, 0.12, 1.0) if is_gk else _club_kit_color, Color(0.96, 0.97, 0.99, 1.0), is_gk, String(in_p.get("name", "")), false)
+		actor.configure(Color(0.95, 0.78, 0.12, 1.0) if is_gk else _club_kit_color, Color(0.96, 0.97, 0.99, 1.0), is_gk, String(in_p.get("name", "")), false, false)
+		actor.hide_stat_bar()
 
 	var msg: String = "換人（%d'）：%s 退場，%s 披掛上陣！" % [int(_minute), String(out_p.get("name", "隊員")), String(in_p.get("name", "後備"))]
 	commentary_posted.emit("換人", msg)
@@ -1902,7 +2280,13 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_world_time += dt
 
-	# Gentle ambient sky clouds & waving club flags
+	# Gentle animated 3D Secretary inside President's Office
+	if _office_secretary != null and _camera_mode == "office":
+		_office_sec_body.position.y = 0.66 + sin(_world_time * 2.1) * 0.012
+		_office_sec_head.rotation.y = sin(_world_time * 0.65) * 0.18
+		_office_sec_head.rotation.x = sin(_world_time * 0.95) * 0.05
+
+	# Ambient sky clouds & waving club flags
 	for i in range(_clouds.size()):
 		var cl: Node3D = _clouds[i]
 		cl.position.x += dt * (0.45 + float(i % 3) * 0.18)
@@ -1914,7 +2298,10 @@ func _process(delta: float) -> void:
 		if fl != null and fl.is_visible_in_tree():
 			fl.rotation.y = sin(_world_time * 3.8 + float(i) * 1.1) * 0.24
 
-	# Always-alive 3D Practice Pitch training squad!
+	# Pre-match billowing dual club flags
+	_update_prematch_flags()
+
+	# Always-alive 3D Practice Pitch training squad
 	_update_training_drill(dt)
 
 	# Formation view idle breathing & crimson chemistry beam glow pulse
@@ -1925,7 +2312,7 @@ func _process(delta: float) -> void:
 		for cm in _chem_pulse_mats:
 			cm.albedo_color = Color(1.0, 0.14 * pulse + 0.08, 0.22, 0.88 + 0.12 * pulse)
 
-	# Active 3D Stadium Match Simulation (with brief slow-mo beat on ★ 光プレイ!)
+	# Active 3D Stadium Match Simulation
 	if _running and not _finished:
 		var slow_factor: float = 0.42 if _hikari_timer > 0.85 else 1.0
 		_step_match(dt * slow_factor, false)
@@ -1964,6 +2351,7 @@ func _reset_kickoff(kickoff_team: int) -> void:
 	_ball_shot_power = 0.0
 	_ball_shot_hikari = false
 	_phase_pause = 0.6
+	_emit_carrier_if_changed(true)
 
 
 func _step_match(raw_dt: float, fast_skip: bool) -> void:
@@ -2116,6 +2504,7 @@ func _attempt_tackle(def_idx: int, att_idx: int, fast_skip: bool) -> void:
 		_ball_assist_idx = -1
 		att_a["cooldown"] = 1.0
 		def_a["cooldown"] = 0.55
+		_emit_carrier_if_changed()
 		if not fast_skip:
 			(def_a["actor"] as Player3DActor).trigger_kick()
 			if _commentary_cd <= 0.0:
@@ -2172,6 +2561,7 @@ func _update_ball_sim(dt: float, fast_skip: bool) -> void:
 			_ball_is_shot = false
 			_ball_vel = Vector3.ZERO
 			_ball_pos = (gk_a["pos"] as Vector3) + Vector3(0.6 if scored_on_team == 0 else -0.6, 0.26, 0.0)
+			_emit_carrier_if_changed()
 			if not fast_skip and _commentary_cd <= 0.0:
 				_commentary_cd = 2.0
 				commentary_posted.emit("實況", "射門稍稍偏出門柱！門將開出龍門球。")
@@ -2202,6 +2592,7 @@ func _update_ball_sim(dt: float, fast_skip: bool) -> void:
 				_ball_last_team = int(a["team"])
 				_ball_last_toucher_idx = i
 				_decision_cd = 0.28
+				_emit_carrier_if_changed()
 				return
 
 
@@ -2355,6 +2746,7 @@ func _try_gk_save(gk_idx: int, fast_skip: bool) -> bool:
 		_ball_last_toucher_idx = gk_idx
 		_ball_assist_idx = -1
 		_ball_vel = Vector3.ZERO
+		_emit_carrier_if_changed()
 		if not fast_skip:
 			(gk_a["actor"] as Player3DActor).trigger_dive(1.0 if _ball_pos.z >= 0.0 else -1.0)
 			if int(gk_a["team"]) == 0 and _hikari_cd <= 0.0 and _rng.randf() < 0.28:
@@ -2402,8 +2794,7 @@ func _resolve_goal_mouth(conceding_team: int, fast_skip: bool) -> void:
 		sfx_requested.emit("goal")
 		_goal_zoom_timer = 1.55
 		_goal_focus_pos = Vector3(clampf(_ball_pos.x, -GOAL_X, GOAL_X), 0.9, clampf(_ball_pos.z, -3.0, 3.0))
-		# Trigger stadium fireworks burst!
-		if _fireworks_east != null and _fireworks_west != null:
+		if _fireworks_east != null and _fireworks_west != null and _fireworks_east.is_inside_tree():
 			if scoring_team == 0:
 				_fireworks_east.restart()
 				_fireworks_east.emitting = true
@@ -2478,7 +2869,15 @@ func _sync_match_visuals(dt: float) -> void:
 
 		actor.animate_move(dt, clampf(speed / 6.5, 0.0, 1.35))
 
-	# Spinning 3D match ball + shadow + kick trail sparks
+		# Original photo-4.jpg black-box overhead nameplates on ball carrier & nearby challengers!
+		var d_ball: float = Vector2(pos.x - _ball_pos.x, pos.z - _ball_pos.z).length()
+		var show_tag: bool = (i == _ball_owner_idx) or (d_ball < 6.8)
+		var p_dict: Dictionary = a["player"] as Dictionary
+		var p_name: String = String(p_dict.get("name", ""))
+		if p_name.length() > 4:
+			p_name = p_name.substr(0, 4)
+		actor.set_label_text(p_name, show_tag)
+
 	_ball_node.position = _ball_pos
 	var b_speed: float = Vector2(_ball_vel.x, _ball_vel.z).length()
 	if b_speed > 0.15:
@@ -2510,52 +2909,62 @@ func _sync_match_visuals(dt: float) -> void:
 
 
 # ==============================================================================
-# DYNAMIC CINEMATIC 3D CAMERA CONTROLLER (5 SCENIC VIEWPOINTS)
+# DYNAMIC CINEMATIC 3D CAMERA CONTROLLER (7 SCENIC VIEWPOINTS)
 # ==============================================================================
-func _update_camera(dt: float) -> void:
-	if _cam == null:
-		return
-
+func _compute_camera_target() -> Array:
 	var desired_pos: Vector3
 	var desired_look: Vector3
-	var lerp_spd: float = 3.6
+	var lerp_spd: float = 3.8
 
-	if _camera_mode == "match":
-		lerp_spd = 4.8
+	if _camera_mode == "office":
+		# Original Sakatsuku 2002 President's Office with gentle breathing sway
+		lerp_spd = 3.0
+		var sw_x: float = sin(_world_time * 0.34) * 0.22
+		var sw_y: float = sin(_world_time * 0.48) * 0.06
+		desired_pos = OFFICE_CENTER + Vector3(0.45 + sw_x, 2.05 + sw_y, 3.35)
+		desired_look = OFFICE_CENTER + Vector3(-0.30, 1.35, -2.0)
+	elif _camera_mode == "prematch":
+		# Low turf-level pre-match view looking up at billowing dual club flags & packed crowd (photo-3.png)
+		lerp_spd = 4.2
+		var sway_p: float = sin(_world_time * 0.45) * 0.9
+		desired_pos = Vector3(sway_p, 2.8, 9.8)
+		desired_look = Vector3(0.0, 3.4, -5.0)
+	elif _camera_mode == "match":
+		lerp_spd = 5.2
 		if _hikari_timer > 0.22:
-			# Dramatic ★ 光プレイ Golden Slow-Mo Orbit Camera zooming toward striker!
-			var ox: float = sin(_hikari_orbit_phase) * 2.8
-			var oz: float = cos(_hikari_orbit_phase) * 1.4
+			var ox: float = sin(_hikari_orbit_phase) * 2.6
+			var oz: float = cos(_hikari_orbit_phase) * 1.2
 			desired_pos = Vector3(
 				clampf(_hikari_focus_pos.x * 0.85 + ox, -14.0, 14.0),
-				5.4,
-				clampf(_hikari_focus_pos.z + 6.6 + oz, 2.2, 16.5)
+				4.4,
+				clampf(_hikari_focus_pos.z + 6.2 + oz, 2.0, 15.5)
 			)
 			desired_look = Vector3(_hikari_focus_pos.x, 1.05, _hikari_focus_pos.z)
 		elif _goal_zoom_timer > 0.0:
-			# Goal celebration zoom!
 			desired_pos = Vector3(
-				clampf(_goal_focus_pos.x * 0.72, -13.0, 13.0),
-				6.8,
-				clampf(_goal_focus_pos.z + 8.6, 3.8, 17.5)
+				clampf(_goal_focus_pos.x * 0.74, -13.0, 13.0),
+				5.6,
+				clampf(_goal_focus_pos.z + 8.0, 3.5, 16.0)
 			)
 			desired_look = _goal_focus_pos
 		else:
-			# Smooth TV broadcast side tracking (Y=12.0, Z=18.0, panning along X & zooming on attacks)
-			var pan_x: float = clampf(_ball_pos.x * 0.64, -10.2, 10.2)
-			var atk_zoom: float = clampf(absf(_ball_pos.x) * 0.12, 0.0, 1.8)
-			var pan_z: float = 18.0 - atk_zoom + clampf(_ball_pos.z * 0.16, -1.5, 1.5)
-			var cam_y: float = 12.0 - atk_zoom * 0.75
+			# Original low-angle Sakatsuku 2002 live TV follow camera (photo-1.png & photo-4.jpg)!
+			# Tighter & lower so grass, player shadows, overhead nameplates & packed crowd stands fill frame!
+			var pan_x: float = clampf(_ball_pos.x * 0.82, -13.0, 13.0)
+			var atk_zoom: float = clampf(absf(_ball_pos.x) * 0.09, 0.0, 1.4)
+			var pan_z: float = 14.6 - atk_zoom + clampf(_ball_pos.z * 0.28, -2.0, 2.2)
+			var cam_y: float = 7.6 - atk_zoom * 0.65
 			desired_pos = Vector3(pan_x, cam_y, pan_z)
 			desired_look = Vector3(
-				clampf(_ball_pos.x * 0.78, -13.5, 13.5),
-				0.55,
-				clampf(_ball_pos.z * 0.45, -5.5, 5.5)
+				clampf(_ball_pos.x * 0.90, -14.5, 14.5),
+				0.85,
+				clampf(_ball_pos.z * 0.52, -5.8, 5.8)
 			)
 	elif _camera_mode == "formation":
+		# Original photo-2.png 45-degree low angled tactical view from behind our goal looking toward attack!
 		lerp_spd = 4.2
-		desired_pos = Vector3(0.0, 18.2, 19.8)
-		desired_look = Vector3(0.0, 0.4, 0.0)
+		desired_pos = Vector3(-20.2, 15.6, 7.2)
+		desired_look = Vector3(0.5, 0.5, 0.0)
 	elif _camera_mode == "training":
 		lerp_spd = 4.0
 		var sway_x: float = sin(_world_time * 0.30) * 2.4
@@ -2568,13 +2977,24 @@ func _update_camera(dt: float) -> void:
 		desired_pos = Vector3(-22.0 + orb_x, 18.0, 36.5 + orb_z)
 		desired_look = Vector3(-7.0, 3.2, 10.0)
 	else:
-		# "hub": Gentle scenic breathing orbit overlooking the entire 3D club complex!
+		# "hub": Gentle scenic breathing orbit overlooking the entire 3D club complex
 		lerp_spd = 3.2
 		var bx: float = sin(_world_time * 0.22) * 5.5
 		var by: float = sin(_world_time * 0.36) * 1.2
 		var bz: float = cos(_world_time * 0.22) * 2.8
 		desired_pos = Vector3(-5.5 + bx, 22.0 + by, 48.0 + bz)
 		desired_look = Vector3(-4.0, 2.0, 14.0)
+
+	return [desired_pos, desired_look, lerp_spd]
+
+
+func _update_camera(dt: float) -> void:
+	if _cam == null:
+		return
+	var target_data: Array = _compute_camera_target()
+	var desired_pos: Vector3 = target_data[0] as Vector3
+	var desired_look: Vector3 = target_data[1] as Vector3
+	var lerp_spd: float = float(target_data[2])
 
 	var t_pos: float = clampf(dt * lerp_spd, 0.0, 1.0)
 	var t_look: float = clampf(dt * (lerp_spd + 1.8), 0.0, 1.0)

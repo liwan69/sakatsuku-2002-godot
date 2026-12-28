@@ -1,30 +1,41 @@
 class_name MainUI
 extends CanvasLayer
 
-## SEGA 創造球會特大號 2002 加強版 (Sakatsuku 2002 PC) — 原版風格全 3D 橫向介面
-## 忠實還原原版銀藍金屬立體框、左側直列主選單、下方白底秘書對話窗、
-## 右側浮動資料窗 (保留 60%~80% 全 3D 實時球場畫面)、原版六角能力圖與電視實況記分板。
+## SEGA 創造球會特大號 2002 加強版 (Sakatsuku 2002 PC) — v3.0 原版畫面 1:1 還原介面
+## 完全對齊原版 6 張截圖：
+## 1) Office 社長室 (紅黑金屬頂條 + 左側細長藍綠金屬條選單 + 底部 6 大捷徑圖示)
+## 2) システム 3D 陣型畫面 (金棕頂條 SYSTEM/TACTICS/DF TYPE/PRESS + 左側類型切換 + 底部教練解說)
+## 3) 人事/移籍畫面 (銀白資金頂條 + 左側深藍球員表 + 右側雷達能力卡 + 底部黑框秘書評價)
+## 4) 開賽前 3D 球場雙旗 VS 介紹畫面 (J.LEAGUE DIVISION + 飄揚雙旗 + HOME/AWAY + 15:00 KICK OFF)
+## 5) 全 3D 電視實況比賽畫面 (頂部綠灰比分欄 + 圓形餅圖時鐘 + 右上金框控球名牌 + 底部雙旁述員綠底字幕 + 巨型銀字 GOAL)
 
 const FONT_PATH: String = "res://assets/fonts/hk_arcade_bold.otf"
 const SECRETARY_TEX_PATH: String = "res://assets/textures/secretary.jpg"
 const COACH_TEX_PATH: String = "res://assets/textures/coach.jpg"
+const COMMENTATORS_TEX_PATH: String = "res://assets/textures/commentators.jpg"
 
-# 原版 SEGA 2002 銀藍金經典配色
-const COL_SEGA_BLUE: Color = Color(0.05, 0.29, 0.66, 0.96)
-const COL_SEGA_BLUE_HI: Color = Color(0.11, 0.44, 0.86, 0.98)
-const COL_SEGA_NAVY: Color = Color(0.04, 0.14, 0.34, 0.95)
-const COL_SEGA_SILVER: Color = Color(0.86, 0.92, 0.98, 1.0)
-const COL_SEGA_CYAN_LINE: Color = Color(0.36, 0.72, 0.98, 1.0)
-const COL_SHEET_BG: Color = Color(0.94, 0.97, 1.0, 0.93)
-const COL_ROW_ALT: Color = Color(0.84, 0.91, 0.99, 0.94)
-const COL_ROW_SEL: Color = Color(1.0, 0.93, 0.68, 0.98)
-const COL_INK_DARK: Color = Color(0.04, 0.12, 0.25, 1.0)
-const COL_INK_MUTED: Color = Color(0.24, 0.35, 0.50, 1.0)
-const COL_SEGA_GOLD: Color = Color(1.0, 0.82, 0.18, 1.0)
-const COL_SEGA_ORANGE: Color = Color(0.94, 0.48, 0.06, 1.0)
-const COL_SEGA_ORANGE_HI: Color = Color(1.0, 0.58, 0.14, 1.0)
-const COL_SEGA_GREEN: Color = Color(0.08, 0.62, 0.32, 1.0)
-const COL_SEGA_RED: Color = Color(0.82, 0.16, 0.18, 1.0)
+# 原版 Sakatsuku 2002 PC 精準配色表
+const COL_OFFICE_CRIMSON: Color = Color(0.56, 0.11, 0.12, 0.96)
+const COL_OFFICE_DARK: Color = Color(0.08, 0.10, 0.14, 0.95)
+const COL_CHROME_EDGE: Color = Color(0.76, 0.80, 0.86, 0.96)
+const COL_DIGITAL_CYAN: Color = Color(0.62, 0.96, 0.88, 1.0)
+const COL_MENU_BLUE: Color = Color(0.10, 0.34, 0.72, 0.92)
+const COL_MENU_BLUE_HI: Color = Color(0.18, 0.48, 0.88, 0.98)
+const COL_MENU_GREEN: Color = Color(0.12, 0.44, 0.24, 0.92)
+const COL_MENU_GREEN_HI: Color = Color(0.18, 0.58, 0.32, 0.98)
+const COL_DEEP_NAVY: Color = Color(0.05, 0.12, 0.28, 0.90)
+const COL_NAVY_ROW: Color = Color(0.07, 0.17, 0.38, 0.88)
+const COL_NAVY_ALT: Color = Color(0.04, 0.11, 0.26, 0.88)
+const COL_NAVY_SEL: Color = Color(0.16, 0.36, 0.68, 0.96)
+const COL_GOLD: Color = Color(0.98, 0.82, 0.24, 1.0)
+const COL_BRONZE_BAR: Color = Color(0.24, 0.19, 0.10, 0.94)
+const COL_TEAL_TAB: Color = Color(0.09, 0.32, 0.34, 0.94)
+const COL_MATCH_GREEN: Color = Color(0.18, 0.42, 0.14, 0.88)
+const COL_MATCH_OLIVE: Color = Color(0.10, 0.20, 0.08, 0.82)
+const COL_SILVER_TOP: Color = Color(0.84, 0.88, 0.93, 0.96)
+const COL_SCORE_ORANGE: Color = Color(1.0, 0.62, 0.12, 1.0)
+const COL_INK_DARK: Color = Color(0.06, 0.10, 0.18, 1.0)
+const COL_RED_ACCENT: Color = Color(0.84, 0.18, 0.16, 1.0)
 
 const KIT_PRESETS: Array = [
 	{"name": "SEGA藍", "hex": "#0055cc"},
@@ -35,15 +46,24 @@ const KIT_PRESETS: Array = [
 	{"name": "紫電藤", "hex": "#6a30a8"},
 ]
 
-const MENU_DEFS: Array = [
-	{"id": "hub", "jp": "ホーム", "label": "球會大本營", "cam": "hub"},
-	{"id": "squad", "jp": "チーム", "label": "球隊・陣型", "cam": "formation"},
-	{"id": "training", "jp": "練習", "label": "練習・留學", "cam": "training"},
-	{"id": "scout", "jp": "移籍", "label": "球探・移籍", "cam": "hub"},
-	{"id": "club", "jp": "経営", "label": "設施・經營", "cam": "stadium"},
-	{"id": "league", "jp": "日程", "label": "日程・聯賽", "cam": "hub"},
-]
-
+const FORMATION_LIST: Array[String] = ["4-4-2", "3-5-2", "4-3-3", "4-5-1"]
+const FORMATION_DESCS: Dictionary = {
+	"4-4-2": "平衡型四四二陣式。攻守層次分明，兩翼與中路連攜穩定，最適合初創球會穩步搶分。",
+	"3-5-2": "中場控制型三五二陣式。雙翼衛積極壓上支援雙箭頭，強大中場壓迫力可壓制對手組織。",
+	"4-3-3": "銳利邊鋒進攻陣式。前場三叉戟拉開防線空檔，配合快速直傳極易觸發光プレイ破門！",
+	"4-5-1": "五中場鐵壁控球陣式。中後場站位緊密，特別擅長封鎖強隊嘅邊路與中路滲透。",
+}
+const MENTALITY_LIST: Array[String] = ["balanced", "attack", "defend"]
+const MENTALITY_NAMES: Dictionary = {
+	"balanced": "靜觀平衡",
+	"attack": "全力進攻",
+	"defend": "穩守反擊",
+}
+const MENTALITY_SHORT: Dictionary = {
+	"balanced": "靜觀",
+	"attack": "攻擊",
+	"defend": "守備",
+}
 const STAT_NAMES: Array[String] = ["進攻", "防守", "體能", "技術", "速度", "戰術"]
 
 var state: GameState
@@ -54,22 +74,30 @@ var match_view: ClubWorld3D
 var _font: Font
 var _sec_tex: Texture2D
 var _coach_tex: Texture2D
+var _comm_tex: Texture2D
 
-var _active_tab: String = "hub"
-var _squad_subtab: String = "formation"
-var _train_subtab: String = "menu"
-var _club_subtab: String = "facilities"
-var _league_subtab: String = "table"
+# 當前畫面模式: "title", "office", "tactics", "personnel", "hometown", "facilities", "data", "system", "prematch", "match"
+var _screen_mode: String = "title"
+var _personnel_sub: String = "scout"
+var _hometown_sub: String = "training"
+var _facilities_sub: String = "build"
+var _data_sub: String = "table"
 
 var _selected_swap_idx: int = -1
-var _selected_cam_mode: String = "hub"
+var _selected_person_idx: int = 0
 var _in_match: bool = false
+var _prematch_timer: float = 0.0
 var _current_fixture: Dictionary = {}
+var _last_home_score: int = 0
+var _last_away_score: int = 0
 
-# UI Root Layers
+# 圖層節點
 var _root: Control
 var _title_layer: Control
-var _hud_layer: Control
+var _office_layer: Control
+var _tactics_layer: Control
+var _subscreen_layer: Control
+var _prematch_layer: Control
 var _match_layer: Control
 var _modal_layer: Control
 var _toast_panel: PanelContainer
@@ -88,52 +116,63 @@ var _pos_btns: Array[Button] = []
 var _growth_btns: Array[Button] = []
 var _btn_load_save: Button
 
-# Top Bar Controls
-var _lbl_cal_year: Label
-var _lbl_cal_month: Label
-var _lbl_div_badge: Label
-var _lbl_club_title: Label
-var _lbl_funds: Label
-var _lbl_fans: Label
-var _lbl_power: Label
-var _lbl_rank: Label
-var _btn_sfx: Button
-var _cam_btns: Dictionary = {}
+# Office Screen Controls (photo-5 & photo-6)
+var _lbl_off_date: Label
+var _lbl_off_funds: Label
+var _lbl_off_club_info: Label
+var _btn_off_advance: Button
+var _lbl_off_sec_note: Label
 
-# Left Vertical Menu & Next Match Card
-var _menu_btns: Dictionary = {}
-var _next_match_card: PanelContainer
-var _lbl_next_comp: Label
-var _lbl_next_opp: Label
-var _lbl_next_pwr: Label
+# Tactics Screen Controls (photo-2)
+var _lbl_tac_system: Label
+var _lbl_tac_style: Label
+var _lbl_tac_df: Label
+var _lbl_tac_press: Label
+var _lbl_tac_form_sel: Label
+var _lbl_tac_ment_sel: Label
+var _lbl_tac_coach_advice: Label
+var _tac_roster_body: VBoxContainer
 
-# Bottom Secretary Window & Advance Button
-var _lbl_secretary_text: Label
-var _btn_advance: Button
+# Subscreen Controls (photo-4 Club Select / Facilities / Data / Training)
+var _lbl_sub_title: Label
+var _lbl_sub_funds: Label
+var _sub_tabs_hb: HBoxContainer
+var _sub_left_body: VBoxContainer
+var _sub_right_body: VBoxContainer
+var _lbl_sub_sec_comment: Label
 
-# Right Floating Sub-Screen Drawer (leaves 3D world live on left!)
-var _drawer_panel: PanelContainer
-var _lbl_drawer_title: Label
-var _drawer_subtabs_box: HBoxContainer
-var _drawer_scroll: ScrollContainer
-var _drawer_body: VBoxContainer
+# Pre-Match Intro Controls (photo-3)
+var _lbl_pm_div: Label
+var _lbl_pm_stage: Label
+var _lbl_pm_round: Label
+var _lbl_pm_home_name: Label
+var _lbl_pm_away_name: Label
+var _pm_home_flag: ColorRect
+var _pm_away_flag: ColorRect
+var _lbl_pm_details: Label
 
-# Match Broadcast HUD Controls
-var _lbl_m_comp: Label
-var _lbl_m_home: Label
-var _lbl_m_away: Label
-var _lbl_m_score: Label
-var _lbl_m_clock: Label
-var _m_home_swatch: ColorRect
-var _m_away_swatch: ColorRect
-var _lbl_m_comm_tag: Label
+# Match Broadcast Controls (photo-1 & photo-4)
+var _btn_m_tactic: Button
+var _m_home_flag: ColorRect
+var _m_away_flag: ColorRect
+var _lbl_m_home_score: Label
+var _lbl_m_away_score: Label
+var _m_clock_dial: MatchClockControl
+var _carrier_bar: PanelContainer
+var _carrier_pos_badge: PanelContainer
+var _lbl_carrier_pos: Label
+var _lbl_carrier_name: Label
+var _lbl_m_comm_speaker: Label
 var _lbl_m_comm_text: Label
+var _goal_banner: PanelContainer
+var _lbl_goal_text: Label
+var _lbl_goal_sub: Label
+var _goal_timer: float = 0.0
 var _hikari_banner: PanelContainer
 var _lbl_hikari_title: Label
 var _lbl_hikari_sub: Label
 var _hikari_timer: float = 0.0
 var _m_speed_btns: Dictionary = {}
-var _m_ment_btns: Dictionary = {}
 var _btn_m_subs: Button
 var _subs_panel: PanelContainer
 var _subs_body: VBoxContainer
@@ -158,10 +197,10 @@ func setup(p_state: GameState, p_audio: AudioSFX, p_world_3d: ClubWorld3D = null
 	_build_all_layers()
 	_connect_world_signals()
 
-	# 啟動即於背景呈現全 3D 球會全景！
+	# 開局預設展示原版 3D 社長室 (Office)！
 	if world_3d != null:
 		world_3d.sync_club_visuals(state)
-		world_3d.set_camera_mode("hub")
+		world_3d.set_camera_mode("office")
 
 	_show_title_screen()
 
@@ -171,10 +210,18 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
+	if _goal_timer > 0.0:
+		_goal_timer -= delta
+		if _goal_timer <= 0.0 and _goal_banner != null:
+			_goal_banner.visible = false
 	if _hikari_timer > 0.0:
 		_hikari_timer -= delta
 		if _hikari_timer <= 0.0 and _hikari_banner != null:
 			_hikari_banner.visible = false
+	if _screen_mode == "prematch" and _prematch_timer > 0.0:
+		_prematch_timer -= delta
+		if _prematch_timer <= 0.0:
+			_launch_live_match_from_prematch()
 
 
 func _load_assets() -> void:
@@ -184,6 +231,8 @@ func _load_assets() -> void:
 		_sec_tex = load(SECRETARY_TEX_PATH) as Texture2D
 	if ResourceLoader.exists(COACH_TEX_PATH):
 		_coach_tex = load(COACH_TEX_PATH) as Texture2D
+	if ResourceLoader.exists(COMMENTATORS_TEX_PATH):
+		_comm_tex = load(COMMENTATORS_TEX_PATH) as Texture2D
 
 
 func _build_root_theme() -> void:
@@ -217,14 +266,10 @@ func _apply_safe_area() -> void:
 		return
 	var sx: float = vp_sz.x / float(win_sz.x)
 	var sy: float = vp_sz.y / float(win_sz.y)
-	var left_pad: float = clampf(float(safe.position.x) * sx, 0.0, 56.0)
-	var top_pad: float = clampf(float(safe.position.y) * sy, 0.0, 32.0)
-	var right_pad: float = clampf(float(win_sz.x - (safe.position.x + safe.size.x)) * sx, 0.0, 56.0)
-	var bot_pad: float = clampf(float(win_sz.y - (safe.position.y + safe.size.y)) * sy, 0.0, 28.0)
-	_root.offset_left = left_pad
-	_root.offset_top = top_pad
-	_root.offset_right = -right_pad
-	_root.offset_bottom = -bot_pad
+	_root.offset_left = clampf(float(safe.position.x) * sx, 0.0, 52.0)
+	_root.offset_top = clampf(float(safe.position.y) * sy, 0.0, 28.0)
+	_root.offset_right = -clampf(float(win_sz.x - (safe.position.x + safe.size.x)) * sx, 0.0, 52.0)
+	_root.offset_bottom = -clampf(float(win_sz.y - (safe.position.y + safe.size.y)) * sy, 0.0, 24.0)
 
 
 func _connect_world_signals() -> void:
@@ -242,91 +287,99 @@ func _connect_world_signals() -> void:
 		world_3d.sfx_requested.connect(_on_world_sfx)
 	if not world_3d.match_finished.is_connected(_on_match_finished):
 		world_3d.match_finished.connect(_on_match_finished)
+	if world_3d.has_signal("carrier_changed") and not world_3d.is_connected("carrier_changed", _on_match_carrier_changed):
+		world_3d.connect("carrier_changed", _on_match_carrier_changed)
 
 
 # ==============================================================================
-# SEGA 2002 銀藍立體風格工具函式
+# 原版 Sakatsuku 2002 金屬 / 深藍 / 紅黑 UI 樣式工具
 # ==============================================================================
-func _make_bevel_box(
+func _make_box(
 	bg: Color,
-	border: Color = COL_SEGA_SILVER,
-	border_w: int = 2,
-	radius: int = 5,
-	pad_x: int = 8,
-	pad_y: int = 6
+	border: Color = COL_CHROME_EDGE,
+	bw: int = 2,
+	radius: int = 2,
+	px: int = 8,
+	py: int = 5
 ) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
-	sb.border_width_left = border_w
-	sb.border_width_top = border_w
-	sb.border_width_right = border_w
-	sb.border_width_bottom = border_w + 1
+	sb.border_width_left = bw
+	sb.border_width_top = bw
+	sb.border_width_right = bw
+	sb.border_width_bottom = bw
 	sb.corner_radius_top_left = radius
 	sb.corner_radius_top_right = radius
 	sb.corner_radius_bottom_left = radius
 	sb.corner_radius_bottom_right = radius
-	sb.content_margin_left = pad_x
-	sb.content_margin_right = pad_x
-	sb.content_margin_top = pad_y
-	sb.content_margin_bottom = pad_y
-	sb.shadow_color = Color(0.0, 0.06, 0.18, 0.35)
-	sb.shadow_size = 3
-	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = px
+	sb.content_margin_right = px
+	sb.content_margin_top = py
+	sb.content_margin_bottom = py
+	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
+	sb.shadow_size = 2
+	sb.shadow_offset = Vector2(1, 2)
 	return sb
 
 
-func _style_sega_button(
+func _style_strip_button(
 	btn: Button,
-	base_col: Color = COL_SEGA_BLUE,
-	hover_col: Color = COL_SEGA_BLUE_HI,
-	text_col: Color = Color.WHITE,
-	border_col: Color = COL_SEGA_SILVER,
-	font_sz: int = 14
+	bg: Color,
+	bg_hi: Color,
+	border: Color = COL_CHROME_EDGE,
+	txt_col: Color = Color.WHITE,
+	font_sz: int = 15,
+	radius: int = 2
 ) -> void:
-	var sb_n: StyleBoxFlat = _make_bevel_box(base_col, border_col, 2, 5, 10, 6)
-	var sb_h: StyleBoxFlat = _make_bevel_box(hover_col, COL_SEGA_GOLD, 2, 5, 10, 6)
-	var sb_p: StyleBoxFlat = _make_bevel_box(base_col.darkened(0.22), COL_SEGA_GOLD, 2, 5, 10, 6)
-	var sb_d: StyleBoxFlat = _make_bevel_box(Color(0.32, 0.38, 0.46, 0.72), Color(0.6, 0.66, 0.74, 0.7), 1, 5, 10, 6)
-	btn.add_theme_stylebox_override("normal", sb_n)
-	btn.add_theme_stylebox_override("hover", sb_h)
-	btn.add_theme_stylebox_override("pressed", sb_p)
-	btn.add_theme_stylebox_override("focus", sb_h)
-	btn.add_theme_stylebox_override("disabled", sb_d)
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.add_theme_color_override("font_pressed_color", COL_SEGA_GOLD)
-	btn.add_theme_color_override("font_disabled_color", Color(0.82, 0.85, 0.90, 0.75))
+	var n: StyleBoxFlat = _make_box(bg, border, 1, radius, 10, 5)
+	n.border_width_top = 2
+	n.border_width_bottom = 2
+	var h: StyleBoxFlat = _make_box(bg_hi, COL_GOLD, 2, radius, 10, 5)
+	var p: StyleBoxFlat = _make_box(bg.darkened(0.24), COL_GOLD, 2, radius, 10, 5)
+	var d: StyleBoxFlat = _make_box(Color(0.20, 0.24, 0.28, 0.72), Color(0.45, 0.48, 0.52, 0.7), 1, radius, 10, 5)
+	btn.add_theme_stylebox_override("normal", n)
+	btn.add_theme_stylebox_override("hover", h)
+	btn.add_theme_stylebox_override("pressed", p)
+	btn.add_theme_stylebox_override("focus", h)
+	btn.add_theme_stylebox_override("disabled", d)
+	btn.add_theme_color_override("font_color", txt_col)
+	btn.add_theme_color_override("font_hover_color", COL_GOLD)
+	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	btn.add_theme_color_override("font_disabled_color", Color(0.7, 0.74, 0.78, 0.7))
 	btn.add_theme_font_size_override("font_size", font_sz)
 
 
 func _make_label(
-	text_str: String,
+	txt: String,
 	sz: int = 14,
-	col: Color = COL_INK_DARK,
-	align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT
+	col: Color = Color.WHITE,
+	align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT,
+	outline_sz: int = 2
 ) -> Label:
-	var lbl: Label = Label.new()
-	lbl.text = text_str
-	lbl.horizontal_alignment = align
-	lbl.add_theme_font_size_override("font_size", sz)
-	lbl.add_theme_color_override("font_color", col)
-	return lbl
+	var l: Label = Label.new()
+	l.text = txt
+	l.horizontal_alignment = align
+	l.add_theme_font_size_override("font_size", sz)
+	l.add_theme_color_override("font_color", col)
+	if outline_sz > 0:
+		l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.88))
+		l.add_theme_constant_override("outline_size", outline_sz)
+	return l
 
 
 func _make_pos_badge(pos: String) -> PanelContainer:
 	var p: PanelContainer = PanelContainer.new()
-	var c: Color = Color(0.10, 0.56, 0.28, 1.0)
+	var c: Color = Color(0.14, 0.58, 0.22, 1.0)
 	if pos == "GK":
-		c = Color(0.86, 0.56, 0.04, 1.0)
+		c = Color(0.84, 0.62, 0.06, 1.0)
 	elif pos == "DF":
-		c = Color(0.09, 0.40, 0.78, 1.0)
+		c = Color(0.12, 0.40, 0.82, 1.0)
 	elif pos == "FW":
-		c = Color(0.80, 0.16, 0.18, 1.0)
-	p.add_theme_stylebox_override("panel", _make_bevel_box(c, Color.WHITE, 1, 3, 5, 1))
-	p.custom_minimum_size = Vector2(34, 22)
-	var l: Label = _make_label(pos, 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	p.add_child(l)
+		c = Color(0.82, 0.16, 0.16, 1.0)
+	p.add_theme_stylebox_override("panel", _make_box(c, Color.WHITE, 1, 2, 4, 1))
+	p.custom_minimum_size = Vector2(34, 21)
+	p.add_child(_make_label(pos, 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 1))
 	return p
 
 
@@ -344,29 +397,29 @@ func _get_rank_letter(v: int) -> String:
 
 func _get_rank_color(v: int) -> Color:
 	if v >= 90:
-		return Color(0.92, 0.16, 0.48, 1.0)
+		return Color(1.0, 0.42, 0.72, 1.0)
 	elif v >= 78:
-		return Color(0.88, 0.44, 0.02, 1.0)
+		return COL_GOLD
 	elif v >= 65:
-		return Color(0.08, 0.56, 0.26, 1.0)
+		return Color(0.38, 0.94, 0.52, 1.0)
 	elif v >= 50:
-		return Color(0.10, 0.42, 0.78, 1.0)
-	return Color(0.42, 0.48, 0.56, 1.0)
+		return Color(0.45, 0.82, 1.0, 1.0)
+	return Color(0.72, 0.78, 0.86, 1.0)
 
 
 func _get_cond_arrow(cond: int) -> Dictionary:
 	if cond >= 85:
-		return {"txt": "▲▲ 絕好調", "col": Color(0.90, 0.28, 0.05, 1.0)}
+		return {"txt": "▲▲ 絕好調", "col": Color(1.0, 0.56, 0.18, 1.0)}
 	elif cond >= 65:
-		return {"txt": "▲ 好調", "col": Color(0.08, 0.58, 0.24, 1.0)}
+		return {"txt": "▲ 好調", "col": Color(0.40, 0.96, 0.48, 1.0)}
 	elif cond >= 40:
-		return {"txt": "● 普通", "col": Color(0.16, 0.44, 0.72, 1.0)}
-	return {"txt": "▼ 不調", "col": Color(0.46, 0.26, 0.74, 1.0)}
+		return {"txt": "● 普通", "col": Color(0.60, 0.86, 1.0, 1.0)}
+	return {"txt": "▼ 不調", "col": Color(0.76, 0.58, 1.0, 1.0)}
 
 
-func _play_sfx(name_key: String) -> void:
+func _play_sfx(k: String) -> void:
 	if audio != null:
-		audio.play(name_key)
+		audio.play(k)
 
 
 func _show_toast(msg: String) -> void:
@@ -378,16 +431,36 @@ func _show_toast(msg: String) -> void:
 		_toast_timer = 3.2
 
 
+func _clear_container(c: Node) -> void:
+	for ch: Node in c.get_children():
+		ch.queue_free()
+
+
+func _hide_all_layers() -> void:
+	_title_layer.visible = false
+	_office_layer.visible = false
+	_tactics_layer.visible = false
+	_subscreen_layer.visible = false
+	_prematch_layer.visible = false
+	_match_layer.visible = false
+
+
 # ==============================================================================
-# 建構全部 UI 圖層 (100% 透明底層，絕不遮擋背景全 3D 世界)
+# 建構全部 UI 圖層
 # ==============================================================================
 func _build_all_layers() -> void:
 	_build_title_layer()
-	_build_hud_layer()
+	_build_office_layer()
+	_build_tactics_layer()
+	_build_subscreen_layer()
+	_build_prematch_layer()
 	_build_match_layer()
 	_build_modal_and_toast()
 
 
+# ==============================================================================
+# 0) 開局球會設立畫面 (背後係實時 3D 社長室 Office)
+# ==============================================================================
 func _build_title_layer() -> void:
 	_title_layer = Control.new()
 	_title_layer.name = "TitleLayer"
@@ -395,256 +468,211 @@ func _build_title_layer() -> void:
 	_title_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_title_layer)
 
-	# 左上原版 SEGA 2002 標題徽章 (右側建立球會，左側 55% 全開睇 3D 球場！)
-	var logo_box: PanelContainer = PanelContainer.new()
-	logo_box.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	logo_box.offset_left = 28
-	logo_box.offset_top = 24
-	logo_box.offset_right = 530
-	logo_box.offset_bottom = 148
-	logo_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_SILVER, 3, 8, 16, 12))
-	_title_layer.add_child(logo_box)
+	# 頂部紅黑原版風格標題橫條
+	var top_strip: PanelContainer = PanelContainer.new()
+	top_strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_strip.offset_left = 0
+	top_strip.offset_top = 0
+	top_strip.offset_right = 0
+	top_strip.offset_bottom = 52
+	top_strip.add_theme_stylebox_override("panel", _make_box(COL_OFFICE_CRIMSON, COL_CHROME_EDGE, 2, 0, 18, 6))
+	_title_layer.add_child(top_strip)
 
-	var logo_vb: VBoxContainer = VBoxContainer.new()
-	logo_vb.add_theme_constant_override("separation", 4)
-	logo_box.add_child(logo_vb)
-	logo_vb.add_child(_make_label("SEGA  J.LEAGUE  FULL 3D EDITION", 13, COL_SEGA_GOLD))
-	logo_vb.add_child(_make_label("創造球會特大號 2002 加強版", 28, Color.WHITE))
-	logo_vb.add_child(_make_label("實時全 3D 球會球場・22人立體賽事・原版經營介面", 13, Color(0.84, 0.94, 1.0, 1.0)))
+	var top_hb: HBoxContainer = HBoxContainer.new()
+	top_strip.add_child(top_hb)
+	var t1: Label = _make_label("J.LEAGUE 創造球會特大號 2002 加強版  PC EDITION", 22, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	t1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_child(t1)
+	top_hb.add_child(_make_label("SEGA FULL-3D", 16, COL_DIGITAL_CYAN))
 
-	# 左下秘書迎賓氣泡
-	var welcome_bar: PanelContainer = PanelContainer.new()
-	welcome_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	welcome_bar.offset_left = 28
-	welcome_bar.offset_top = -124
-	welcome_bar.offset_right = 680
-	welcome_bar.offset_bottom = -22
-	welcome_bar.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 3, 6, 10, 8))
-	_title_layer.add_child(welcome_bar)
-
-	var w_hb: HBoxContainer = HBoxContainer.new()
-	w_hb.add_theme_constant_override("separation", 12)
-	welcome_bar.add_child(w_hb)
-
+	# 左下秘書迎賓黑框 (原版 photo-4 風格)
+	var sec_box: PanelContainer = PanelContainer.new()
+	sec_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	sec_box.offset_left = 22
+	sec_box.offset_top = -124
+	sec_box.offset_right = 680
+	sec_box.offset_bottom = -20
+	sec_box.add_theme_stylebox_override("panel", _make_box(Color(0.03, 0.04, 0.07, 0.90), Color.WHITE, 2, 2, 10, 8))
+	_title_layer.add_child(sec_box)
+	var shb: HBoxContainer = HBoxContainer.new()
+	shb.add_theme_constant_override("separation", 12)
+	sec_box.add_child(shb)
 	if _sec_tex != null:
-		var pic_frame: PanelContainer = PanelContainer.new()
-		pic_frame.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_GOLD, 2, 4, 2, 2))
 		var tr: TextureRect = TextureRect.new()
 		tr.texture = _sec_tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.custom_minimum_size = Vector2(72, 72)
-		pic_frame.add_child(tr)
-		w_hb.add_child(pic_frame)
-
-	var w_vb: VBoxContainer = VBoxContainer.new()
-	w_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	w_hb.add_child(w_vb)
-	w_vb.add_child(_make_label("秘書 佐藤美咲", 13, COL_SEGA_BLUE))
-	var w_txt: Label = _make_label(
-		"歡迎就任球會代表！眼前就係我哋嘅 3D 主場同練習場。\n請喺右邊填寫球會名稱同王牌球員，一齊由 J2 殺上日本一！",
-		14, COL_INK_DARK
+		tr.custom_minimum_size = Vector2(78, 78)
+		shb.add_child(tr)
+	var stxt: Label = _make_label(
+		"秘書 佐藤美咲：\n「歡迎蒞臨球會社長室！請喺右邊登記球會名稱、球衣配色同王牌球員，即刻展開 2002 年球季！」",
+		14, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1
 	)
-	w_txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	w_vb.add_child(w_txt)
+	stxt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shb.add_child(stxt)
 
-	# 右側原版銀藍「球會設立書」卡片
+	# 右側原版深藍半透明「新球會登錄表」
 	var card: PanelContainer = PanelContainer.new()
 	card.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	card.offset_left = -520
-	card.offset_top = 24
-	card.offset_right = -24
-	card.offset_bottom = -22
-	card.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_SILVER, 3, 8, 0, 0))
+	card.offset_top = 66
+	card.offset_right = -20
+	card.offset_bottom = -20
+	card.add_theme_stylebox_override("panel", _make_box(COL_DEEP_NAVY, COL_CHROME_EDGE, 2, 3, 0, 0))
 	_title_layer.add_child(card)
 
 	var card_vb: VBoxContainer = VBoxContainer.new()
 	card_vb.add_theme_constant_override("separation", 0)
 	card.add_child(card_vb)
 
-	# 經典 SEGA 皇家藍標題欄
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_CYAN_LINE, 1, 6, 14, 10))
+	hdr.add_theme_stylebox_override("panel", _make_box(COL_SILVER_TOP, COL_CHROME_EDGE, 1, 0, 14, 7))
+	hdr.add_child(_make_label("Club Creation — 新球會設立登錄", 17, COL_INK_DARK, HORIZONTAL_ALIGNMENT_LEFT, 0))
 	card_vb.add_child(hdr)
-	hdr.add_child(_make_label("★ 新球會設立登記表 (CLUB CREATION)", 17, Color.WHITE))
 
-	var body_sc: ScrollContainer = ScrollContainer.new()
-	body_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	card_vb.add_child(body_sc)
-
-	var body_pad: MarginContainer = MarginContainer.new()
-	body_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_pad.add_theme_constant_override("margin_left", 16)
-	body_pad.add_theme_constant_override("margin_right", 16)
-	body_pad.add_theme_constant_override("margin_top", 12)
-	body_pad.add_theme_constant_override("margin_bottom", 12)
-	body_sc.add_child(body_pad)
+	var sc: ScrollContainer = ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card_vb.add_child(sc)
+	var pad: MarginContainer = MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pad.add_theme_constant_override("margin_left", 14)
+	pad.add_theme_constant_override("margin_right", 14)
+	pad.add_theme_constant_override("margin_top", 10)
+	pad.add_theme_constant_override("margin_bottom", 10)
+	sc.add_child(pad)
 
 	var form: VBoxContainer = VBoxContainer.new()
 	form.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	form.add_theme_constant_override("separation", 8)
-	body_pad.add_child(form)
+	pad.add_child(form)
 
-	# 球會名 + 根據地
-	var row1: HBoxContainer = HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 10)
-	form.add_child(row1)
-
+	var r1: HBoxContainer = HBoxContainer.new()
+	r1.add_theme_constant_override("separation", 10)
+	form.add_child(r1)
 	var c1: VBoxContainer = VBoxContainer.new()
 	c1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c1.add_child(_make_label("球會名稱", 13, COL_SEGA_BLUE))
+	c1.add_child(_make_label("球會名稱", 13, COL_GOLD))
 	_inp_club_name = LineEdit.new()
 	_inp_club_name.text = "九龍FC"
-	_inp_club_name.add_theme_stylebox_override("normal", _make_bevel_box(Color.WHITE, COL_SEGA_BLUE, 1, 4, 8, 5))
-	_inp_club_name.add_theme_color_override("font_color", COL_INK_DARK)
+	_inp_club_name.add_theme_stylebox_override("normal", _make_box(COL_OFFICE_DARK, COL_CHROME_EDGE, 1, 2, 8, 5))
+	_inp_club_name.add_theme_color_override("font_color", Color.WHITE)
 	c1.add_child(_inp_club_name)
-	row1.add_child(c1)
+	r1.add_child(c1)
 
 	var c2: VBoxContainer = VBoxContainer.new()
 	c2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c2.add_child(_make_label("主場根據地", 13, COL_SEGA_BLUE))
+	c2.add_child(_make_label("主場根據地 (ホームタウン)", 13, COL_GOLD))
 	_inp_hometown = LineEdit.new()
 	_inp_hometown.text = "九龍城"
-	_inp_hometown.add_theme_stylebox_override("normal", _make_bevel_box(Color.WHITE, COL_SEGA_BLUE, 1, 4, 8, 5))
-	_inp_hometown.add_theme_color_override("font_color", COL_INK_DARK)
+	_inp_hometown.add_theme_stylebox_override("normal", _make_box(COL_OFFICE_DARK, COL_CHROME_EDGE, 1, 2, 8, 5))
+	_inp_hometown.add_theme_color_override("font_color", Color.WHITE)
 	c2.add_child(_inp_hometown)
-	row1.add_child(c2)
+	r1.add_child(c2)
 
-	# 球衣主色 (點擊即實時變更背景 3D 球員球衣顏色！)
-	form.add_child(_make_label("主場球衣顏色 (實時預覽 3D 球衣)", 13, COL_SEGA_BLUE))
+	form.add_child(_make_label("主場隊服主色", 13, COL_GOLD))
 	var kit_row: HBoxContainer = HBoxContainer.new()
-	kit_row.add_theme_constant_override("separation", 6)
+	kit_row.add_theme_constant_override("separation", 5)
 	form.add_child(kit_row)
 	_kit_btns.clear()
 	for kp: Variant in KIT_PRESETS:
 		var kd: Dictionary = kp as Dictionary
-		var hex_str: String = String(kd["hex"])
+		var hx: String = String(kd["hex"])
 		var b: Button = Button.new()
 		b.text = String(kd["name"])
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var col: Color = Color.html(hex_str)
-		_style_sega_button(b, col, col.lightened(0.18), Color.WHITE, COL_SEGA_SILVER, 12)
+		var col: Color = Color.html(hx)
+		_style_strip_button(b, col, col.lightened(0.2), COL_CHROME_EDGE, Color.WHITE, 12)
 		b.pressed.connect(func() -> void:
 			_play_sfx("click")
-			_selected_kit_hex = hex_str
-			state.kit_color = Color.html(hex_str)
+			_selected_kit_hex = hx
+			state.kit_color = Color.html(hx)
 			if world_3d != null:
 				world_3d.sync_club_visuals(state)
-			_refresh_title_selection_styles()
+			_refresh_title_styles()
 		)
 		kit_row.add_child(b)
 		_kit_btns.append(b)
 
-	# 分隔線
-	var sep: ColorRect = ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 2)
-	sep.color = Color(0.68, 0.80, 0.94, 1.0)
-	form.add_child(sep)
-
-	# 原創核心球員 (創造球會經典 Edit Player)
-	form.add_child(_make_label("原創核心球員 (自創王牌)", 13, COL_SEGA_BLUE))
+	form.add_child(_make_label("自創王牌球員 (EDIT PLAYER)", 13, COL_GOLD))
 	_inp_edit_name = LineEdit.new()
 	_inp_edit_name.text = "陳浩南"
-	_inp_edit_name.add_theme_stylebox_override("normal", _make_bevel_box(Color.WHITE, COL_SEGA_BLUE, 1, 4, 8, 5))
-	_inp_edit_name.add_theme_color_override("font_color", COL_INK_DARK)
+	_inp_edit_name.add_theme_stylebox_override("normal", _make_box(COL_OFFICE_DARK, COL_CHROME_EDGE, 1, 2, 8, 5))
+	_inp_edit_name.add_theme_color_override("font_color", Color.WHITE)
 	form.add_child(_inp_edit_name)
 
-	# 位置選擇
-	form.add_child(_make_label("球員位置", 13, COL_SEGA_BLUE))
 	var pos_row: HBoxContainer = HBoxContainer.new()
-	pos_row.add_theme_constant_override("separation", 6)
+	pos_row.add_theme_constant_override("separation", 5)
 	form.add_child(pos_row)
 	_pos_btns.clear()
-	for pos_k: String in ["FW", "MF", "DF", "GK"]:
+	for pk: String in ["FW", "MF", "DF", "GK"]:
 		var pb: Button = Button.new()
-		pb.text = pos_k
+		pb.text = pk
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.pressed.connect(func() -> void:
 			_play_sfx("click")
-			_selected_edit_pos = pos_k
-			_refresh_title_selection_styles()
+			_selected_edit_pos = pk
+			_refresh_title_styles()
 		)
 		pos_row.add_child(pb)
 		_pos_btns.append(pb)
 
-	# 成長類型
-	form.add_child(_make_label("成長類型", 13, COL_SEGA_BLUE))
 	var gr_row: HBoxContainer = HBoxContainer.new()
-	gr_row.add_theme_constant_override("separation", 6)
+	gr_row.add_theme_constant_override("separation", 5)
 	form.add_child(gr_row)
 	_growth_btns.clear()
-	for gr_k: String in ["早熟", "普通", "晚成", "超晚成"]:
+	for gk: String in ["早熟", "普通", "晚成", "超晚成"]:
 		var gb: Button = Button.new()
-		gb.text = gr_k
+		gb.text = gk
 		gb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		gb.pressed.connect(func() -> void:
 			_play_sfx("click")
-			_selected_edit_growth = gr_k
-			_refresh_title_selection_styles()
+			_selected_edit_growth = gk
+			_refresh_title_styles()
 		)
 		gr_row.add_child(gb)
 		_growth_btns.append(gb)
 
-	# 行動按鈕
-	var spacer: Control = Control.new()
-	spacer.custom_minimum_size = Vector2(0, 6)
-	form.add_child(spacer)
-
 	var btn_start: Button = Button.new()
-	btn_start.text = "★ 球會設立！開始 J2 聯賽球季"
-	btn_start.custom_minimum_size = Vector2(0, 48)
-	_style_sega_button(btn_start, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 17)
+	btn_start.text = "★ 決定！進入球會社長室 (Office)"
+	btn_start.custom_minimum_size = Vector2(0, 46)
+	_style_strip_button(btn_start, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 16)
 	btn_start.pressed.connect(_on_start_new_club)
 	form.add_child(btn_start)
 
 	_btn_load_save = Button.new()
-	_btn_load_save.text = "讀取先前球會紀錄"
-	_btn_load_save.custom_minimum_size = Vector2(0, 40)
-	_style_sega_button(_btn_load_save, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 14)
+	_btn_load_save.text = "讀取既有存檔 (LOAD)"
+	_btn_load_save.custom_minimum_size = Vector2(0, 38)
+	_style_strip_button(_btn_load_save, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 14)
 	_btn_load_save.pressed.connect(_on_load_saved_game)
 	form.add_child(_btn_load_save)
 
-	_refresh_title_selection_styles()
+	_refresh_title_styles()
 
 
-func _refresh_title_selection_styles() -> void:
+func _refresh_title_styles() -> void:
 	for i: int in range(_kit_btns.size()):
 		var kd: Dictionary = KIT_PRESETS[i] as Dictionary
-		var hex_str: String = String(kd["hex"])
-		var col: Color = Color.html(hex_str)
-		var border: Color = COL_SEGA_GOLD if hex_str == _selected_kit_hex else COL_SEGA_SILVER
-		_style_sega_button(_kit_btns[i], col, col.lightened(0.18), Color.WHITE, border, 12)
-	var pos_list: Array[String] = ["FW", "MF", "DF", "GK"]
+		var hx: String = String(kd["hex"])
+		var c: Color = Color.html(hx)
+		_style_strip_button(_kit_btns[i], c, c.lightened(0.2), COL_GOLD if hx == _selected_kit_hex else COL_CHROME_EDGE, Color.WHITE, 12)
+	var plist: Array[String] = ["FW", "MF", "DF", "GK"]
 	for i: int in range(_pos_btns.size()):
-		var active: bool = pos_list[i] == _selected_edit_pos
-		_style_sega_button(
-			_pos_btns[i],
-			COL_SEGA_ORANGE if active else COL_SEGA_BLUE,
-			COL_SEGA_ORANGE_HI if active else COL_SEGA_BLUE_HI,
-			Color.WHITE,
-			COL_SEGA_GOLD if active else COL_SEGA_SILVER,
-			13
-		)
-	var gr_list: Array[String] = ["早熟", "普通", "晚成", "超晚成"]
+		var act: bool = plist[i] == _selected_edit_pos
+		_style_strip_button(_pos_btns[i], COL_OFFICE_CRIMSON if act else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_GOLD if act else COL_CHROME_EDGE, Color.WHITE, 13)
+	var glist: Array[String] = ["早熟", "普通", "晚成", "超晚成"]
 	for i: int in range(_growth_btns.size()):
-		var active: bool = gr_list[i] == _selected_edit_growth
-		_style_sega_button(
-			_growth_btns[i],
-			COL_SEGA_ORANGE if active else COL_SEGA_BLUE,
-			COL_SEGA_ORANGE_HI if active else COL_SEGA_BLUE_HI,
-			Color.WHITE,
-			COL_SEGA_GOLD if active else COL_SEGA_SILVER,
-			13
-		)
+		var act: bool = glist[i] == _selected_edit_growth
+		_style_strip_button(_growth_btns[i], COL_OFFICE_CRIMSON if act else COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD if act else COL_CHROME_EDGE, Color.WHITE, 13)
 
 
 func _show_title_screen() -> void:
+	_screen_mode = "title"
+	_hide_all_layers()
 	_title_layer.visible = true
-	_hud_layer.visible = false
-	_match_layer.visible = false
 	_btn_load_save.visible = FileAccess.file_exists(GameState.SAVE_PATH)
 	if world_3d != null:
-		world_3d.set_camera_mode("hub")
+		world_3d.set_camera_mode("office")
 
 
 func _on_start_new_club() -> void:
@@ -657,1492 +685,1235 @@ func _on_start_new_club() -> void:
 		_selected_edit_pos,
 		_selected_edit_growth
 	)
-	_enter_office_hud()
-	_show_toast("球會「%s」正式成立！向 J1 進發！" % state.club_name)
+	_enter_office_screen()
+	_show_toast("球會「%s」成立！歡迎來到社長室 (Office)！" % state.club_name)
 
 
 func _on_load_saved_game() -> void:
 	if state.load_from_disk():
 		_play_sfx("coin")
-		_enter_office_hud()
-		_show_toast("已成功讀取球會紀錄：%s (%s)" % [state.club_name, state.get_date_text()])
+		_enter_office_screen()
+		_show_toast("已讀取存檔：%s (%s)" % [state.club_name, state.get_date_text()])
 	else:
 		_play_sfx("fail")
-		_show_toast("讀取存檔失敗，請建立新球會。")
+		_show_toast("讀取存檔失敗。")
 
 
 # ==============================================================================
-# 主辦公室原版 SEGA 2002 浮動 HUD (全 3D 球場時刻實時可見)
+# 1) 原版 Office 社長室畫面 (1:1 還原 photo-5.png & photo-6.jpg！)
 # ==============================================================================
-func _build_hud_layer() -> void:
-	_hud_layer = Control.new()
-	_hud_layer.name = "HudLayer"
-	_hud_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_layer.visible = false
-	_root.add_child(_hud_layer)
+func _build_office_layer() -> void:
+	_office_layer = Control.new()
+	_office_layer.name = "OfficeLayer"
+	_office_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_office_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_office_layer.visible = false
+	_root.add_child(_office_layer)
 
-	# 1) 頂部原版銀藍日曆 + 球會狀態帶 (高度 56px)
+	# 頂部經典紅黑金屬弧線條 (Office  |  1年目 1月1週前半  |  3億5000万円)
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_left = 12
-	top_bar.offset_top = 8
-	top_bar.offset_right = -12
-	top_bar.offset_bottom = 62
-	top_bar.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_SILVER, 2, 6, 10, 4))
-	_hud_layer.add_child(top_bar)
+	top_bar.offset_left = 0
+	top_bar.offset_top = 0
+	top_bar.offset_right = 0
+	top_bar.offset_bottom = 52
+	var top_sb: StyleBoxFlat = _make_box(COL_OFFICE_CRIMSON, COL_CHROME_EDGE, 2, 0, 12, 4)
+	top_sb.border_width_top = 0
+	top_sb.border_width_left = 0
+	top_sb.border_width_right = 0
+	top_sb.border_width_bottom = 3
+	top_bar.add_theme_stylebox_override("panel", top_sb)
+	_office_layer.add_child(top_bar)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
-	top_hb.add_theme_constant_override("separation", 10)
+	top_hb.add_theme_constant_override("separation", 14)
 	top_bar.add_child(top_hb)
 
-	# 原版白底藍框月曆牌
-	var cal_box: PanelContainer = PanelContainer.new()
-	cal_box.add_theme_stylebox_override("panel", _make_bevel_box(Color.WHITE, COL_SEGA_GOLD, 2, 4, 8, 2))
-	top_hb.add_child(cal_box)
-	var cal_hb: HBoxContainer = HBoxContainer.new()
-	cal_hb.add_theme_constant_override("separation", 6)
-	cal_box.add_child(cal_hb)
-	_lbl_cal_year = _make_label("第1年", 14, COL_SEGA_BLUE)
-	_lbl_cal_month = _make_label("1月前半", 15, COL_SEGA_RED)
-	cal_hb.add_child(_lbl_cal_year)
-	cal_hb.add_child(_lbl_cal_month)
+	# 左上角經典「Office」藍底金字牌
+	var off_badge: PanelContainer = PanelContainer.new()
+	off_badge.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.22, 0.56, 0.96), COL_GOLD, 2, 3, 14, 2))
+	off_badge.add_child(_make_label("Office", 24, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3))
+	top_hb.add_child(off_badge)
 
-	# J2/J1 聯賽徽章 + 球會名
-	var div_box: PanelContainer = PanelContainer.new()
-	div_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_GOLD, Color.WHITE, 1, 4, 7, 2))
-	_lbl_div_badge = _make_label("J2", 14, COL_INK_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	div_box.add_child(_lbl_div_badge)
-	top_hb.add_child(div_box)
+	# 日期顯示 (1年目 1月1週前半)
+	_lbl_off_date = _make_label("1年目  1月前半", 20, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	top_hb.add_child(_lbl_off_date)
 
-	_lbl_club_title = _make_label("九龍FC", 17, Color.WHITE)
-	top_hb.add_child(_lbl_club_title)
+	_lbl_off_club_info = _make_label("九龍FC  [J2 第1位・戰力55]", 14, Color(0.96, 0.92, 0.78, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_off_club_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_child(_lbl_off_club_info)
 
-	# 資金 / 球迷 / 戰力 / 排名膠囊
-	_lbl_funds = _make_label("資金 3億5000萬円", 14, COL_SEGA_GOLD)
-	_lbl_fans = _make_label("球迷 4500", 13, Color(0.85, 0.96, 1.0, 1.0))
-	_lbl_power = _make_label("戰力 55", 13, Color(0.60, 1.0, 0.72, 1.0))
-	_lbl_rank = _make_label("第1位", 14, Color.WHITE)
-	top_hb.add_child(_lbl_funds)
-	top_hb.add_child(_lbl_fans)
-	top_hb.add_child(_lbl_power)
-	top_hb.add_child(_lbl_rank)
+	# 右上角經典「黑底紅邊銀青數字」資金顯示板 (712億9811万円 風格！)
+	var fund_plate: PanelContainer = PanelContainer.new()
+	var fp_sb: StyleBoxFlat = _make_box(Color(0.04, 0.06, 0.08, 0.96), COL_CHROME_EDGE, 2, 3, 16, 3)
+	fp_sb.border_color = COL_RED_ACCENT
+	fund_plate.add_theme_stylebox_override("panel", fp_sb)
+	_lbl_off_funds = _make_label("3億5000万円", 22, COL_DIGITAL_CYAN, HORIZONTAL_ALIGNMENT_RIGHT, 2)
+	fund_plate.add_child(_lbl_off_funds)
+	top_hb.add_child(fund_plate)
 
-	var top_sp: Control = Control.new()
-	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_hb.add_child(top_sp)
-
-	# 3D 鏡頭快速切換按鈕 (全景/練習/陣型/球場)
-	var cam_defs: Array = [
-		{"id": "hub", "label": "3D全景"},
-		{"id": "training", "label": "練習場"},
-		{"id": "formation", "label": "陣型"},
-		{"id": "stadium", "label": "球場"},
-	]
-	_cam_btns.clear()
-	for cd: Variant in cam_defs:
-		var cdict: Dictionary = cd as Dictionary
-		var cid: String = String(cdict["id"])
-		var cb: Button = Button.new()
-		cb.text = String(cdict["label"])
-		_style_sega_button(cb, COL_SEGA_NAVY, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_CYAN_LINE, 12)
-		cb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			_set_3d_camera(cid)
-		)
-		top_hb.add_child(cb)
-		_cam_btns[cid] = cb
-
-	_btn_sfx = Button.new()
-	_btn_sfx.text = "音效開"
-	_style_sega_button(_btn_sfx, COL_SEGA_NAVY, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-	_btn_sfx.pressed.connect(_on_toggle_sfx)
-	top_hb.add_child(_btn_sfx)
-
-	var btn_save: Button = Button.new()
-	btn_save.text = "儲存"
-	_style_sega_button(btn_save, COL_SEGA_GREEN, COL_SEGA_GREEN.lightened(0.16), Color.WHITE, COL_SEGA_SILVER, 12)
-	btn_save.pressed.connect(_on_save_clicked)
-	top_hb.add_child(btn_save)
-
-	# 2) 原版左側直列主選單 (垂直貼左邊，高度適中，中間完全空出睇 3D 球場！)
-	var left_dock: PanelContainer = PanelContainer.new()
-	left_dock.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	left_dock.offset_left = 12
-	left_dock.offset_top = 74
-	left_dock.offset_right = 166
-	left_dock.offset_bottom = 446
-	left_dock.add_theme_stylebox_override("panel", _make_bevel_box(Color(0.05, 0.22, 0.52, 0.88), COL_SEGA_SILVER, 2, 6, 8, 8))
-	_hud_layer.add_child(left_dock)
+	# 左側經典垂直薄金屬條選單 (完全還原 photo-6.jpg：上兩條藍、下四條綠！)
+	var left_rail: PanelContainer = PanelContainer.new()
+	left_rail.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	left_rail.offset_left = 10
+	left_rail.offset_top = 74
+	left_rail.offset_right = 216
+	left_rail.offset_bottom = 446
+	left_rail.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.08, 0.14, 0.42), Color(0.65, 0.72, 0.80, 0.45), 1, 2, 6, 10))
+	_office_layer.add_child(left_rail)
 
 	var left_vb: VBoxContainer = VBoxContainer.new()
-	left_vb.add_theme_constant_override("separation", 7)
-	left_dock.add_child(left_vb)
+	left_vb.add_theme_constant_override("separation", 10)
+	left_rail.add_child(left_vb)
 
-	var menu_hdr: Label = _make_label("CLUB MENU", 12, COL_SEGA_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	left_vb.add_child(menu_hdr)
+	# 1) 日程進行 (藍色金屬細條)
+	_btn_off_advance = Button.new()
+	_btn_off_advance.text = "日程進行"
+	_btn_off_advance.custom_minimum_size = Vector2(190, 40)
+	_style_strip_button(_btn_off_advance, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 17)
+	_btn_off_advance.pressed.connect(_on_office_advance_clicked)
+	left_vb.add_child(_btn_off_advance)
 
-	_menu_btns.clear()
-	for md: Variant in MENU_DEFS:
-		var mdict: Dictionary = md as Dictionary
-		var mid: String = String(mdict["id"])
-		var mb: Button = Button.new()
-		mb.text = "%s\n%s" % [String(mdict["label"]), String(mdict["jp"])]
-		mb.custom_minimum_size = Vector2(136, 50)
-		_style_sega_button(mb, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		mb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			_switch_tab(mid)
-		)
-		left_vb.add_child(mb)
-		_menu_btns[mid] = mb
-
-	# 3) 右上浮動「次節賽程牌」(只在 hub 模式顯示，唔遮住 3D 球場正中)
-	_next_match_card = PanelContainer.new()
-	_next_match_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_next_match_card.offset_left = -270
-	_next_match_card.offset_top = 74
-	_next_match_card.offset_right = -12
-	_next_match_card.offset_bottom = 176
-	_next_match_card.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 2, 6, 10, 8))
-	_hud_layer.add_child(_next_match_card)
-
-	var nm_vb: VBoxContainer = VBoxContainer.new()
-	nm_vb.add_theme_constant_override("separation", 3)
-	_next_match_card.add_child(nm_vb)
-	_lbl_next_comp = _make_label("次節賽事・J2聯賽", 12, COL_SEGA_BLUE)
-	_lbl_next_opp = _make_label("vs 札幌紅鷹 (主場)", 16, COL_INK_DARK)
-	_lbl_next_pwr = _make_label("我方戰力 55  vs  對手 57", 13, COL_INK_MUTED)
-	nm_vb.add_child(_lbl_next_comp)
-	nm_vb.add_child(_lbl_next_opp)
-	nm_vb.add_child(_lbl_next_pwr)
-
-	# 4) 右側浮動原版銀藍資料窗 (點選球隊/練習/球探/設施/聯賽時彈出，左側全 3D 畫面持續運作！)
-	_drawer_panel = PanelContainer.new()
-	_drawer_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_drawer_panel.offset_left = -560
-	_drawer_panel.offset_top = 72
-	_drawer_panel.offset_right = -12
-	_drawer_panel.offset_bottom = -114
-	_drawer_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_SILVER, 3, 6, 0, 0))
-	_drawer_panel.visible = false
-	_hud_layer.add_child(_drawer_panel)
-
-	var dr_vb: VBoxContainer = VBoxContainer.new()
-	dr_vb.add_theme_constant_override("separation", 0)
-	_drawer_panel.add_child(dr_vb)
-
-	# 銀藍視窗頂部標題欄 + 關閉回 3D 大本營按鈕
-	var dr_hdr: PanelContainer = PanelContainer.new()
-	dr_hdr.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_CYAN_LINE, 1, 5, 12, 7))
-	dr_vb.add_child(dr_hdr)
-	var dr_hdr_hb: HBoxContainer = HBoxContainer.new()
-	dr_hdr.add_child(dr_hdr_hb)
-	_lbl_drawer_title = _make_label("球隊陣型", 16, Color.WHITE)
-	_lbl_drawer_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dr_hdr_hb.add_child(_lbl_drawer_title)
-	var btn_close_dr: Button = Button.new()
-	btn_close_dr.text = "返回 3D 全景"
-	_style_sega_button(btn_close_dr, COL_SEGA_NAVY, COL_SEGA_ORANGE, Color.WHITE, COL_SEGA_SILVER, 12)
-	btn_close_dr.pressed.connect(func() -> void:
+	# 2) ホームタウン (藍色金屬細條 — 切換至 3D 練習場/球會全景)
+	var btn_ht: Button = Button.new()
+	btn_ht.text = "ホームタウン (練習)"
+	btn_ht.custom_minimum_size = Vector2(190, 40)
+	_style_strip_button(btn_ht, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 16)
+	btn_ht.pressed.connect(func() -> void:
 		_play_sfx("click")
-		_switch_tab("hub")
+		_open_hometown_screen()
 	)
-	dr_hdr_hb.add_child(btn_close_dr)
+	left_vb.add_child(btn_ht)
 
-	# 次分頁按鈕列
-	var sub_wrap: PanelContainer = PanelContainer.new()
-	sub_wrap.add_theme_stylebox_override("panel", _make_bevel_box(Color(0.82, 0.90, 0.98, 0.96), COL_SEGA_SILVER, 1, 0, 8, 5))
-	dr_vb.add_child(sub_wrap)
-	_drawer_subtabs_box = HBoxContainer.new()
-	_drawer_subtabs_box.add_theme_constant_override("separation", 6)
-	sub_wrap.add_child(_drawer_subtabs_box)
+	var gap: Control = Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	left_vb.add_child(gap)
 
-	# 資料滾動區
-	_drawer_scroll = ScrollContainer.new()
-	_drawer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_drawer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	dr_vb.add_child(_drawer_scroll)
+	# 3) 人事 (綠色金屬細條 — 陣型システム / 球探移籍 / 選手)
+	var btn_hr: Button = Button.new()
+	btn_hr.text = "人事 (陣型・移籍)"
+	btn_hr.custom_minimum_size = Vector2(190, 38)
+	_style_strip_button(btn_hr, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16)
+	btn_hr.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_tactics_screen()
+	)
+	left_vb.add_child(btn_hr)
 
-	var dr_pad: MarginContainer = MarginContainer.new()
-	dr_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dr_pad.add_theme_constant_override("margin_left", 10)
-	dr_pad.add_theme_constant_override("margin_right", 10)
-	dr_pad.add_theme_constant_override("margin_top", 8)
-	dr_pad.add_theme_constant_override("margin_bottom", 10)
-	_drawer_scroll.add_child(dr_pad)
+	# 4) 施設 (綠色金屬細條 — 3D 球場與設施擴建)
+	var btn_fac: Button = Button.new()
+	btn_fac.text = "施設 (球場・經營)"
+	btn_fac.custom_minimum_size = Vector2(190, 38)
+	_style_strip_button(btn_fac, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16)
+	btn_fac.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_facilities_screen()
+	)
+	left_vb.add_child(btn_fac)
 
-	_drawer_body = VBoxContainer.new()
-	_drawer_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_drawer_body.add_theme_constant_override("separation", 8)
-	dr_pad.add_child(_drawer_body)
+	# 5) データ室 (綠色金屬細條 — 聯賽順位・賽程・獎盃)
+	var btn_data: Button = Button.new()
+	btn_data.text = "データ室 (聯賽數據)"
+	btn_data.custom_minimum_size = Vector2(190, 38)
+	_style_strip_button(btn_data, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16)
+	btn_data.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_data_screen()
+	)
+	left_vb.add_child(btn_data)
 
-	# 5) 底部原版秘書對話窗 + 右下 SEGA 橙金「日程進行 / 比賽開始！」大掣 (高度 96px)
-	var bottom_bar: HBoxContainer = HBoxContainer.new()
-	bottom_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom_bar.offset_left = 12
-	bottom_bar.offset_top = -104
-	bottom_bar.offset_right = -12
-	bottom_bar.offset_bottom = -8
-	bottom_bar.add_theme_constant_override("separation", 10)
-	bottom_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_layer.add_child(bottom_bar)
+	# 6) 設定 (綠色金屬細條 — 存檔 / 音效 / 3D 視角)
+	var btn_cfg: Button = Button.new()
+	btn_cfg.text = "設定 (儲存・視角)"
+	btn_cfg.custom_minimum_size = Vector2(190, 38)
+	_style_strip_button(btn_cfg, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16)
+	btn_cfg.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_settings_modal()
+	)
+	left_vb.add_child(btn_cfg)
 
-	var sec_panel: PanelContainer = PanelContainer.new()
-	sec_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sec_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 3, 6, 8, 6))
-	bottom_bar.add_child(sec_panel)
-
-	var sec_hb: HBoxContainer = HBoxContainer.new()
-	sec_hb.add_theme_constant_override("separation", 10)
-	sec_panel.add_child(sec_hb)
-
+	# 右上細長秘書備忘錄 (唔阻擋正中 3D 社長室！)
+	var sec_tip: PanelContainer = PanelContainer.new()
+	sec_tip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	sec_tip.offset_left = -350
+	sec_tip.offset_top = 64
+	sec_tip.offset_right = -14
+	sec_tip.offset_bottom = 140
+	sec_tip.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.06, 0.12, 0.78), COL_CHROME_EDGE, 1, 3, 10, 6))
+	_office_layer.add_child(sec_tip)
+	var st_hb: HBoxContainer = HBoxContainer.new()
+	st_hb.add_theme_constant_override("separation", 8)
+	sec_tip.add_child(st_hb)
 	if _sec_tex != null:
-		var pf: PanelContainer = PanelContainer.new()
-		pf.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_GOLD, 2, 4, 2, 2))
-		var tr2: TextureRect = TextureRect.new()
-		tr2.texture = _sec_tex
-		tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr2.custom_minimum_size = Vector2(74, 74)
-		pf.add_child(tr2)
-		sec_hb.add_child(pf)
+		var tr_s: TextureRect = TextureRect.new()
+		tr_s.texture = _sec_tex
+		tr_s.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr_s.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr_s.custom_minimum_size = Vector2(52, 52)
+		st_hb.add_child(tr_s)
+	_lbl_off_sec_note = _make_label("秘書：球會運作順利，請指示行程。", 12, Color(0.95, 0.96, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_off_sec_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_off_sec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st_hb.add_child(_lbl_off_sec_note)
 
-	var sec_vb: VBoxContainer = VBoxContainer.new()
-	sec_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sec_vb.add_theme_constant_override("separation", 3)
-	sec_hb.add_child(sec_vb)
+	# 底部原版 6 大捷徑圖示列 (Youth / TV World / Honorary / Capacity / CD / Fame — 還原 photo-6.jpg 下緣！)
+	var dock_box: PanelContainer = PanelContainer.new()
+	dock_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	dock_box.offset_left = 230
+	dock_box.offset_top = -68
+	dock_box.offset_right = -24
+	dock_box.offset_bottom = -10
+	dock_box.add_theme_stylebox_override("panel", _make_box(Color(0.03, 0.06, 0.12, 0.74), COL_CHROME_EDGE, 1, 4, 8, 5))
+	_office_layer.add_child(dock_box)
 
-	var sec_tag_row: HBoxContainer = HBoxContainer.new()
-	var sec_name_pill: PanelContainer = PanelContainer.new()
-	sec_name_pill.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_CYAN_LINE, 1, 3, 8, 1))
-	sec_name_pill.add_child(_make_label("秘書 佐藤美咲", 12, Color.WHITE))
-	sec_tag_row.add_child(sec_name_pill)
-	sec_vb.add_child(sec_tag_row)
+	var dock_hb: HBoxContainer = HBoxContainer.new()
+	dock_hb.add_theme_constant_override("separation", 8)
+	dock_box.add_child(dock_hb)
 
-	_lbl_secretary_text = _make_label("代表，今日練習狀態極佳！", 14, COL_INK_DARK)
-	_lbl_secretary_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sec_vb.add_child(_lbl_secretary_text)
-
-	_btn_advance = Button.new()
-	_btn_advance.text = "▶ 日程進行\n次半月へ"
-	_btn_advance.custom_minimum_size = Vector2(210, 92)
-	_style_sega_button(_btn_advance, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 18)
-	_btn_advance.pressed.connect(_on_advance_or_match_clicked)
-	bottom_bar.add_child(_btn_advance)
-
-
-func _enter_office_hud() -> void:
-	_title_layer.visible = false
-	_match_layer.visible = false
-	_hud_layer.visible = true
-	_in_match = false
-	_active_tab = "hub"
-	if world_3d != null:
-		world_3d.sync_club_visuals(state)
-		world_3d.set_camera_mode("hub")
-	_refresh_hud()
-
-
-func _set_3d_camera(cam_mode: String) -> void:
-	_selected_cam_mode = cam_mode
-	if world_3d != null:
-		world_3d.set_camera_mode(cam_mode)
-	for cid: Variant in _cam_btns.keys():
-		var cid_s: String = String(cid)
-		var btn: Button = _cam_btns[cid] as Button
-		var active: bool = cid_s == _selected_cam_mode
-		_style_sega_button(
-			btn,
-			COL_SEGA_ORANGE if active else COL_SEGA_NAVY,
-			COL_SEGA_ORANGE_HI if active else COL_SEGA_BLUE_HI,
-			Color.WHITE,
-			COL_SEGA_GOLD if active else COL_SEGA_CYAN_LINE,
-			12
-		)
-
-
-func _switch_tab(tab_id: String) -> void:
-	_active_tab = tab_id
-	_selected_swap_idx = -1
-	if world_3d != null:
-		world_3d.set_formation_highlight(-1)
-
-	for md: Variant in MENU_DEFS:
-		var mdict: Dictionary = md as Dictionary
-		if String(mdict["id"]) == tab_id:
-			_set_3d_camera(String(mdict["cam"]))
-			break
-	_refresh_hud()
-
-
-func _refresh_hud() -> void:
-	if state == null:
-		return
-	_lbl_cal_year.text = "第%d年" % state.year
-	_lbl_cal_month.text = "%d月%s" % [state.month, "前半" if state.half == 0 else "後半"]
-	_lbl_div_badge.text = state.division
-	_lbl_club_title.text = state.club_name
-	_lbl_funds.text = "資金 %s" % GameState.format_yen(state.funds)
-	_lbl_fans.text = "支持者 %d人" % state.fans
-	_lbl_power.text = "戰力 %d" % state.get_team_power()
-	_lbl_rank.text = "%s 第%d位" % [state.division, state.get_player_rank()]
-
-	# 更新左側選單亮起狀態
-	for mid: Variant in _menu_btns.keys():
-		var mid_s: String = String(mid)
-		var mb: Button = _menu_btns[mid] as Button
-		var active: bool = mid_s == _active_tab
-		_style_sega_button(
-			mb,
-			COL_SEGA_ORANGE if active else COL_SEGA_BLUE,
-			COL_SEGA_ORANGE_HI if active else COL_SEGA_BLUE_HI,
-			Color.WHITE,
-			COL_SEGA_GOLD if active else COL_SEGA_SILVER,
-			13
-		)
-
-	# 秘書對話
-	var sec_msg: String = state.secretary_msg
-	if sec_msg.strip_edges() == "":
-		sec_msg = "代表，目前球會運作順利！可以透過左側選單調整陣型、安排練習或興建 3D 球場設施。"
-	_lbl_secretary_text.text = sec_msg
-
-	# 檢查當期或下場賽程
-	var cur_fix: Dictionary = state.get_current_fixture()
-	var next_fix: Dictionary = cur_fix if not cur_fix.is_empty() else state.get_next_fixture()
-	if not next_fix.is_empty():
-		var ha_txt: String = "主場" if bool(next_fix.get("is_home", true)) else "客場"
-		_lbl_next_comp.text = "今期試合・%s" % String(next_fix.get("comp", "聯賽")) if not cur_fix.is_empty() else "次節賽事・%s (%d月%s)" % [
-			String(next_fix.get("comp", "聯賽")),
-			int(next_fix.get("month", state.month)),
-			"前半" if int(next_fix.get("half", 0)) == 0 else "後半",
-		]
-		_lbl_next_opp.text = "vs %s (%s)" % [String(next_fix.get("opp_name", "對手")), ha_txt]
-		_lbl_next_pwr.text = "我方戰力 %d  vs  對手 %d" % [state.get_team_power(), int(next_fix.get("opp_power", 55))]
-	else:
-		_lbl_next_comp.text = "球季尾聲・整備期"
-		_lbl_next_opp.text = "本季所有賽事已完成"
-		_lbl_next_pwr.text = "準備迎接年度結算與新球季"
-
-	# 推進按鈕 / 開始比賽按鈕
-	if not cur_fix.is_empty():
-		_btn_advance.text = "★ 比賽開始！\nvs %s" % String(cur_fix.get("opp_name", "對手"))
-		_style_sega_button(_btn_advance, COL_SEGA_RED, Color(0.96, 0.24, 0.22, 1.0), Color.WHITE, COL_SEGA_GOLD, 16)
-	else:
-		_btn_advance.text = "▶ 日程進行\n進入下半月" if state.half == 0 else "▶ 日程進行\n進入下個月"
-		_style_sega_button(_btn_advance, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 16)
-
-	# 控制右側浮動視窗顯示 (hub 模式隱藏視窗，全開 3D 球場！)
-	_next_match_card.visible = (_active_tab == "hub")
-	_drawer_panel.visible = (_active_tab != "hub")
-	if _active_tab != "hub":
-		_rebuild_drawer_content()
-
-	# 同步 3D 球場設施與球員外觀
-	if world_3d != null and not _in_match:
-		world_3d.sync_club_visuals(state)
-
-
-func _clear_container(c: Node) -> void:
-	for ch: Node in c.get_children():
-		ch.queue_free()
-
-
-func _add_subtab_buttons(defs: Array, current_id: String, on_pick: Callable) -> void:
-	_clear_container(_drawer_subtabs_box)
-	for d: Variant in defs:
-		var dd: Dictionary = d as Dictionary
-		var sid: String = String(dd["id"])
+	var shortcuts: Array = [
+		{"en": "Youth", "cn": "練習・留學", "cb": func() -> void: _open_hometown_screen()},
+		{"en": "TV World", "cn": "球隊陣型", "cb": func() -> void: _open_tactics_screen()},
+		{"en": "Honorary", "cn": "球探・移籍", "cb": func() -> void: _open_personnel_screen("scout")},
+		{"en": "Capacity", "cn": "球場設施", "cb": func() -> void: _open_facilities_screen()},
+		{"en": "CD", "cn": "儲存紀錄", "cb": func() -> void: _on_save_clicked()},
+		{"en": "Fame", "cn": "聯賽・榮譽", "cb": func() -> void: _open_data_screen()},
+	]
+	for sc_d: Variant in shortcuts:
+		var sd: Dictionary = sc_d as Dictionary
 		var b: Button = Button.new()
-		b.text = String(dd["label"])
+		b.text = "%s\n%s" % [String(sd["en"]), String(sd["cn"])]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var active: bool = sid == current_id
-		_style_sega_button(
-			b,
-			COL_SEGA_ORANGE if active else COL_SEGA_BLUE,
-			COL_SEGA_ORANGE_HI if active else COL_SEGA_BLUE_HI,
-			Color.WHITE,
-			COL_SEGA_GOLD if active else COL_SEGA_SILVER,
-			13
-		)
+		_style_strip_button(b, Color(0.08, 0.16, 0.34, 0.90), COL_MENU_BLUE_HI, COL_GOLD, Color.WHITE, 12, 3)
+		var fn: Callable = sd["cb"] as Callable
 		b.pressed.connect(func() -> void:
 			_play_sfx("click")
-			on_pick.call(sid)
+			fn.call()
 		)
-		_drawer_subtabs_box.add_child(b)
+		dock_hb.add_child(b)
 
 
-func _rebuild_drawer_content() -> void:
-	_clear_container(_drawer_body)
-	match _active_tab:
-		"squad":
-			_lbl_drawer_title.text = "球隊管理・3D 陣型連攜 (TEAM)"
-			_add_subtab_buttons([
-				{"id": "formation", "label": "3D 陣型・戰術"},
-				{"id": "roster", "label": "全隊名單 (%d人)" % state.squad.size()},
-			], _squad_subtab, func(sid: String) -> void:
-				_squad_subtab = sid
-				_rebuild_drawer_content()
-			)
-			if _squad_subtab == "formation":
-				_build_squad_formation_view()
-			else:
-				_build_squad_roster_view()
-		"training":
-			_lbl_drawer_title.text = "練習場・海外留學・集訓營 (TRAINING)"
-			_add_subtab_buttons([
-				{"id": "menu", "label": "日常練習"},
-				{"id": "study", "label": "海外留學"},
-				{"id": "camp", "label": "季前集訓營"},
-			], _train_subtab, func(sid: String) -> void:
-				_train_subtab = sid
-				_rebuild_drawer_content()
-			)
-			if _train_subtab == "menu":
-				_build_training_menu_view()
-			elif _train_subtab == "study":
-				_build_study_abroad_view()
-			else:
-				_build_camp_view()
-		"scout":
-			_lbl_drawer_title.text = "球探部・移籍名單 (TRANSFER & SCOUT)"
-			_clear_container(_drawer_subtabs_box)
-			_drawer_subtabs_box.add_child(_make_label("簽約採用原版「轉會費＋多年年薪一次付清」三回合交涉制", 12, COL_SEGA_BLUE))
-			_build_scout_view()
-		"club":
-			_lbl_drawer_title.text = "球會設施擴建・經營財務 (MANAGEMENT)"
-			_add_subtab_buttons([
-				{"id": "facilities", "label": "3D 設施擴建"},
-				{"id": "sponsor", "label": "贊助與票價"},
-				{"id": "ledger", "label": "財務帳簿"},
-			], _club_subtab, func(sid: String) -> void:
-				_club_subtab = sid
-				_rebuild_drawer_content()
-			)
-			if _club_subtab == "facilities":
-				_build_facilities_view()
-			elif _club_subtab == "sponsor":
-				_build_sponsor_ticket_view()
-			else:
-				_build_ledger_view()
-		"league":
-			_lbl_drawer_title.text = "聯賽順位・賽程・榮譽室 (LEAGUE)"
-			_add_subtab_buttons([
-				{"id": "table", "label": "%s 積分榜" % state.division},
-				{"id": "schedule", "label": "球季賽程"},
-				{"id": "scorers", "label": "射手榜・榮譽"},
-			], _league_subtab, func(sid: String) -> void:
-				_league_subtab = sid
-				_rebuild_drawer_content()
-			)
-			if _league_subtab == "table":
-				_build_league_table_view()
-			elif _league_subtab == "schedule":
-				_build_schedule_view()
-			else:
-				_build_scorers_trophies_view()
+func _enter_office_screen() -> void:
+	_screen_mode = "office"
+	_in_match = false
+	_hide_all_layers()
+	_office_layer.visible = true
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+		world_3d.set_camera_mode("office")
+	_refresh_office_screen()
+
+
+func _refresh_office_screen() -> void:
+	if state == null:
+		return
+	var half_s: String = "1週前半" if state.half == 0 else "3週後半"
+	_lbl_off_date.text = "%d年目  %d月%s" % [state.year, state.month, half_s]
+	_lbl_off_funds.text = GameState.format_yen(state.funds)
+	_lbl_off_club_info.text = "%s  [%s 第%d位・戰力%d・支持者%d]" % [
+		state.club_name, state.division, state.get_player_rank(), state.get_team_power(), state.fans
+	]
+
+	var cur_fix: Dictionary = state.get_current_fixture()
+	if not cur_fix.is_empty():
+		_btn_off_advance.text = "★ 試合進行 vs %s" % String(cur_fix.get("opp_name", "對手"))
+		_style_strip_button(_btn_off_advance, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15)
+	else:
+		_btn_off_advance.text = "日程進行"
+		_style_strip_button(_btn_off_advance, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 17)
+
+	var note: String = state.secretary_msg if state.secretary_msg.strip_edges() != "" else "今日球會運作順利，請透過左側選單指示行程。"
+	if not cur_fix.is_empty():
+		var ha: String = "主場" if bool(cur_fix.get("is_home", true)) else "客場"
+		note = "今期係【%s】比賽日！對陣 %s (%s)，按「★ 試合進行」即入球場！" % [
+			String(cur_fix.get("comp", "聯賽")), String(cur_fix.get("opp_name", "對手")), ha
+		]
+	_lbl_off_sec_note.text = note
 
 
 # ==============================================================================
-# 1) 球隊・3D 陣型連攜介面
+# 2) 原版 3D 陣型戰術畫面 — システム (1:1 還原 photo-2.png！)
 # ==============================================================================
-func _build_squad_formation_view() -> void:
-	# 提示：左側 3D 球場正實時展示 11 名先發及紅白連攜光線！
-	var tip_box: PanelContainer = PanelContainer.new()
-	tip_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_ALT, COL_SEGA_BLUE, 1, 4, 8, 6))
-	tip_box.add_child(_make_label(
-		"左側 3D 球場正實時顯示正選陣型與連攜光線 (紅=黃金連攜 / 白=良好 / 黃=普通)！\n點選兩名球員即可互換位置，點擊「詳情」查看六角雷達圖。",
-		12, COL_INK_DARK
-	))
-	_drawer_body.add_child(tip_box)
+func _build_tactics_layer() -> void:
+	_tactics_layer = Control.new()
+	_tactics_layer.name = "TacticsLayer"
+	_tactics_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tactics_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tactics_layer.visible = false
+	_root.add_child(_tactics_layer)
 
-	# 陣型切換 + 一鍵最強正選
-	var f_row: HBoxContainer = HBoxContainer.new()
-	f_row.add_theme_constant_override("separation", 5)
-	_drawer_body.add_child(f_row)
-	for fk: String in ["4-4-2", "3-5-2", "4-3-3", "4-5-1"]:
-		var fb: Button = Button.new()
-		fb.text = fk
-		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var active: bool = state.formation == fk
-		_style_sega_button(
-			fb,
-			COL_SEGA_ORANGE if active else COL_SEGA_BLUE,
-			COL_SEGA_ORANGE_HI if active else COL_SEGA_BLUE_HI,
-			Color.WHITE,
-			COL_SEGA_GOLD if active else COL_SEGA_SILVER,
-			13
-		)
-		fb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			state.formation = fk
-			if world_3d != null:
-				world_3d.sync_club_visuals(state)
-			_refresh_hud()
-		)
-		f_row.add_child(fb)
+	# 頂部原版黑金棕金屬條: ZONE | SYSTEM | TACTICS | DF TYPE | PRESS (photo-2.png!)
+	var top_bar: PanelContainer = PanelContainer.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = 0
+	top_bar.offset_top = 0
+	top_bar.offset_right = 0
+	top_bar.offset_bottom = 52
+	top_bar.add_theme_stylebox_override("panel", _make_box(COL_BRONZE_BAR, COL_GOLD, 2, 0, 12, 4))
+	_tactics_layer.add_child(top_bar)
+
+	var top_hb: HBoxContainer = HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 14)
+	top_bar.add_child(top_hb)
+
+	var zone_p: PanelContainer = PanelContainer.new()
+	zone_p.add_theme_stylebox_override("panel", _make_box(COL_MENU_BLUE, COL_GOLD, 1, 2, 10, 2))
+	zone_p.add_child(_make_label("ZONE", 16, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 2))
+	top_hb.add_child(zone_p)
+
+	_lbl_tac_system = _make_label("SYSTEM  4-4-2", 16, Color.WHITE)
+	_lbl_tac_style = _make_label("TACTICS  靜觀平衡", 16, Color.WHITE)
+	_lbl_tac_df = _make_label("DF TYPE  ライン", 15, COL_GOLD)
+	_lbl_tac_press = _make_label("PRESS  標準", 15, Color(0.88, 0.94, 1.0, 1.0))
+	top_hb.add_child(_lbl_tac_system)
+	top_hb.add_child(_lbl_tac_style)
+	top_hb.add_child(_lbl_tac_df)
+	top_hb.add_child(_lbl_tac_press)
+
+	var sp: Control = Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_child(sp)
+
+	var btn_go_scout: Button = Button.new()
+	btn_go_scout.text = "移籍・球探"
+	_style_strip_button(btn_go_scout, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 13)
+	btn_go_scout.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_personnel_screen("scout")
+	)
+	top_hb.add_child(btn_go_scout)
+
+	var btn_back: Button = Button.new()
+	btn_back.text = "返回 Office"
+	_style_strip_button(btn_back, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 13)
+	btn_back.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_enter_office_screen()
+	)
+	top_hb.add_child(btn_back)
+
+	# 左上青綠色「システム」副標籤 (photo-2.png!)
+	var sys_tab: PanelContainer = PanelContainer.new()
+	sys_tab.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	sys_tab.offset_left = 12
+	sys_tab.offset_top = 56
+	sys_tab.offset_right = 190
+	sys_tab.offset_bottom = 88
+	sys_tab.add_theme_stylebox_override("panel", _make_box(COL_TEAL_TAB, COL_CHROME_EDGE, 1, 2, 10, 3))
+	sys_tab.add_child(_make_label("システム (陣型・戰術)", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
+	_tactics_layer.add_child(sys_tab)
+
+	# 左側浮動灰藍金屬切換列 (◀ 陣型 ▶ / ◀ 戰術 ▶ — photo-2.png 嘅 FWタイプ/MFタイプ 風格！)
+	var left_ctrl: PanelContainer = PanelContainer.new()
+	left_ctrl.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	left_ctrl.offset_left = 12
+	left_ctrl.offset_top = 104
+	left_ctrl.offset_right = 270
+	left_ctrl.offset_bottom = 266
+	left_ctrl.add_theme_stylebox_override("panel", _make_box(Color(0.10, 0.14, 0.22, 0.84), COL_CHROME_EDGE, 2, 2, 8, 8))
+	_tactics_layer.add_child(left_ctrl)
+
+	var lc_vb: VBoxContainer = VBoxContainer.new()
+	lc_vb.add_theme_constant_override("separation", 8)
+	left_ctrl.add_child(lc_vb)
+
+	# 陣型左右切換 (紅箭頭 ◀ ▶)
+	var f_hb: HBoxContainer = HBoxContainer.new()
+	f_hb.add_theme_constant_override("separation", 4)
+	lc_vb.add_child(f_hb)
+	var btn_fl: Button = Button.new()
+	btn_fl.text = "◀"
+	_style_strip_button(btn_fl, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 14)
+	btn_fl.pressed.connect(func() -> void: _cycle_formation(-1))
+	f_hb.add_child(btn_fl)
+	_lbl_tac_form_sel = _make_label("陣型  4-4-2", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_lbl_tac_form_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f_hb.add_child(_lbl_tac_form_sel)
+	var btn_fr: Button = Button.new()
+	btn_fr.text = "▶"
+	_style_strip_button(btn_fr, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 14)
+	btn_fr.pressed.connect(func() -> void: _cycle_formation(1))
+	f_hb.add_child(btn_fr)
+
+	# 戰術左右切換
+	var m_hb: HBoxContainer = HBoxContainer.new()
+	m_hb.add_theme_constant_override("separation", 4)
+	lc_vb.add_child(m_hb)
+	var btn_ml: Button = Button.new()
+	btn_ml.text = "◀"
+	_style_strip_button(btn_ml, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 14)
+	btn_ml.pressed.connect(func() -> void: _cycle_mentality(-1))
+	m_hb.add_child(btn_ml)
+	_lbl_tac_ment_sel = _make_label("戰術  靜觀平衡", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_lbl_tac_ment_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_hb.add_child(_lbl_tac_ment_sel)
+	var btn_mr: Button = Button.new()
+	btn_mr.text = "▶"
+	_style_strip_button(btn_mr, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 14)
+	btn_mr.pressed.connect(func() -> void: _cycle_mentality(1))
+	m_hb.add_child(btn_mr)
 
 	var btn_auto: Button = Button.new()
-	btn_auto.text = "自動最強正選"
-	_style_sega_button(btn_auto, COL_SEGA_GREEN, COL_SEGA_GREEN.lightened(0.15), Color.WHITE, COL_SEGA_SILVER, 12)
+	btn_auto.text = "自動最強 11 人配置"
+	_style_strip_button(btn_auto, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 13)
 	btn_auto.pressed.connect(func() -> void:
 		_play_sfx("coin")
 		state.auto_pick_best_xi()
 		_selected_swap_idx = -1
 		if world_3d != null:
 			world_3d.sync_club_visuals(state)
-		_refresh_hud()
-		_show_toast("已依能力與狀態自動排定最強正選 11 人！")
+		_refresh_tactics_screen()
+		_show_toast("已自動配置最強正選陣容！")
 	)
-	f_row.add_child(btn_auto)
+	lc_vb.add_child(btn_auto)
 
-	# 戰術心態 + 逼搶
-	var tac_row: HBoxContainer = HBoxContainer.new()
-	tac_row.add_theme_constant_override("separation", 6)
-	_drawer_body.add_child(tac_row)
-	tac_row.add_child(_make_label("戰術：", 13, COL_SEGA_BLUE))
-	for md: Variant in [
-		{"k": "attack", "t": "全力進攻"},
-		{"k": "balanced", "t": "攻守平衡"},
-		{"k": "defend", "t": "穩守反擊"},
-	]:
-		var mdict: Dictionary = md as Dictionary
-		var mk: String = String(mdict["k"])
-		var mb: Button = Button.new()
-		mb.text = String(mdict["t"])
-		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var act: bool = state.mentality == mk
-		_style_sega_button(mb, COL_SEGA_ORANGE if act else COL_SEGA_NAVY, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		mb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			state.mentality = mk
-			_rebuild_drawer_content()
-		)
-		tac_row.add_child(mb)
+	# 右側精巧透明深藍球員互換名單 (中間完全留空睇 3D 球場＋藍色 ZONE 區＋3D 小人垂直能力棒！)
+	var r_panel: PanelContainer = PanelContainer.new()
+	r_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	r_panel.offset_left = -356
+	r_panel.offset_top = 60
+	r_panel.offset_right = -10
+	r_panel.offset_bottom = -114
+	r_panel.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.10, 0.24, 0.80), COL_CHROME_EDGE, 1, 2, 6, 6))
+	_tactics_layer.add_child(r_panel)
 
-	# 團隊戰力與連攜摘要
-	_drawer_body.add_child(_make_label(
-		"正選戰力: %d   |   團隊平均連攜: %.1f" % [state.get_team_power(), state.get_avg_starter_chem()],
-		13, COL_SEGA_BLUE
-	))
+	var r_sc: ScrollContainer = ScrollContainer.new()
+	r_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	r_panel.add_child(r_sc)
+	_tac_roster_body = VBoxContainer.new()
+	_tac_roster_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tac_roster_body.add_theme_constant_override("separation", 4)
+	r_sc.add_child(_tac_roster_body)
 
-	# 正選 11 人列表 + 後備名單 (點擊互換)
-	var slots: Array = GameState.FORMATIONS.get(state.formation, GameState.FORMATIONS["4-4-2"]) as Array
+	# 底部原版教練頭像 + 半透明藍灰戰術解說框 (完全還原 photo-2.png 底部！)
+	var coach_bar: PanelContainer = PanelContainer.new()
+	coach_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	coach_bar.offset_left = 12
+	coach_bar.offset_top = -102
+	coach_bar.offset_right = -12
+	coach_bar.offset_bottom = -8
+	coach_bar.add_theme_stylebox_override("panel", _make_box(Color(0.14, 0.22, 0.34, 0.86), Color(0.55, 0.70, 0.86, 0.85), 2, 2, 12, 8))
+	_tactics_layer.add_child(coach_bar)
+
+	var c_hb: HBoxContainer = HBoxContainer.new()
+	c_hb.add_theme_constant_override("separation", 14)
+	coach_bar.add_child(c_hb)
+
+	if _coach_tex != null:
+		var ctr: TextureRect = TextureRect.new()
+		ctr.texture = _coach_tex
+		ctr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ctr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ctr.custom_minimum_size = Vector2(78, 78)
+		c_hb.add_child(ctr)
+
+	_lbl_tac_coach_advice = _make_label(FORMATION_DESCS["4-4-2"], 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_tac_coach_advice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_tac_coach_advice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c_hb.add_child(_lbl_tac_coach_advice)
+
+
+func _open_tactics_screen() -> void:
+	_screen_mode = "tactics"
+	_selected_swap_idx = -1
+	_hide_all_layers()
+	_tactics_layer.visible = true
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+		world_3d.set_camera_mode("formation")
+		world_3d.set_formation_highlight(-1)
+	_refresh_tactics_screen()
+
+
+func _cycle_formation(dir: int) -> void:
+	_play_sfx("click")
+	var idx: int = FORMATION_LIST.find(state.formation)
+	if idx == -1:
+		idx = 0
+	idx = (idx + dir + FORMATION_LIST.size()) % FORMATION_LIST.size()
+	state.formation = FORMATION_LIST[idx]
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+	_refresh_tactics_screen()
+
+
+func _cycle_mentality(dir: int) -> void:
+	_play_sfx("click")
+	var idx: int = MENTALITY_LIST.find(state.mentality)
+	if idx == -1:
+		idx = 0
+	idx = (idx + dir + MENTALITY_LIST.size()) % MENTALITY_LIST.size()
+	state.mentality = MENTALITY_LIST[idx]
+	_refresh_tactics_screen()
+
+
+func _refresh_tactics_screen() -> void:
+	var m_name: String = String(MENTALITY_NAMES.get(state.mentality, "靜觀平衡"))
+	_lbl_tac_system.text = "SYSTEM  %s" % state.formation
+	_lbl_tac_style.text = "TACTICS  %s" % m_name
+	_lbl_tac_df.text = "戰力 %d" % state.get_team_power()
+	_lbl_tac_press.text = "連攜 %.1f" % state.get_avg_starter_chem()
+	_lbl_tac_form_sel.text = "陣型  %s" % state.formation
+	_lbl_tac_ment_sel.text = "戰術  %s" % m_name
+	_lbl_tac_coach_advice.text = "%s\n（點選右側兩名球員互換位置，中間 3D 球場即顯示站位與垂直能力條）" % String(FORMATION_DESCS.get(state.formation, ""))
+
+	_clear_container(_tac_roster_body)
 	for i: int in range(state.squad.size()):
 		if i == 0:
-			_drawer_body.add_child(_make_label("【正選 11 人 (STARTING XI)】", 13, COL_SEGA_BLUE))
+			_tac_roster_body.add_child(_make_label("【先發 11 人】", 12, COL_GOLD))
 		elif i == 11:
-			_drawer_body.add_child(_make_label("【後備席 (SUBSTITUTES)】", 13, COL_SEGA_BLUE))
+			_tac_roster_body.add_child(_make_label("【後備席】", 12, COL_DIGITAL_CYAN))
 
 		var p: Dictionary = state.squad[i]
-		var slot_role: String = String((slots[i] as Dictionary)["role"]) if i < 11 and i < slots.size() else "SUB"
 		var is_sel: bool = (i == _selected_swap_idx)
-		var row_bg: Color = COL_ROW_SEL if is_sel else (COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT)
-		var row_panel: PanelContainer = PanelContainer.new()
-		row_panel.add_theme_stylebox_override("panel", _make_bevel_box(row_bg, COL_SEGA_ORANGE if is_sel else Color(0.68, 0.78, 0.90, 1.0), 2 if is_sel else 1, 4, 6, 4))
-		_drawer_body.add_child(row_panel)
+		var row: PanelContainer = PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _make_box(COL_NAVY_SEL if is_sel else (COL_NAVY_ROW if i % 2 == 0 else COL_NAVY_ALT), COL_GOLD if is_sel else Color(0.28, 0.42, 0.64, 0.7), 1, 2, 5, 3))
+		_tac_roster_body.add_child(row)
 
 		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 6)
-		row_panel.add_child(hb)
+		hb.add_theme_constant_override("separation", 5)
+		row.add_child(hb)
 
-		var idx_lbl: Label = _make_label("%02d" % (i + 1) if i < 11 else "後備", 12, COL_SEGA_BLUE if i < 11 else COL_INK_MUTED)
-		idx_lbl.custom_minimum_size = Vector2(30, 0)
-		hb.add_child(idx_lbl)
 		hb.add_child(_make_pos_badge(String(p["pos"])))
-
-		var status_tag: String = ""
-		if int(p.get("study_left", 0)) > 0:
-			status_tag = " [留學]"
-		elif int(p.get("injured_left", 0)) > 0:
-			status_tag = " [傷%d]" % int(p["injured_left"])
-		elif i < 11 and String(p["pos"]) != slot_role:
-			status_tag = " [客串%s]" % slot_role
-
-		var name_lbl: Label = _make_label("%s%s" % [String(p["name"]), status_tag], 14, COL_INK_DARK)
-		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(name_lbl)
-
 		var ovr: int = GameState.calc_overall(p)
-		var ovr_lbl: Label = _make_label("總%d" % ovr, 13, _get_rank_color(ovr))
-		ovr_lbl.custom_minimum_size = Vector2(44, 0)
-		hb.add_child(ovr_lbl)
+		var nl: Label = _make_label("%s (%d)" % [String(p["name"]), ovr], 13, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1)
+		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(nl)
 
-		var cond_d: Dictionary = _get_cond_arrow(int(p.get("cond", 70)))
-		var cond_lbl: Label = _make_label(String(cond_d["txt"]).substr(0, 2), 12, cond_d["col"] as Color)
-		cond_lbl.custom_minimum_size = Vector2(26, 0)
-		hb.add_child(cond_lbl)
-
-		var fat_lbl: Label = _make_label("疲%d" % int(p.get("fatigue", 0)), 12, COL_SEGA_RED if int(p.get("fatigue", 0)) >= 60 else COL_INK_MUTED)
-		fat_lbl.custom_minimum_size = Vector2(38, 0)
-		hb.add_child(fat_lbl)
-
-		var btn_swap: Button = Button.new()
-		btn_swap.text = "取消" if is_sel else ("換位" if _selected_swap_idx != -1 else "選取")
-		_style_sega_button(btn_swap, COL_SEGA_ORANGE if is_sel or _selected_swap_idx != -1 else COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		var cap_i: int = i
-		btn_swap.pressed.connect(func() -> void:
+		var b_sw: Button = Button.new()
+		b_sw.text = "取消" if is_sel else ("換" if _selected_swap_idx != -1 else "選")
+		_style_strip_button(b_sw, COL_OFFICE_CRIMSON if is_sel else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+		var ci: int = i
+		b_sw.pressed.connect(func() -> void:
 			_play_sfx("click")
 			if _selected_swap_idx == -1:
-				_selected_swap_idx = cap_i
+				_selected_swap_idx = ci
 				if world_3d != null:
-					world_3d.set_formation_highlight(cap_i if cap_i < 11 else -1)
-			elif _selected_swap_idx == cap_i:
+					world_3d.set_formation_highlight(ci if ci < 11 else -1)
+			elif _selected_swap_idx == ci:
 				_selected_swap_idx = -1
 				if world_3d != null:
 					world_3d.set_formation_highlight(-1)
 			else:
-				state.swap_squad(_selected_swap_idx, cap_i)
+				state.swap_squad(_selected_swap_idx, ci)
 				_selected_swap_idx = -1
 				if world_3d != null:
 					world_3d.set_formation_highlight(-1)
 					world_3d.sync_club_visuals(state)
-				_show_toast("已交換陣容位置！")
-			_refresh_hud()
+				_show_toast("陣型換位完成！")
+			_refresh_tactics_screen()
 		)
-		hb.add_child(btn_swap)
+		hb.add_child(b_sw)
 
-		var btn_info: Button = Button.new()
-		btn_info.text = "詳情"
-		_style_sega_button(btn_info, COL_SEGA_NAVY, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		var cap_p: Dictionary = p
-		btn_info.pressed.connect(func() -> void:
+		var b_info: Button = Button.new()
+		b_info.text = "詳"
+		_style_strip_button(b_info, COL_TEAL_TAB, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+		var cp: Dictionary = p
+		b_info.pressed.connect(func() -> void:
 			_play_sfx("click")
-			_open_player_detail_modal(cap_p)
+			_open_player_detail_modal(cp)
 		)
-		hb.add_child(btn_info)
-
-
-func _build_squad_roster_view() -> void:
-	for i: int in range(state.squad.size()):
-		var p: Dictionary = state.squad[i]
-		var ovr: int = GameState.calc_overall(p)
-		var panel: PanelContainer = PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT, Color(0.66, 0.78, 0.92, 1.0), 1, 4, 8, 6))
-		_drawer_body.add_child(panel)
-
-		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		panel.add_child(hb)
-
-		hb.add_child(_make_pos_badge(String(p["pos"])))
-		var info_vb: VBoxContainer = VBoxContainer.new()
-		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(info_vb)
-		info_vb.add_child(_make_label("%s (%d歲・%s・%s)" % [String(p["name"]), int(p["age"]), String(p["growth"]), String(p["style"])], 14, COL_INK_DARK))
-		info_vb.add_child(_make_label("總評 %d | 年薪 %s | 餘約 %d年 | 入球%d 助攻%d" % [
-			ovr,
-			GameState.format_yen(int(p["salary"])),
-			int(p["contract_years"]),
-			int(p.get("goals", 0)),
-			int(p.get("assists", 0)),
-		], 12, COL_INK_MUTED))
-
-		var btn_card: Button = Button.new()
-		btn_card.text = "能力表"
-		_style_sega_button(btn_card, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		var cap_p: Dictionary = p
-		btn_card.pressed.connect(func() -> void:
-			_play_sfx("click")
-			_open_player_detail_modal(cap_p)
-		)
-		hb.add_child(btn_card)
+		hb.add_child(b_info)
 
 
 # ==============================================================================
-# 2) 練習・海外留學・集訓營
+# 3) 原版副畫面共用框架 — 球探移籍 / 練習留學 / 球場設施 / 聯賽數據
+#    (1:1 還原 photo-4.jpg 中左：銀白頂部資金欄 + 左側深藍表 + 右側資訊卡 + 底部黑框秘書評論！)
 # ==============================================================================
-func _build_training_menu_view() -> void:
-	# 教練頭像提示
-	var coach_box: PanelContainer = PanelContainer.new()
-	coach_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_ALT, COL_SEGA_BLUE, 2, 5, 8, 6))
-	_drawer_body.add_child(coach_box)
-	var chb: HBoxContainer = HBoxContainer.new()
-	chb.add_theme_constant_override("separation", 10)
-	coach_box.add_child(chb)
-	if _coach_tex != null:
+func _build_subscreen_layer() -> void:
+	_subscreen_layer = Control.new()
+	_subscreen_layer.name = "SubscreenLayer"
+	_subscreen_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_subscreen_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_subscreen_layer.visible = false
+	_root.add_child(_subscreen_layer)
+
+	# 頂部原版銀白金屬資金條 (photo-4.jpg 中左 Club Select 18億4100万円 風格！)
+	var top_bar: PanelContainer = PanelContainer.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = 0
+	top_bar.offset_top = 0
+	top_bar.offset_right = 0
+	top_bar.offset_bottom = 48
+	top_bar.add_theme_stylebox_override("panel", _make_box(COL_SILVER_TOP, COL_CHROME_EDGE, 2, 0, 14, 4))
+	_subscreen_layer.add_child(top_bar)
+
+	var thb: HBoxContainer = HBoxContainer.new()
+	thb.add_theme_constant_override("separation", 12)
+	top_bar.add_child(thb)
+
+	_lbl_sub_title = _make_label("Club Select — 移籍・球探", 20, COL_INK_DARK, HORIZONTAL_ALIGNMENT_LEFT, 0)
+	thb.add_child(_lbl_sub_title)
+
+	_sub_tabs_hb = HBoxContainer.new()
+	_sub_tabs_hb.add_theme_constant_override("separation", 6)
+	_sub_tabs_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	thb.add_child(_sub_tabs_hb)
+
+	_lbl_sub_funds = _make_label("3億5000万円", 22, COL_INK_DARK, HORIZONTAL_ALIGNMENT_RIGHT, 0)
+	thb.add_child(_lbl_sub_funds)
+
+	var btn_ret: Button = Button.new()
+	btn_ret.text = "返回 Office"
+	_style_strip_button(btn_ret, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 13)
+	btn_ret.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_enter_office_screen()
+	)
+	thb.add_child(btn_ret)
+
+	# 主體左右兩欄 (保持適度透明，讓背景 3D 練習場 / 3D 球場清晰可見！)
+	var left_panel: PanelContainer = PanelContainer.new()
+	left_panel.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	left_panel.offset_left = 14
+	left_panel.offset_top = 58
+	left_panel.offset_right = 560
+	left_panel.offset_bottom = -114
+	left_panel.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.11, 0.28, 0.84), COL_CHROME_EDGE, 2, 2, 8, 8))
+	_subscreen_layer.add_child(left_panel)
+
+	var l_sc: ScrollContainer = ScrollContainer.new()
+	l_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	l_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left_panel.add_child(l_sc)
+	_sub_left_body = VBoxContainer.new()
+	_sub_left_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sub_left_body.add_theme_constant_override("separation", 5)
+	l_sc.add_child(_sub_left_body)
+
+	var right_panel: PanelContainer = PanelContainer.new()
+	right_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	right_panel.offset_left = -450
+	right_panel.offset_top = 58
+	right_panel.offset_right = -14
+	right_panel.offset_bottom = -114
+	right_panel.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.11, 0.28, 0.80), COL_CHROME_EDGE, 2, 2, 10, 8))
+	_subscreen_layer.add_child(right_panel)
+
+	var r_sc: ScrollContainer = ScrollContainer.new()
+	r_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	right_panel.add_child(r_sc)
+	_sub_right_body = VBoxContainer.new()
+	_sub_right_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sub_right_body.add_theme_constant_override("separation", 8)
+	r_sc.add_child(_sub_right_body)
+
+	# 底部原版黑底白框秘書評論條 (1:1 還原 photo-4.jpg 中左底部！)
+	var sec_bar: PanelContainer = PanelContainer.new()
+	sec_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	sec_bar.offset_left = 14
+	sec_bar.offset_top = -102
+	sec_bar.offset_right = -14
+	sec_bar.offset_bottom = -8
+	sec_bar.add_theme_stylebox_override("panel", _make_box(Color(0.02, 0.03, 0.06, 0.92), Color.WHITE, 2, 2, 10, 6))
+	_subscreen_layer.add_child(sec_bar)
+
+	var shb: HBoxContainer = HBoxContainer.new()
+	shb.add_theme_constant_override("separation", 12)
+	sec_bar.add_child(shb)
+	if _sec_tex != null:
 		var tr: TextureRect = TextureRect.new()
-		tr.texture = _coach_tex
+		tr.texture = _sec_tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr.custom_minimum_size = Vector2(56, 56)
-		chb.add_child(tr)
-	var clbl: Label = _make_label("主教練指導：左邊 3D 練習場正進行實時訓練！請選擇本半月的全隊訓練方針。", 13, COL_INK_DARK)
-	clbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	clbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	chb.add_child(clbl)
+		tr.custom_minimum_size = Vector2(78, 78)
+		shb.add_child(tr)
 
-	var menus: Array = [
-		{"id": "balanced", "name": "均衡綜合練習", "desc": "均衡提升各項能力，疲勞累積適中，最適合長期球季。"},
-		{"id": "attack", "name": "射門進攻特訓", "desc": "重點強化前鋒與中場之「進攻」「技術」「速度」。"},
-		{"id": "defense", "name": "組織防守特訓", "desc": "重點強化防線與門將之「防守」「戰術」站位。"},
-		{"id": "physical", "name": "魔鬼體能衝刺", "desc": "大幅鍛鍊「體能」「速度」，但疲勞累積較高。"},
-		{"id": "rest", "name": "完全休養調整", "desc": "大幅消除全隊疲勞並提升比賽狀態箭頭。"},
-	]
-	for m: Variant in menus:
-		var md: Dictionary = m as Dictionary
-		var mid: String = String(md["id"])
-		var active: bool = (state.training_menu == mid)
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_SEL if active else COL_SHEET_BG, COL_SEGA_ORANGE if active else COL_SEGA_BLUE, 2 if active else 1, 5, 10, 8))
-		_drawer_body.add_child(card)
-		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		card.add_child(hb)
-
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_child(_make_label("%s%s" % [String(md["name"]), "  [執行中]" if active else ""], 15, COL_SEGA_BLUE if not active else COL_SEGA_ORANGE))
-		var dl: Label = _make_label(String(md["desc"]), 12, COL_INK_MUTED)
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vb.add_child(dl)
-		hb.add_child(vb)
-
-		var btn: Button = Button.new()
-		btn.text = "已設定" if active else "採用"
-		btn.disabled = active
-		_style_sega_button(btn, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		btn.pressed.connect(func() -> void:
-			_play_sfx("click")
-			state.training_menu = mid
-			_show_toast("全隊訓練方針已變更為：%s" % String(md["name"]))
-			_rebuild_drawer_content()
-		)
-		hb.add_child(btn)
+	_lbl_sub_sec_comment = _make_label("秘書 佐藤美咲：請從左側清單選擇目標查看詳情。", 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_sub_sec_comment.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_sub_sec_comment.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shb.add_child(_lbl_sub_sec_comment)
 
 
-func _build_study_abroad_view() -> void:
-	_drawer_body.add_child(_make_label("派遣 28 歲以下球員前往海外名門留學半年 (12個半月)，突破能力上限！", 12, COL_SEGA_BLUE))
-
-	# 正在留學中的球員
-	for p: Dictionary in state.squad:
-		if int(p.get("study_left", 0)) > 0:
-			var sp: PanelContainer = PanelContainer.new()
-			sp.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_SEL, COL_SEGA_ORANGE, 2, 5, 10, 6))
-			sp.add_child(_make_label("★ 留學進行中：%s 前往 %s (尚餘 %d 個半月)" % [String(p["name"]), String(p["study_dest"]), int(p["study_left"])], 13, COL_INK_DARK))
-			_drawer_body.add_child(sp)
-
-	for d: Variant in GameState.STUDY_DESTS:
+func _set_sub_tabs(defs: Array, cur: String, on_pick: Callable) -> void:
+	_clear_container(_sub_tabs_hb)
+	for d: Variant in defs:
 		var dd: Dictionary = d as Dictionary
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 1, 5, 10, 8))
-		_drawer_body.add_child(card)
-
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 4)
-		card.add_child(vb)
-		var hdr_hb: HBoxContainer = HBoxContainer.new()
-		vb.add_child(hdr_hb)
-		var nl: Label = _make_label(String(dd["name"]), 15, COL_SEGA_BLUE)
-		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hdr_hb.add_child(nl)
-		hdr_hb.add_child(_make_label("費用 %s" % GameState.format_yen(int(dd["cost"])), 14, COL_SEGA_ORANGE))
-
-		var b_arr: Array = dd["bonus"] as Array
-		vb.add_child(_make_label("成長加成：攻+%d 守+%d 體+%d 技+%d 速+%d 戰+%d" % [
-			int(b_arr[0]), int(b_arr[1]), int(b_arr[2]), int(b_arr[3]), int(b_arr[4]), int(b_arr[5])
-		], 12, COL_SEGA_GREEN))
-		var dsc: Label = _make_label(String(dd["desc"]), 12, COL_INK_MUTED)
-		dsc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vb.add_child(dsc)
-
-		var btn_send: Button = Button.new()
-		btn_send.text = "選擇球員出發留學"
-		_style_sega_button(btn_send, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		var cap_id: String = String(dd["id"])
-		var cap_name: String = String(dd["name"])
-		btn_send.pressed.connect(func() -> void:
-			_play_sfx("click")
-			_open_study_picker_modal(cap_id, cap_name)
-		)
-		vb.add_child(btn_send)
-
-
-func _open_study_picker_modal(dest_id: String, dest_name: String) -> void:
-	var vb: VBoxContainer = _open_modal("派遣留學：%s — 請選擇球員" % dest_name, 520, 440)
-	for p: Dictionary in state.squad:
-		if int(p.get("study_left", 0)) > 0 or int(p.get("injured_left", 0)) > 0 or int(p["age"]) >= 29:
-			continue
-		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		vb.add_child(hb)
-		hb.add_child(_make_pos_badge(String(p["pos"])))
-		var l: Label = _make_label("%s (%d歲・總評%d・%s)" % [String(p["name"]), int(p["age"]), GameState.calc_overall(p), String(p["growth"])], 14, COL_INK_DARK)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(l)
+		var sid: String = String(dd["id"])
 		var b: Button = Button.new()
-		b.text = "派遣"
-		_style_sega_button(b, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 12)
-		var pid: int = int(p["id"])
+		b.text = String(dd["label"])
+		var act: bool = sid == cur
+		_style_strip_button(b, COL_OFFICE_CRIMSON if act else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_GOLD if act else COL_CHROME_EDGE, Color.WHITE, 13)
 		b.pressed.connect(func() -> void:
-			var res: Dictionary = state.send_study_abroad(pid, dest_id)
-			if bool(res.get("ok", false)):
-				_play_sfx("coin")
-			else:
-				_play_sfx("fail")
-			_close_modal()
-			_show_toast(String(res.get("msg", "")))
-			_refresh_hud()
+			_play_sfx("click")
+			on_pick.call(sid)
 		)
-		hb.add_child(b)
+		_sub_tabs_hb.add_child(b)
 
 
-func _build_camp_view() -> void:
-	var can_camp: bool = (state.month == 1 or state.month == 7) and state.camp_done_month != state.month
-	var info: PanelContainer = PanelContainer.new()
-	info.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_SEL if can_camp else COL_ROW_ALT, COL_SEGA_ORANGE if can_camp else COL_SEGA_BLUE, 2, 5, 10, 8))
-	info.add_child(_make_label(
-		"★ 1月 / 7月 集訓營現正開放！全隊能力與連攜大幅飆升！" if can_camp else "集訓營僅於每年 1 月與 7 月開放 (目前為第 %d 月)。" % state.month,
-		13, COL_INK_DARK
-	))
-	_drawer_body.add_child(info)
+# --- 人事 / 球探移籍 (photo-4.jpg 中左) ---
+func _open_personnel_screen(sub: String = "scout") -> void:
+	_screen_mode = "personnel"
+	_personnel_sub = sub
+	_selected_person_idx = 0
+	_hide_all_layers()
+	_subscreen_layer.visible = true
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+		world_3d.set_camera_mode("hub")
+	_refresh_personnel_screen()
 
-	for c: Variant in GameState.CAMPS_DEF:
-		var cd: Dictionary = c as Dictionary
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 1, 5, 10, 8))
-		_drawer_body.add_child(card)
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 4)
-		card.add_child(vb)
 
+func _refresh_personnel_screen() -> void:
+	_lbl_sub_title.text = "人事・移籍 (SCOUT & SQUAD)"
+	_lbl_sub_funds.text = GameState.format_yen(state.funds)
+	_set_sub_tabs([
+		{"id": "scout", "label": "移籍球探名單"},
+		{"id": "squad", "label": "所屬球員 (%d)" % state.squad.size()},
+		{"id": "tactics", "label": "前往 3D 陣型"},
+	], _personnel_sub, func(sid: String) -> void:
+		if sid == "tactics":
+			_open_tactics_screen()
+			return
+		_personnel_sub = sid
+		_selected_person_idx = 0
+		_refresh_personnel_screen()
+	)
+	_clear_container(_sub_left_body)
+	_clear_container(_sub_right_body)
+
+	var pool: Array[Dictionary] = state.scout_list if _personnel_sub == "scout" else state.squad
+	if _personnel_sub == "scout":
+		var cur_sc: Dictionary = GameState.SCOUTS_DEF[clampi(state.scout_level - 1, 0, 2)] as Dictionary
+		var sc_hb: HBoxContainer = HBoxContainer.new()
+		sc_hb.add_theme_constant_override("separation", 6)
+		_sub_left_body.add_child(sc_hb)
+		var b_ref: Button = Button.new()
+		b_ref.text = "球探搜索 (%s)" % GameState.format_yen(int(cur_sc["refresh_cost"]))
+		b_ref.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_strip_button(b_ref, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_GOLD, Color.WHITE, 13)
+		b_ref.pressed.connect(func() -> void:
+			var r: Dictionary = state.refresh_scout_list(true)
+			_play_sfx("coin" if bool(r.get("ok", false)) else "fail")
+			_show_toast(String(r.get("msg", "")))
+			_selected_person_idx = 0
+			_refresh_personnel_screen()
+		)
+		sc_hb.add_child(b_ref)
+		if state.scout_level < 3:
+			var nxt: Dictionary = GameState.SCOUTS_DEF[state.scout_level] as Dictionary
+			var b_up: Button = Button.new()
+			b_up.text = "聘請 %s (%s)" % [String(nxt["name"]), GameState.format_yen(int(nxt["hire_cost"]))]
+			_style_strip_button(b_up, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+			var nlv: int = state.scout_level + 1
+			b_up.pressed.connect(func() -> void:
+				var r: Dictionary = state.hire_scout(nlv)
+				_play_sfx("hikari" if bool(r.get("ok", false)) else "fail")
+				_show_toast(String(r.get("msg", "")))
+				_refresh_personnel_screen()
+			)
+			sc_hb.add_child(b_up)
+
+	if pool.is_empty():
+		_sub_left_body.add_child(_make_label("名單為空，請按上方「球探搜索」。", 14, COL_GOLD))
+		return
+
+	_selected_person_idx = clampi(_selected_person_idx, 0, pool.size() - 1)
+	for i: int in range(pool.size()):
+		var p: Dictionary = pool[i]
+		var is_sel: bool = (i == _selected_person_idx)
+		var row: PanelContainer = PanelContainer.new()
+		row.add_theme_stylebox_override("panel", _make_box(COL_NAVY_SEL if is_sel else (COL_NAVY_ROW if i % 2 == 0 else COL_NAVY_ALT), COL_GOLD if is_sel else Color(0.24, 0.36, 0.56, 0.8), 1, 2, 6, 4))
+		_sub_left_body.add_child(row)
 		var hb: HBoxContainer = HBoxContainer.new()
-		vb.add_child(hb)
-		var nl: Label = _make_label(String(cd["name"]), 15, COL_SEGA_BLUE)
+		hb.add_theme_constant_override("separation", 6)
+		row.add_child(hb)
+		hb.add_child(_make_pos_badge(String(p["pos"])))
+		var ovr: int = GameState.calc_overall(p)
+		var nl: Label = _make_label("%s  (%d歲)" % [String(p["name"]), int(p["age"])], 14, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1)
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(nl)
-		hb.add_child(_make_label("費用 %s" % GameState.format_yen(int(cd["cost"])), 14, COL_SEGA_ORANGE))
-
-		var dsc: Label = _make_label("%s (連攜 +%d / 疲勞 +%d)" % [String(cd["desc"]), int(cd["chem_bonus"]), int(cd["fatigue"])], 12, COL_INK_MUTED)
-		dsc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vb.add_child(dsc)
-
-		var btn: Button = Button.new()
-		btn.text = "舉辦集訓營！"
-		btn.disabled = not can_camp
-		_style_sega_button(btn, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 13)
-		var cid: String = String(cd["id"])
-		btn.pressed.connect(func() -> void:
-			var res: Dictionary = state.run_camp(cid)
-			if bool(res.get("ok", false)):
-				_play_sfx("hikari")
-			else:
-				_play_sfx("fail")
-			_show_toast(String(res.get("msg", "")))
-			_refresh_hud()
-		)
-		vb.add_child(btn)
-
-
-# ==============================================================================
-# 3) 球探部・移籍名單與三回合一次付清交涉
-# ==============================================================================
-func _build_scout_view() -> void:
-	# 球探合約欄
-	var cur_scout: Dictionary = GameState.SCOUTS_DEF[clampi(state.scout_level - 1, 0, 2)] as Dictionary
-	var sc_box: PanelContainer = PanelContainer.new()
-	sc_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_ALT, COL_SEGA_BLUE, 2, 5, 10, 8))
-	_drawer_body.add_child(sc_box)
-	var sc_vb: VBoxContainer = VBoxContainer.new()
-	sc_vb.add_theme_constant_override("separation", 6)
-	sc_box.add_child(sc_vb)
-	sc_vb.add_child(_make_label("現任球探：Lv.%d %s" % [state.scout_level, String(cur_scout["name"])], 15, COL_SEGA_BLUE))
-	sc_vb.add_child(_make_label(String(cur_scout["desc"]), 12, COL_INK_MUTED))
-
-	var btn_hb: HBoxContainer = HBoxContainer.new()
-	btn_hb.add_theme_constant_override("separation", 6)
-	sc_vb.add_child(btn_hb)
-
-	var btn_ref: Button = Button.new()
-	btn_ref.text = "球探搜索 (%s)" % GameState.format_yen(int(cur_scout["refresh_cost"]))
-	btn_ref.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_sega_button(btn_ref, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 13)
-	btn_ref.pressed.connect(func() -> void:
-		var res: Dictionary = state.refresh_scout_list(true)
-		_play_sfx("coin" if bool(res.get("ok", false)) else "fail")
-		_show_toast(String(res.get("msg", "")))
-		_refresh_hud()
-	)
-	btn_hb.add_child(btn_ref)
-
-	if state.scout_level < 3:
-		var next_sc: Dictionary = GameState.SCOUTS_DEF[state.scout_level] as Dictionary
-		var btn_up: Button = Button.new()
-		btn_up.text = "聘請 %s (%s)" % [String(next_sc["name"]), GameState.format_yen(int(next_sc["hire_cost"]))]
-		_style_sega_button(btn_up, COL_SEGA_GREEN, COL_SEGA_GREEN.lightened(0.15), Color.WHITE, COL_SEGA_SILVER, 12)
-		var next_lv: int = state.scout_level + 1
-		btn_up.pressed.connect(func() -> void:
-			var res: Dictionary = state.hire_scout(next_lv)
-			_play_sfx("hikari" if bool(res.get("ok", false)) else "fail")
-			_show_toast(String(res.get("msg", "")))
-			_refresh_hud()
-		)
-		btn_hb.add_child(btn_up)
-
-	# 候選移籍名單
-	_drawer_body.add_child(_make_label("【球探推薦移籍名單 (%d人)】" % state.scout_list.size(), 14, COL_SEGA_BLUE))
-	for i: int in range(state.scout_list.size()):
-		var sp: Dictionary = state.scout_list[i]
-		var ovr: int = GameState.calc_overall(sp)
-		var comment_d: Dictionary = GameState.get_sega_comment(ovr)
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT, COL_SEGA_GOLD if int(sp.get("tier", 1)) >= 3 else Color(0.65, 0.78, 0.92, 1.0), 2 if int(sp.get("tier", 1)) >= 3 else 1, 5, 8, 6))
-		_drawer_body.add_child(card)
-
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 4)
-		card.add_child(vb)
-
-		var top_hb: HBoxContainer = HBoxContainer.new()
-		top_hb.add_theme_constant_override("separation", 6)
-		vb.add_child(top_hb)
-		top_hb.add_child(_make_pos_badge(String(sp["pos"])))
-		var n_lbl: Label = _make_label("%s (%s・%d歲・%s)" % [String(sp["name"]), String(sp["nat"]), int(sp["age"]), String(sp["growth"])], 14, COL_INK_DARK)
-		n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top_hb.add_child(n_lbl)
-		top_hb.add_child(_make_label("總評 %d (%s)" % [ovr, _get_rank_letter(ovr)], 14, _get_rank_color(ovr)))
-
-		vb.add_child(_make_label("「%s」" % String(comment_d["text"]), 12, COL_SEGA_BLUE))
-
-		var bot_hb: HBoxContainer = HBoxContainer.new()
-		bot_hb.add_theme_constant_override("separation", 8)
-		vb.add_child(bot_hb)
-		var fee_l: Label = _make_label("轉會費 %s | 期待年薪 %s" % [
-			GameState.format_yen(int(sp["transfer_fee"])),
-			GameState.format_yen(int(sp["salary"])),
-		], 12, COL_INK_MUTED)
-		fee_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bot_hb.add_child(fee_l)
-
-		var btn_neg: Button = Button.new()
-		btn_neg.text = "開始交涉！"
-		_style_sega_button(btn_neg, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 12)
-		var cap_sp: Dictionary = sp
-		btn_neg.pressed.connect(func() -> void:
+		hb.add_child(_make_label("總%d" % ovr, 13, _get_rank_color(ovr)))
+		var b_pick: Button = Button.new()
+		b_pick.text = "查看"
+		_style_strip_button(b_pick, COL_OFFICE_CRIMSON if is_sel else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+		var ci: int = i
+		b_pick.pressed.connect(func() -> void:
 			_play_sfx("click")
-			_open_negotiation_modal(cap_sp, false)
+			_selected_person_idx = ci
+			_refresh_personnel_screen()
 		)
-		bot_hb.add_child(btn_neg)
+		hb.add_child(b_pick)
+
+	# 右側詳細球員卡 + 六角能力雷達圖 (photo-4.jpg 中左右側風格！)
+	var sp: Dictionary = pool[_selected_person_idx]
+	var ovr_s: int = GameState.calc_overall(sp)
+	var cmt: Dictionary = GameState.get_sega_comment(ovr_s)
+	_lbl_sub_sec_comment.text = "秘書 佐藤美咲：\n「%s (%s・%d歲) — %s」" % [String(sp["name"]), String(sp["pos"]), int(sp["age"]), String(cmt["text"])]
+
+	var top_card: HBoxContainer = HBoxContainer.new()
+	top_card.add_theme_constant_override("separation", 10)
+	_sub_right_body.add_child(top_card)
+	top_card.add_child(_make_pos_badge(String(sp["pos"])))
+	top_card.add_child(_make_label("%s  (%s・%d歲・%s)" % [String(sp["name"]), String(sp["nat"]), int(sp["age"]), String(sp["growth"])], 17, COL_GOLD))
+
+	var radar: RadarChartControl = RadarChartControl.new()
+	radar.custom_minimum_size = Vector2(210, 185)
+	radar.set_stats(sp.get("stats", [50, 50, 50, 50, 50, 50]) as Array)
+	_sub_right_body.add_child(radar)
+
+	var fee_line: String = "轉會費 %s  |  希望年薪 %s" % [
+		GameState.format_yen(int(sp.get("transfer_fee", 0))),
+		GameState.format_yen(int(sp.get("salary", 1000))),
+	] if _personnel_sub == "scout" else "年薪 %s  |  餘約 %d年  |  %d球 %d助" % [
+		GameState.format_yen(int(sp.get("salary", 1000))),
+		int(sp.get("contract_years", 1)),
+		int(sp.get("goals", 0)),
+		int(sp.get("assists", 0)),
+	]
+	_sub_right_body.add_child(_make_label(fee_line, 13, COL_DIGITAL_CYAN))
+
+	# 6 維能力條
+	var st: Array = sp.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	for k: int in range(6):
+		var v: int = int(st[k])
+		var bh: HBoxContainer = HBoxContainer.new()
+		bh.add_theme_constant_override("separation", 6)
+		_sub_right_body.add_child(bh)
+		bh.add_child(_make_label("%s %s" % [STAT_NAMES[k], _get_rank_letter(v)], 12, _get_rank_color(v)))
+		var pb: ProgressBar = ProgressBar.new()
+		pb.min_value = 0
+		pb.max_value = 100
+		pb.value = v
+		pb.show_percentage = false
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pb.custom_minimum_size = Vector2(0, 12)
+		pb.add_theme_stylebox_override("background", _make_box(COL_OFFICE_DARK, COL_CHROME_EDGE, 1, 2, 0, 0))
+		pb.add_theme_stylebox_override("fill", _make_box(COL_GOLD if v >= 90 else COL_MENU_GREEN_HI, Color.WHITE, 1, 2, 0, 0))
+		bh.add_child(pb)
+		bh.add_child(_make_label("%2d" % v, 12, Color.WHITE))
+
+	var btn_act: Button = Button.new()
+	btn_act.text = "★ 開始移籍交涉 (一次付清)" if _personnel_sub == "scout" else "★ 合約續約交涉"
+	btn_act.custom_minimum_size = Vector2(0, 42)
+	_style_strip_button(btn_act, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15)
+	var cap_sp: Dictionary = sp
+	var is_ren: bool = (_personnel_sub != "scout")
+	btn_act.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_negotiation_modal(cap_sp, is_ren)
+	)
+	_sub_right_body.add_child(btn_act)
 
 
-# ==============================================================================
-# 4) 設施擴建 (實時 3D 球場升級)・贊助・帳簿
-# ==============================================================================
-func _build_facilities_view() -> void:
-	var note: PanelContainer = PanelContainer.new()
-	note.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_ALT, COL_SEGA_BLUE, 1, 4, 8, 6))
-	note.add_child(_make_label("★ 擴建「主場球場」「球場草皮」「球會大樓」時，左側 3D 建築會即時實景升級！", 12, COL_INK_DARK))
-	_drawer_body.add_child(note)
+# --- ホームタウン / 練習場・留學・集訓營 ---
+func _open_hometown_screen() -> void:
+	_screen_mode = "hometown"
+	_hide_all_layers()
+	_subscreen_layer.visible = true
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+		world_3d.set_camera_mode("training")
+	_refresh_hometown_screen()
 
-	for f: Variant in GameState.FACILITIES_DEF:
-		var fd: Dictionary = f as Dictionary
-		var fkey: String = String(fd["key"])
-		var cur_lv: int = int(state.facilities.get(fkey, 0))
-		var levels: Array = fd["levels"] as Array
-		var costs: Array = fd["costs"] as Array
-		var max_lv: int = levels.size() - 1
 
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 1, 5, 10, 8))
-		_drawer_body.add_child(card)
+func _refresh_hometown_screen() -> void:
+	_lbl_sub_title.text = "ホームタウン — 3D 練習場・留學・集訓"
+	_lbl_sub_funds.text = GameState.format_yen(state.funds)
+	_set_sub_tabs([
+		{"id": "training", "label": "日常練習菜單"},
+		{"id": "study", "label": "海外留學"},
+		{"id": "camp", "label": "1月/7月集訓營"},
+	], _hometown_sub, func(sid: String) -> void:
+		_hometown_sub = sid
+		_refresh_hometown_screen()
+	)
+	_clear_container(_sub_left_body)
+	_clear_container(_sub_right_body)
 
-		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		card.add_child(hb)
+	if _hometown_sub == "training":
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「背後正係我哋 3D 練習場！揀選練習菜單，半月推進時就會反映喺球員成長度！」"
+		for m: Variant in [
+			{"id": "balanced", "name": "均衡綜合練習", "desc": "攻守體技均衡提升，疲勞累積適中"},
+			{"id": "attack", "name": "進攻射門特訓", "desc": "重點強化進攻、技術與速度"},
+			{"id": "defense", "name": "組織防守特訓", "desc": "重點強化防守與戰術意識"},
+			{"id": "physical", "name": "魔鬼體能衝刺", "desc": "大幅增強體能與速度，疲勞較高"},
+			{"id": "rest", "name": "完全休養調整", "desc": "快速消除全隊疲勞並提升狀態"},
+		]:
+			var md: Dictionary = m as Dictionary
+			var mid: String = String(md["id"])
+			var act: bool = state.training_menu == mid
+			var b: Button = Button.new()
+			b.text = "%s%s\n%s" % [String(md["name"]), "  [執行中]" if act else "", String(md["desc"])]
+			b.custom_minimum_size = Vector2(0, 56)
+			_style_strip_button(b, COL_OFFICE_CRIMSON if act else COL_NAVY_ROW, COL_MENU_BLUE_HI, COL_GOLD if act else COL_CHROME_EDGE, Color.WHITE, 14)
+			b.pressed.connect(func() -> void:
+				_play_sfx("click")
+				state.training_menu = mid
+				_show_toast("訓練菜單已設為：%s" % String(md["name"]))
+				_refresh_hometown_screen()
+			)
+			_sub_left_body.add_child(b)
+		_sub_right_body.add_child(_make_label("【目前練習場設備與隊伍狀態】", 15, COL_GOLD))
+		_sub_right_body.add_child(_make_label("主場根據地：%s\n草皮等級：Lv.%d\n重訓室等級：Lv.%d\n醫療室等級：Lv.%d\n團隊戰力：%d  |  平均連攜：%.1f" % [
+			state.hometown,
+			int(state.facilities.get("turf", 0)),
+			int(state.facilities.get("gym", 0)),
+			int(state.facilities.get("medical", 0)),
+			state.get_team_power(),
+			state.get_avg_starter_chem(),
+		], 14, Color.WHITE))
+	elif _hometown_sub == "study":
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「派遣 28 歲以下年輕球員到海外名門留學半年，歸隊時能力上限會大幅突破！」"
+		for d: Variant in GameState.STUDY_DESTS:
+			var dd: Dictionary = d as Dictionary
+			var b: Button = Button.new()
+			b.text = "%s (%s) — %s" % [String(dd["name"]), GameState.format_yen(int(dd["cost"])), String(dd["desc"])]
+			b.custom_minimum_size = Vector2(0, 52)
+			_style_strip_button(b, COL_NAVY_ROW, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 13)
+			var did: String = String(dd["id"])
+			var dname: String = String(dd["name"])
+			b.pressed.connect(func() -> void:
+				_play_sfx("click")
+				_open_study_picker_modal(did, dname)
+			)
+			_sub_left_body.add_child(b)
+		_sub_right_body.add_child(_make_label("【留學中球員】", 15, COL_GOLD))
+		var any_st: bool = false
+		for p: Dictionary in state.squad:
+			if int(p.get("study_left", 0)) > 0:
+				any_st = true
+				_sub_right_body.add_child(_make_label("★ %s → %s (餘 %d 半月)" % [String(p["name"]), String(p["study_dest"]), int(p["study_left"])], 14, COL_DIGITAL_CYAN))
+		if not any_st:
+			_sub_right_body.add_child(_make_label("目前沒有球員在海外留學。", 13, Color(0.8, 0.86, 0.94, 1.0)))
+	else:
+		var can_c: bool = (state.month == 1 or state.month == 7) and state.camp_done_month != state.month
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「集訓營只喺每年 1 月同 7 月開放！目前第 %d 月%s。」" % [state.month, "正值開放期！" if can_c else "暫未開放"]
+		for c: Variant in GameState.CAMPS_DEF:
+			var cd: Dictionary = c as Dictionary
+			var b: Button = Button.new()
+			b.text = "%s (%s)\n%s" % [String(cd["name"]), GameState.format_yen(int(cd["cost"])), String(cd["desc"])]
+			b.disabled = not can_c
+			b.custom_minimum_size = Vector2(0, 58)
+			_style_strip_button(b, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 13)
+			var cid: String = String(cd["id"])
+			b.pressed.connect(func() -> void:
+				var r: Dictionary = state.run_camp(cid)
+				_play_sfx("hikari" if bool(r.get("ok", false)) else "fail")
+				_show_toast(String(r.get("msg", "")))
+				_refresh_hometown_screen()
+			)
+			_sub_left_body.add_child(b)
+		_sub_right_body.add_child(_make_label("【集訓營須知】\n・每年 1 月及 7 月可舉辦一次\n・全隊 6 維能力與連攜即時飆升", 14, Color.WHITE))
 
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_child(_make_label("%s  Lv.%d/%d — %s" % [String(fd["name"]), cur_lv, max_lv, String(levels[cur_lv])], 14, COL_SEGA_BLUE))
-		var dl: Label = _make_label(String(fd["desc"]), 12, COL_INK_MUTED)
-		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		vb.add_child(dl)
-		if cur_lv < max_lv:
-			vb.add_child(_make_label("下一階段：%s" % String(levels[cur_lv + 1]), 12, COL_SEGA_GREEN))
-		hb.add_child(vb)
 
-		var btn: Button = Button.new()
-		if cur_lv >= max_lv:
-			btn.text = "已達最高"
-			btn.disabled = true
-			_style_sega_button(btn, COL_SEGA_NAVY, COL_SEGA_NAVY, Color.WHITE, COL_SEGA_SILVER, 12)
-		else:
-			var next_cost: int = int(costs[cur_lv + 1])
-			btn.text = "擴建\n%s" % GameState.format_yen(next_cost)
-			_style_sega_button(btn, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 12)
-			btn.pressed.connect(func() -> void:
-				var res: Dictionary = state.upgrade_facility(fkey)
-				if bool(res.get("ok", false)):
+# --- 施設 / 3D 球場擴建與贊助 ---
+func _open_facilities_screen() -> void:
+	_screen_mode = "facilities"
+	_hide_all_layers()
+	_subscreen_layer.visible = true
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+		world_3d.set_camera_mode("stadium")
+	_refresh_facilities_screen()
+
+
+func _refresh_facilities_screen() -> void:
+	_lbl_sub_title.text = "施設・経営 (3D 球場與設施擴建)"
+	_lbl_sub_funds.text = GameState.format_yen(state.funds)
+	_set_sub_tabs([
+		{"id": "build", "label": "3D 設施擴建"},
+		{"id": "sponsor", "label": "贊助與票價"},
+		{"id": "ledger", "label": "財務收支"},
+	], _facilities_sub, func(sid: String) -> void:
+		_facilities_sub = sid
+		_refresh_facilities_screen()
+	)
+	_clear_container(_sub_left_body)
+	_clear_container(_sub_right_body)
+
+	if _facilities_sub == "build":
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「擴建主場球場、草皮或球會大樓後，背後 3D 球場會即刻升級外觀！」"
+		for f: Variant in GameState.FACILITIES_DEF:
+			var fd: Dictionary = f as Dictionary
+			var fkey: String = String(fd["key"])
+			var lv: int = int(state.facilities.get(fkey, 0))
+			var lvls: Array = fd["levels"] as Array
+			var costs: Array = fd["costs"] as Array
+			var max_lv: int = lvls.size() - 1
+			var row: PanelContainer = PanelContainer.new()
+			row.add_theme_stylebox_override("panel", _make_box(COL_NAVY_ROW, COL_CHROME_EDGE, 1, 2, 8, 6))
+			_sub_left_body.add_child(row)
+			var hb: HBoxContainer = HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 8)
+			row.add_child(hb)
+			var vb: VBoxContainer = VBoxContainer.new()
+			vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vb.add_child(_make_label("%s Lv.%d/%d — %s" % [String(fd["name"]), lv, max_lv, String(lvls[lv])], 14, COL_GOLD))
+			vb.add_child(_make_label(String(fd["desc"]), 12, Color(0.86, 0.92, 1.0, 1.0)))
+			hb.add_child(vb)
+			var b: Button = Button.new()
+			if lv >= max_lv:
+				b.text = "最高級"
+				b.disabled = true
+			else:
+				b.text = "擴建\n%s" % GameState.format_yen(int(costs[lv + 1]))
+			_style_strip_button(b, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 12)
+			b.pressed.connect(func() -> void:
+				var r: Dictionary = state.upgrade_facility(fkey)
+				if bool(r.get("ok", false)):
 					_play_sfx("hikari")
 					if world_3d != null:
 						world_3d.sync_club_visuals(state)
 				else:
 					_play_sfx("fail")
-				_show_toast(String(res.get("msg", "")))
-				_refresh_hud()
+				_show_toast(String(r.get("msg", "")))
+				_refresh_facilities_screen()
 			)
-		hb.add_child(btn)
-
-
-func _build_sponsor_ticket_view() -> void:
-	# 票價設定
-	var tk_card: PanelContainer = PanelContainer.new()
-	tk_card.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_ALT, COL_SEGA_BLUE, 2, 5, 10, 8))
-	_drawer_body.add_child(tk_card)
-	var tk_vb: VBoxContainer = VBoxContainer.new()
-	tk_vb.add_theme_constant_override("separation", 6)
-	tk_card.add_child(tk_vb)
-	tk_vb.add_child(_make_label("主場門票定價：%d 円 (球場上限 %d 人)" % [state.ticket_price, state.get_stadium_capacity()], 14, COL_SEGA_BLUE))
-	var tk_row: HBoxContainer = HBoxContainer.new()
-	tk_row.add_theme_constant_override("separation", 6)
-	tk_vb.add_child(tk_row)
-	for pr: int in [1500, 2200, 3000, 3800]:
-		var b: Button = Button.new()
-		b.text = "%d円" % pr
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var act: bool = state.ticket_price == pr
-		_style_sega_button(b, COL_SEGA_ORANGE if act else COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		var cap_pr: int = pr
-		b.pressed.connect(func() -> void:
-			_play_sfx("click")
-			state.ticket_price = cap_pr
-			_show_toast("主場門票已調整為 %d 円。" % cap_pr)
-			_rebuild_drawer_content()
-		)
-		tk_row.add_child(b)
-
-	# 贊助商合約
-	_drawer_body.add_child(_make_label("【球會主贊助商】", 14, COL_SEGA_BLUE))
-	for s: Variant in GameState.SPONSORS_DEF:
-		var sd: Dictionary = s as Dictionary
-		var sid: String = String(sd["id"])
-		var is_cur: bool = String(state.sponsor.get("id", "")) == sid
-		var locked: bool = String(sd["min_div"]) == "J1" and state.division != "J1"
-		var card: PanelContainer = PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_SEL if is_cur else COL_SHEET_BG, COL_SEGA_ORANGE if is_cur else COL_SEGA_BLUE, 1, 5, 10, 8))
-		_drawer_body.add_child(card)
-		var hb: HBoxContainer = HBoxContainer.new()
-		card.add_child(hb)
-		var vb: VBoxContainer = VBoxContainer.new()
-		vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		vb.add_child(_make_label("%s [%s專屬]%s" % [String(sd["name"]), String(sd["min_div"]), " (簽約中)" if is_cur else ""], 14, COL_INK_DARK))
-		vb.add_child(_make_label("年度贊助 %s | 勝場獎金 %s" % [GameState.format_yen(int(sd["annual"])), GameState.format_yen(int(sd["win_bonus"]))], 12, COL_SEGA_GREEN))
-		hb.add_child(vb)
-		var btn: Button = Button.new()
-		btn.text = "合約中" if is_cur else ("限J1" if locked else "簽約")
-		btn.disabled = is_cur or locked
-		_style_sega_button(btn, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		btn.pressed.connect(func() -> void:
-			var res: Dictionary = state.switch_sponsor(sid)
-			_play_sfx("coin" if bool(res.get("ok", false)) else "fail")
-			_show_toast(String(res.get("msg", "")))
-			_refresh_hud()
-		)
-		hb.add_child(btn)
-
-
-func _build_ledger_view() -> void:
-	_drawer_body.add_child(_make_label("最新球會收支帳簿 (目前資金：%s)" % GameState.format_yen(state.funds), 14, COL_SEGA_BLUE))
-	if state.ledger.is_empty():
-		_drawer_body.add_child(_make_label("尚無收支紀錄。", 13, COL_INK_MUTED))
-		return
-	var start_idx: int = maxi(0, state.ledger.size() - 20)
-	for i: int in range(state.ledger.size() - 1, start_idx - 1, -1):
-		var item: Dictionary = state.ledger[i]
-		var amt: int = int(item.get("amount", 0))
-		var row: PanelContainer = PanelContainer.new()
-		row.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT, Color(0.7, 0.8, 0.92, 1.0), 1, 3, 8, 4))
-		_drawer_body.add_child(row)
-		var hb: HBoxContainer = HBoxContainer.new()
-		row.add_child(hb)
-		var d_lbl: Label = _make_label("%s  %s" % [String(item.get("date", "")), String(item.get("desc", ""))], 12, COL_INK_DARK)
-		d_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(d_lbl)
-		var a_lbl: Label = _make_label(("%+" if amt > 0 else "") + GameState.format_yen(amt), 13, COL_SEGA_GREEN if amt >= 0 else COL_SEGA_RED)
-		hb.add_child(a_lbl)
-
-
-# ==============================================================================
-# 5) 聯賽積分榜・賽程・射手榜榮譽
-# ==============================================================================
-func _build_league_table_view() -> void:
-	var table: Array[Dictionary] = state.get_sorted_table()
-	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_CYAN_LINE, 1, 3, 8, 4))
-	_drawer_body.add_child(hdr)
-	hdr.add_child(_make_label("名次  球會名稱              賽  勝  和  負  得失  積分", 12, Color.WHITE))
-
-	for i: int in range(table.size()):
-		var row_d: Dictionary = table[i]
-		var is_me: bool = String(row_d["id"]) == "player"
-		var bg: Color = COL_ROW_SEL if is_me else (COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT)
-		var border: Color = COL_SEGA_ORANGE if is_me else (COL_SEGA_GREEN if i < 2 else Color(0.7, 0.8, 0.92, 1.0))
-		var p: PanelContainer = PanelContainer.new()
-		p.add_theme_stylebox_override("panel", _make_bevel_box(bg, border, 2 if is_me else 1, 3, 8, 4))
-		_drawer_body.add_child(p)
-		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 6)
-		p.add_child(hb)
-
-		var rk: Label = _make_label("%02d" % (i + 1), 13, COL_SEGA_ORANGE if i == 0 else (COL_SEGA_GREEN if i == 1 else COL_INK_DARK))
-		rk.custom_minimum_size = Vector2(26, 0)
-		hb.add_child(rk)
-
-		var nm: Label = _make_label(String(row_d["name"]), 13, COL_SEGA_BLUE if is_me else COL_INK_DARK)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(nm)
-
-		var gd: int = int(row_d["gf"]) - int(row_d["ga"])
-		var stat_l: Label = _make_label("%2d  %2d  %2d  %2d  %+3d  %3d分" % [
-			int(row_d["p"]), int(row_d["w"]), int(row_d["d"]), int(row_d["l"]), gd, int(row_d["pts"])
-		], 12, COL_INK_DARK)
-		hb.add_child(stat_l)
-
-
-func _build_schedule_view() -> void:
-	for i: int in range(state.fixtures.size()):
-		var f: Dictionary = state.fixtures[i]
-		var played: bool = bool(f.get("played", false))
-		var is_cur: bool = (not played and int(f["month"]) == state.month and int(f["half"]) == state.half)
-		var bg: Color = COL_ROW_SEL if is_cur else (COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT)
-		var p: PanelContainer = PanelContainer.new()
-		p.add_theme_stylebox_override("panel", _make_bevel_box(bg, COL_SEGA_ORANGE if is_cur else Color(0.7, 0.8, 0.92, 1.0), 2 if is_cur else 1, 4, 8, 5))
-		_drawer_body.add_child(p)
-		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 8)
-		p.add_child(hb)
-
-		var dt: String = "%d月%s" % [int(f["month"]), "前半" if int(f["half"]) == 0 else "後半"]
-		var ha: String = "主" if bool(f.get("is_home", true)) else "客"
-		var l1: Label = _make_label("%s [%s] vs %s (%s)" % [dt, String(f["comp"]), String(f["opp_name"]), ha], 13, COL_INK_DARK)
-		l1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(l1)
-
-		if played:
-			var mg: int = int(f.get("my_goals", 0))
-			var og: int = int(f.get("opp_goals", 0))
-			var col: Color = COL_SEGA_GREEN if mg > og else (COL_SEGA_RED if mg < og else COL_SEGA_BLUE)
-			hb.add_child(_make_label("%d - %d" % [mg, og], 14, col))
-		elif is_cur:
-			hb.add_child(_make_label("★ 本期開賽", 13, COL_SEGA_RED))
-		else:
-			hb.add_child(_make_label("戰力 %d" % int(f.get("opp_power", 55)), 12, COL_INK_MUTED))
-
-
-func _build_scorers_trophies_view() -> void:
-	_drawer_body.add_child(_make_label("【球會榮譽獎盃櫃】", 14, COL_SEGA_BLUE))
-	if state.trophies.is_empty():
-		_drawer_body.add_child(_make_label("尚未奪得冠軍獎盃，目標衝擊 J2 冠軍與聯賽盃！", 12, COL_INK_MUTED))
+			hb.add_child(b)
+		_sub_right_body.add_child(_make_label("【主場球場現況】", 15, COL_GOLD))
+		_sub_right_body.add_child(_make_label("容納人數：%d 人\n門票定價：%d 円\n本地支持者：%d 人\n現任贊助商：%s" % [
+			state.get_stadium_capacity(), state.ticket_price, state.fans, String(state.sponsor.get("name", ""))
+		], 14, Color.WHITE))
+	elif _facilities_sub == "sponsor":
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「升上 J1 聯賽即可與頂級跨國贊助商簽約，年度資金大幅飆升！」"
+		for s: Variant in GameState.SPONSORS_DEF:
+			var sd: Dictionary = s as Dictionary
+			var sid: String = String(sd["id"])
+			var cur: bool = String(state.sponsor.get("id", "")) == sid
+			var lkd: bool = String(sd["min_div"]) == "J1" and state.division != "J1"
+			var b: Button = Button.new()
+			b.text = "%s [%s] 年費%s / 勝獎%s %s" % [
+				String(sd["name"]), String(sd["min_div"]),
+				GameState.format_yen(int(sd["annual"])), GameState.format_yen(int(sd["win_bonus"])),
+				"(簽約中)" if cur else ""
+			]
+			b.disabled = cur or lkd
+			b.custom_minimum_size = Vector2(0, 44)
+			_style_strip_button(b, COL_MENU_GREEN if cur else COL_NAVY_ROW, COL_MENU_BLUE_HI, COL_GOLD if cur else COL_CHROME_EDGE, Color.WHITE, 13)
+			b.pressed.connect(func() -> void:
+				var r: Dictionary = state.switch_sponsor(sid)
+				_play_sfx("coin" if bool(r.get("ok", false)) else "fail")
+				_show_toast(String(r.get("msg", "")))
+				_refresh_facilities_screen()
+			)
+			_sub_left_body.add_child(b)
+		_sub_right_body.add_child(_make_label("【調整主場門票價格】", 15, COL_GOLD))
+		for pr: int in [1500, 2200, 3000, 3800]:
+			var bp: Button = Button.new()
+			bp.text = "門票 %d 円%s" % [pr, " (目前)" if state.ticket_price == pr else ""]
+			_style_strip_button(bp, COL_OFFICE_CRIMSON if state.ticket_price == pr else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 14)
+			var cpr: int = pr
+			bp.pressed.connect(func() -> void:
+				_play_sfx("click")
+				state.ticket_price = cpr
+				_refresh_facilities_screen()
+			)
+			_sub_right_body.add_child(bp)
 	else:
-		for tr_s: String in state.trophies:
-			var tp: PanelContainer = PanelContainer.new()
-			tp.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_SEL, COL_SEGA_GOLD, 2, 4, 8, 5))
-			tp.add_child(_make_label("★ %s" % tr_s, 14, COL_INK_DARK))
-			_drawer_body.add_child(tp)
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「為您整理球會最新 20 筆財務收支紀錄。」"
+		var start_i: int = maxi(0, state.ledger.size() - 20)
+		for i: int in range(state.ledger.size() - 1, start_i - 1, -1):
+			var it: Dictionary = state.ledger[i]
+			var amt: int = int(it.get("amount", 0))
+			_sub_left_body.add_child(_make_label("%s  %s  %s" % [
+				String(it.get("date", "")), String(it.get("desc", "")),
+				("%+" if amt > 0 else "") + GameState.format_yen(amt)
+			], 13, Color(0.45, 0.96, 0.56, 1.0) if amt >= 0 else Color(1.0, 0.52, 0.52, 1.0)))
+		_sub_right_body.add_child(_make_label("目前球會資金：\n%s" % GameState.format_yen(state.funds), 18, COL_DIGITAL_CYAN))
 
-	_drawer_body.add_child(_make_label("【隊內進球與助攻榜】", 14, COL_SEGA_BLUE))
-	var sorted_sq: Array[Dictionary] = state.squad.duplicate()
-	sorted_sq.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var ga: int = int(a.get("goals", 0)) * 10 + int(a.get("assists", 0))
-		var gb: int = int(b.get("goals", 0)) * 10 + int(b.get("assists", 0))
-		return ga > gb
+
+# --- データ室 / 聯賽積分榜・賽程・獎盃 ---
+func _open_data_screen() -> void:
+	_screen_mode = "data"
+	_hide_all_layers()
+	_subscreen_layer.visible = true
+	if world_3d != null:
+		world_3d.set_camera_mode("hub")
+	_refresh_data_screen()
+
+
+func _refresh_data_screen() -> void:
+	_lbl_sub_title.text = "データ室 — %s 聯賽數據與賽程" % state.division
+	_lbl_sub_funds.text = GameState.format_yen(state.funds)
+	_set_sub_tabs([
+		{"id": "table", "label": "聯賽順位表"},
+		{"id": "schedule", "label": "球季賽程"},
+		{"id": "fame", "label": "射手與榮譽"},
+	], _data_sub, func(sid: String) -> void:
+		_data_sub = sid
+		_refresh_data_screen()
 	)
-	for i: int in range(mini(10, sorted_sq.size())):
-		var p: Dictionary = sorted_sq[i]
-		var row: PanelContainer = PanelContainer.new()
-		row.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG if i % 2 == 0 else COL_ROW_ALT, Color(0.7, 0.8, 0.92, 1.0), 1, 3, 8, 4))
-		_drawer_body.add_child(row)
-		var hb: HBoxContainer = HBoxContainer.new()
-		row.add_child(hb)
-		hb.add_child(_make_pos_badge(String(p["pos"])))
-		var nl: Label = _make_label(" %s" % String(p["name"]), 13, COL_INK_DARK)
-		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(nl)
-		hb.add_child(_make_label("入球 %d  |  助攻 %d" % [int(p.get("goals", 0)), int(p.get("assists", 0))], 13, COL_SEGA_BLUE))
+	_clear_container(_sub_left_body)
+	_clear_container(_sub_right_body)
 
-
-# ==============================================================================
-# 原版球員能力詳細卡片 (六角雷達圖 + 經典橫條能力棒 + 爆柱金框 + 續約/解約)
-# ==============================================================================
-func _open_player_detail_modal(p: Dictionary) -> void:
-	var ovr: int = GameState.calc_overall(p)
-	var vb: VBoxContainer = _open_modal("球員能力表 — %s (%s)" % [String(p["name"]), String(p["pos"])], 620, 490)
-
-	var top_hb: HBoxContainer = HBoxContainer.new()
-	top_hb.add_theme_constant_override("separation", 14)
-	vb.add_child(top_hb)
-
-	# 左側：經典六角雷達圖 + 評語
-	var left_vb: VBoxContainer = VBoxContainer.new()
-	left_vb.add_theme_constant_override("separation", 6)
-	top_hb.add_child(left_vb)
-
-	var radar: RadarChartControl = RadarChartControl.new()
-	radar.custom_minimum_size = Vector2(210, 195)
-	radar.set_stats(p.get("stats", [50, 50, 50, 50, 50, 50]) as Array)
-	left_vb.add_child(radar)
-
-	var cmt: Dictionary = GameState.get_sega_comment(ovr)
-	var cmt_box: PanelContainer = PanelContainer.new()
-	cmt_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_CYAN_LINE, 1, 4, 8, 6))
-	var cmt_l: Label = _make_label("總評 %d (%s)\n%s" % [ovr, _get_rank_letter(ovr), String(cmt["text"])], 12, COL_SEGA_GOLD)
-	cmt_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cmt_l.custom_minimum_size = Vector2(200, 0)
-	cmt_box.add_child(cmt_l)
-	left_vb.add_child(cmt_box)
-
-	# 右側：基本資料 + 原版橫向能力棒 (90+ 金色爆柱！)
-	var right_vb: VBoxContainer = VBoxContainer.new()
-	right_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vb.add_theme_constant_override("separation", 6)
-	top_hb.add_child(right_vb)
-
-	var cond_d: Dictionary = _get_cond_arrow(int(p.get("cond", 70)))
-	right_vb.add_child(_make_label(
-		"%s  |  %d歲  |  %s  |  性格：%s" % [String(p["nat"]), int(p["age"]), String(p["growth"]), String(p["personality"])],
-		13, COL_INK_DARK
-	))
-	right_vb.add_child(_make_label(
-		"球風：%s  |  狀態：%s  |  疲勞：%d" % [String(p["style"]), String(cond_d["txt"]), int(p.get("fatigue", 0))],
-		13, cond_d["col"] as Color
-	))
-	right_vb.add_child(_make_label(
-		"年薪：%s  |  餘約：%d年  |  本季 %d球 %d助" % [
-			GameState.format_yen(int(p["salary"])),
-			int(p["contract_years"]),
-			int(p.get("goals", 0)),
-			int(p.get("assists", 0)),
-		],
-		13, COL_SEGA_BLUE
-	))
-
-	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
-	var cp: Array = p.get("cap", [80, 80, 80, 80, 80, 80]) as Array
-	for k: int in range(6):
-		var val: int = int(st[k])
-		var cap_v: int = int(cp[k])
-		var bar_hb: HBoxContainer = HBoxContainer.new()
-		bar_hb.add_theme_constant_override("separation", 6)
-		right_vb.add_child(bar_hb)
-
-		var lbl_n: Label = _make_label(STAT_NAMES[k], 13, COL_INK_DARK)
-		lbl_n.custom_minimum_size = Vector2(36, 0)
-		bar_hb.add_child(lbl_n)
-
-		var rk_l: Label = _make_label(_get_rank_letter(val), 13, _get_rank_color(val))
-		rk_l.custom_minimum_size = Vector2(18, 0)
-		bar_hb.add_child(rk_l)
-
-		var pb: ProgressBar = ProgressBar.new()
-		pb.min_value = 0
-		pb.max_value = 100
-		pb.value = val
-		pb.show_percentage = false
-		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pb.custom_minimum_size = Vector2(0, 16)
-		var fill_col: Color = COL_SEGA_GOLD if val >= 90 else (COL_SEGA_ORANGE if val >= 78 else COL_SEGA_GREEN)
-		pb.add_theme_stylebox_override("background", _make_bevel_box(Color(0.80, 0.87, 0.95, 1.0), COL_SEGA_BLUE, 1, 3, 0, 0))
-		pb.add_theme_stylebox_override("fill", _make_bevel_box(fill_col, Color.WHITE, 1, 3, 0, 0))
-		bar_hb.add_child(pb)
-
-		var num_l: Label = _make_label("%2d/%2d%s" % [val, cap_v, "★" if val >= 90 else ""], 12, COL_INK_DARK)
-		num_l.custom_minimum_size = Vector2(56, 0)
-		bar_hb.add_child(num_l)
-
-	# 續約 / 解約按鈕
-	var act_hb: HBoxContainer = HBoxContainer.new()
-	act_hb.add_theme_constant_override("separation", 10)
-	vb.add_child(act_hb)
-
-	var btn_renew: Button = Button.new()
-	btn_renew.text = "合約續約交涉"
-	btn_renew.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_sega_button(btn_renew, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 14)
-	btn_renew.pressed.connect(func() -> void:
-		_play_sfx("click")
-		_open_negotiation_modal(p, true)
-	)
-	act_hb.add_child(btn_renew)
-
-	var btn_rel: Button = Button.new()
-	btn_rel.text = "釋出解約"
-	_style_sega_button(btn_rel, COL_SEGA_RED, COL_SEGA_RED.lightened(0.15), Color.WHITE, COL_SEGA_SILVER, 14)
-	var pid: int = int(p["id"])
-	btn_rel.pressed.connect(func() -> void:
-		if state.release_player(pid):
-			_play_sfx("click")
-			_close_modal()
-			_show_toast("已與球員完成解約。")
-			_refresh_hud()
-		else:
-			_play_sfx("fail")
-			_show_toast("一線隊人數不得少於 %d 人！" % GameState.MIN_SQUAD_SIZE)
-	)
-	act_hb.add_child(btn_rel)
-
-
-# ==============================================================================
-# 原版三回合一次付清移籍／續約交涉視窗
-# ==============================================================================
-func _open_negotiation_modal(p: Dictionary, is_renewal: bool) -> void:
-	_neg_player = p
-	_neg_is_renewal = is_renewal
-	_neg_round = 1
-	_neg_offer_salary = int(p.get("salary", 1200))
-	_neg_years = 2
-	_render_negotiation_modal("請提出合約條件，一次付清轉會費及合約年期總年薪。")
-
-
-func _render_negotiation_modal(reply_msg: String) -> void:
-	var title_txt: String = "續約交涉 — %s (第 %d/3 回合)" if _neg_is_renewal else "移籍交涉 — %s (第 %d/3 回合)"
-	var vb: VBoxContainer = _open_modal(title_txt % [String(_neg_player["name"]), _neg_round], 540, 400)
-
-	var transfer_fee: int = 0 if _neg_is_renewal else int(_neg_player.get("transfer_fee", 0))
-	var total_cost: int = transfer_fee + _neg_offer_salary * _neg_years
-
-	var info_box: PanelContainer = PanelContainer.new()
-	info_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_ALT, COL_SEGA_BLUE, 2, 5, 10, 8))
-	var info_l: Label = _make_label(
-		"%s (%s・%d歲・總評%d)\n「%s」" % [
-			String(_neg_player["name"]), String(_neg_player["pos"]),
-			int(_neg_player["age"]), GameState.calc_overall(_neg_player), reply_msg
-		],
-		14, COL_INK_DARK
-	)
-	info_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_box.add_child(info_l)
-	vb.add_child(info_box)
-
-	# 年薪調整列
-	var sal_hb: HBoxContainer = HBoxContainer.new()
-	sal_hb.add_theme_constant_override("separation", 6)
-	vb.add_child(sal_hb)
-	sal_hb.add_child(_make_label("提出年薪：", 14, COL_SEGA_BLUE))
-	var sal_val_lbl: Label = _make_label(GameState.format_yen(_neg_offer_salary), 16, COL_SEGA_ORANGE)
-	sal_val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sal_hb.add_child(sal_val_lbl)
-	for delta_s: int in [-300, -100, 100, 300, 800]:
-		var sb: Button = Button.new()
-		sb.text = "%+d萬" % delta_s
-		_style_sega_button(sb, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		var cap_d: int = delta_s
-		sb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			_neg_offer_salary = maxi(200, _neg_offer_salary + cap_d)
-			_render_negotiation_modal(reply_msg)
+	if _data_sub == "table":
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「目前我哋排 %s 第 %d 位！J2 前兩名可直接升班 J1！」" % [state.division, state.get_player_rank()]
+		var tbl: Array[Dictionary] = state.get_sorted_table()
+		for i: int in range(tbl.size()):
+			var r: Dictionary = tbl[i]
+			var me: bool = String(r["id"]) == "player"
+			var row: PanelContainer = PanelContainer.new()
+			row.add_theme_stylebox_override("panel", _make_box(COL_NAVY_SEL if me else (COL_NAVY_ROW if i % 2 == 0 else COL_NAVY_ALT), COL_GOLD if me else Color(0.24, 0.36, 0.56, 0.7), 1, 2, 8, 4))
+			_sub_left_body.add_child(row)
+			var gd: int = int(r["gf"]) - int(r["ga"])
+			row.add_child(_make_label("%02d. %-10s  %2d賽 %2d勝 %2d和 %2d負  得失%+3d  %3d分" % [
+				i + 1, String(r["name"]), int(r["p"]), int(r["w"]), int(r["d"]), int(r["l"]), gd, int(r["pts"])
+			], 13, COL_GOLD if me else Color.WHITE))
+		_sub_right_body.add_child(_make_label("【球會戰績摘要】\n球會：%s\n聯賽：%s 第 %d 位\n球季：第 %d 年 %d 月\n總戰力：%d\n獎盃數：%d 座" % [
+			state.club_name, state.division, state.get_player_rank(), state.year, state.month, state.get_team_power(), state.trophies.size()
+		], 15, Color.WHITE))
+	elif _data_sub == "schedule":
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「呢度係本球季完整賽程表，標示 ★ 代表今期開賽。」"
+		for f: Dictionary in state.fixtures:
+			var dt: String = "%d月%s" % [int(f["month"]), "前半" if int(f["half"]) == 0 else "後半"]
+			var played: bool = bool(f.get("played", false))
+			var txt: String = "%s [%s] vs %s  %s" % [
+				dt, String(f["comp"]), String(f["opp_name"]),
+				("%d - %d" % [int(f.get("my_goals", 0)), int(f.get("opp_goals", 0))]) if played else "(未賽)"
+			]
+			_sub_left_body.add_child(_make_label(txt, 13, COL_DIGITAL_CYAN if played else Color.WHITE))
+		var nf: Dictionary = state.get_next_fixture()
+		if not nf.is_empty():
+			_sub_right_body.add_child(_make_label("【下場對手情報】\n賽事：%s\n對手：%s\n對手戰力：%d\n我方戰力：%d" % [
+				String(nf["comp"]), String(nf["opp_name"]), int(nf["opp_power"]), state.get_team_power()
+			], 15, COL_GOLD))
+	else:
+		_lbl_sub_sec_comment.text = "秘書 佐藤美咲：「紀錄我哋球會嘅神射手同光輝冠軍獎盃！」"
+		var sq: Array[Dictionary] = state.squad.duplicate()
+		sq.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return int(a.get("goals", 0)) * 10 + int(a.get("assists", 0)) > int(b.get("goals", 0)) * 10 + int(b.get("assists", 0))
 		)
-		sal_hb.add_child(sb)
-
-	# 合約年期
-	var yr_hb: HBoxContainer = HBoxContainer.new()
-	yr_hb.add_theme_constant_override("separation", 6)
-	vb.add_child(yr_hb)
-	yr_hb.add_child(_make_label("合約年期：", 14, COL_SEGA_BLUE))
-	for y_opt: int in [1, 2, 3, 4, 5]:
-		var yb: Button = Button.new()
-		yb.text = "%d年" % y_opt
-		yb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var act: bool = _neg_years == y_opt
-		_style_sega_button(yb, COL_SEGA_ORANGE if act else COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		var cap_y: int = y_opt
-		yb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			_neg_years = cap_y
-			_render_negotiation_modal(reply_msg)
-		)
-		yr_hb.add_child(yb)
-
-	# 總支出明細
-	var sum_box: PanelContainer = PanelContainer.new()
-	sum_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_ROW_SEL, COL_SEGA_GOLD, 2, 4, 10, 8))
-	sum_box.add_child(_make_label(
-		"轉會費 %s ＋ %d年年薪 %s ＝ 一次付清總額 %s\n球會現有資金：%s" % [
-			GameState.format_yen(transfer_fee),
-			_neg_years,
-			GameState.format_yen(_neg_offer_salary * _neg_years),
-			GameState.format_yen(total_cost),
-			GameState.format_yen(state.funds),
-		],
-		13, COL_SEGA_RED if total_cost > state.funds else COL_INK_DARK
-	))
-	vb.add_child(sum_box)
-
-	var btn_offer: Button = Button.new()
-	btn_offer.text = "★ 正式提出報價！"
-	btn_offer.custom_minimum_size = Vector2(0, 44)
-	_style_sega_button(btn_offer, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 16)
-	btn_offer.pressed.connect(func() -> void:
-		var res: Dictionary = state.negotiate_offer(_neg_player, _neg_is_renewal, _neg_offer_salary, _neg_years, _neg_round)
-		var st_str: String = String(res.get("status", "failed"))
-		var r_msg: String = String(res.get("msg", ""))
-		if st_str == "signed":
-			_play_sfx("hikari")
-			_close_modal()
-			_show_toast(r_msg)
-			_refresh_hud()
-		elif st_str == "counter":
-			_play_sfx("click")
-			_neg_round += 1
-			_neg_offer_salary = int(res.get("counter_salary", _neg_offer_salary + 100))
-			_render_negotiation_modal(r_msg)
-		elif st_str == "insufficient":
-			_play_sfx("fail")
-			_render_negotiation_modal(r_msg)
+		for i: int in range(mini(12, sq.size())):
+			var p: Dictionary = sq[i]
+			_sub_left_body.add_child(_make_label("%02d. [%s] %s — %d球 %d助" % [
+				i + 1, String(p["pos"]), String(p["name"]), int(p.get("goals", 0)), int(p.get("assists", 0))
+			], 14, Color.WHITE))
+		_sub_right_body.add_child(_make_label("【球會獎盃陳列室】", 15, COL_GOLD))
+		if state.trophies.is_empty():
+			_sub_right_body.add_child(_make_label("尚未奪冠，全力衝刺！", 14, Color(0.8, 0.85, 0.92, 1.0)))
 		else:
-			_play_sfx("fail")
-			_close_modal()
-			_show_toast(r_msg)
-			_refresh_hud()
-	)
-	vb.add_child(btn_offer)
+			for tr_s: String in state.trophies:
+				_sub_right_body.add_child(_make_label("★ %s" % tr_s, 15, COL_GOLD))
 
 
 # ==============================================================================
-# 日程推進 / 進入全 3D 電視實況比賽
+# 4) 開賽前 3D 球場雙旗介紹畫面 (1:1 還原 photo-3.png！)
 # ==============================================================================
-func _on_advance_or_match_clicked() -> void:
-	var cur_fix: Dictionary = state.get_current_fixture()
-	if not cur_fix.is_empty():
-		_play_sfx("whistle")
-		_start_full3d_match(cur_fix)
-		return
+func _build_prematch_layer() -> void:
+	_prematch_layer = Control.new()
+	_prematch_layer.name = "PrematchLayer"
+	_prematch_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_prematch_layer.visible = false
+	_root.add_child(_prematch_layer)
 
-	_play_sfx("click")
-	var adv: Dictionary = state.advance_half_month()
-	var toast_txt: String = String(adv.get("toast", ""))
-	if toast_txt != "":
-		_show_toast(toast_txt)
-	if bool(adv.get("year_ended", false)):
-		_open_year_end_modal(adv.get("year_summary", {}) as Dictionary)
-	_refresh_hud()
+	# 頂部金屬藍銀 J.LEAGUE DIVISION + STAGE + 第X節 (photo-3.png!)
+	var top_vb: VBoxContainer = VBoxContainer.new()
+	top_vb.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	top_vb.offset_left = -420
+	top_vb.offset_top = 24
+	top_vb.offset_right = 420
+	top_vb.offset_bottom = 175
+	top_vb.add_theme_constant_override("separation", 4)
+	_prematch_layer.add_child(top_vb)
+
+	_lbl_pm_div = _make_label("J.LEAGUE  DIVISION 2", 38, Color(0.76, 0.88, 1.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 4)
+	_lbl_pm_stage = _make_label("1st STAGE", 30, Color(0.45, 0.72, 1.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 3)
+	_lbl_pm_round = _make_label("第 1 節", 22, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	top_vb.add_child(_lbl_pm_div)
+	top_vb.add_child(_lbl_pm_stage)
+	top_vb.add_child(_lbl_pm_round)
+
+	# 中央 HOME [雙隊旗] VS [雙隊旗] AWAY (背景同時有 ClubWorld3D 飄揚 3D 大旗！)
+	var mid_hb: HBoxContainer = HBoxContainer.new()
+	mid_hb.set_anchors_preset(Control.PRESET_CENTER)
+	mid_hb.offset_left = -460
+	mid_hb.offset_top = -50
+	mid_hb.offset_right = 460
+	mid_hb.offset_bottom = 120
+	mid_hb.add_theme_constant_override("separation", 24)
+	_prematch_layer.add_child(mid_hb)
+
+	# HOME 側
+	var h_vb: VBoxContainer = VBoxContainer.new()
+	h_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	var hf_wrap: PanelContainer = PanelContainer.new()
+	hf_wrap.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.08, 0.14, 0.75), Color.WHITE, 3, 2, 4, 4))
+	_pm_home_flag = ColorRect.new()
+	_pm_home_flag.custom_minimum_size = Vector2(220, 96)
+	_pm_home_flag.color = Color("#0055cc")
+	hf_wrap.add_child(_pm_home_flag)
+	h_vb.add_child(hf_wrap)
+	_lbl_pm_home_name = _make_label("九龍FC", 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	h_vb.add_child(_lbl_pm_home_name)
+	h_vb.add_child(_make_label("HOME", 18, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 2))
+	mid_hb.add_child(h_vb)
+
+	# 中央金色立體 VS
+	var vs_lbl: Label = _make_label("VS", 52, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 5)
+	vs_lbl.custom_minimum_size = Vector2(120, 0)
+	mid_hb.add_child(vs_lbl)
+
+	# AWAY 側
+	var a_vb: VBoxContainer = VBoxContainer.new()
+	a_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	a_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	var af_wrap: PanelContainer = PanelContainer.new()
+	af_wrap.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.08, 0.14, 0.75), Color.WHITE, 3, 2, 4, 4))
+	_pm_away_flag = ColorRect.new()
+	_pm_away_flag.custom_minimum_size = Vector2(220, 96)
+	_pm_away_flag.color = Color("#cc2222")
+	af_wrap.add_child(_pm_away_flag)
+	a_vb.add_child(af_wrap)
+	_lbl_pm_away_name = _make_label("札幌紅鷹", 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	a_vb.add_child(_lbl_pm_away_name)
+	a_vb.add_child(_make_label("AWAY", 18, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 2))
+	mid_hb.add_child(a_vb)
+
+	# 底部球場 / 入場人數 / 天氣 / 15:00 KICK OFF (photo-3.png!)
+	var bot_vb: VBoxContainer = VBoxContainer.new()
+	bot_vb.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bot_vb.offset_left = -300
+	bot_vb.offset_top = -170
+	bot_vb.offset_right = 300
+	bot_vb.offset_bottom = -20
+	bot_vb.add_theme_constant_override("separation", 8)
+	_prematch_layer.add_child(bot_vb)
+
+	_lbl_pm_details = _make_label("九龍競技場\n1萬2400人\n晴れ\n15:00 KICK OFF", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	bot_vb.add_child(_lbl_pm_details)
+
+	var btn_ko: Button = Button.new()
+	btn_ko.text = "★ KICK OFF (立即開球！)"
+	btn_ko.custom_minimum_size = Vector2(260, 40)
+	_style_strip_button(btn_ko, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 16)
+	btn_ko.pressed.connect(_launch_live_match_from_prematch)
+	bot_vb.add_child(btn_ko)
 
 
-func _open_year_end_modal(summary: Dictionary) -> void:
-	var vb: VBoxContainer = _open_modal("★ 年度球季結算報告", 520, 360)
-	var lines: Array[String] = []
-	lines.append("球季結束：第 %d 年 (%s 第 %d 位)" % [
-		int(summary.get("finished_year", state.year - 1)),
-		String(summary.get("old_div", state.division)),
-		int(summary.get("final_rank", 1)),
-	])
-	if bool(summary.get("promoted", false)):
-		lines.append("★ 恭喜成功升班 J1 頂級聯賽！★")
-	if bool(summary.get("champion", false)):
-		lines.append("★ 稱霸聯賽勇奪冠軍獎盃！★")
-	if bool(summary.get("relegated", false)):
-		lines.append("本季遺憾降班至 J2 聯賽，捲土重來！")
-	lines.append("年度贊助商入帳：%s" % GameState.format_yen(int(summary.get("sponsor_income", 0))))
-	var notes: Array = summary.get("notes", []) as Array
-	for n: Variant in notes:
-		lines.append("・" + String(n))
+func _start_prematch_intro(fix: Dictionary) -> void:
+	_screen_mode = "prematch"
+	_current_fixture = fix
+	_prematch_timer = 2.6
+	_hide_all_layers()
+	_prematch_layer.visible = true
 
-	var lbl: Label = _make_label("\n".join(lines), 14, COL_INK_DARK)
-	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(lbl)
+	var is_home: bool = bool(fix.get("is_home", fix.get("home", true)))
+	var opp_name: String = String(fix.get("opp_name", "對手"))
+	var comp: String = String(fix.get("comp", state.division))
+	_lbl_pm_div.text = "J.LEAGUE  DIVISION 1" if state.division == "J1" else "J.LEAGUE  DIVISION 2"
+	if comp.contains("盃"):
+		_lbl_pm_div.text = "J.LEAGUE  YAMAZAKI NABISCO CUP"
+	_lbl_pm_stage.text = "1st STAGE" if state.month <= 6 else "2nd STAGE"
+	_lbl_pm_round.text = "%d月 %s" % [state.month, "前半節" if state.half == 0 else "後半節"]
+	_lbl_pm_home_name.text = state.club_name if is_home else opp_name
+	_lbl_pm_away_name.text = opp_name if is_home else state.club_name
+	_pm_home_flag.color = state.kit_color if is_home else Color("#cc2222")
+	_pm_away_flag.color = Color("#cc2222") if is_home else state.kit_color
+	var att_est: int = mini(state.get_stadium_capacity(), maxi(2800, int(float(state.fans) * 1.15)))
+	var stad_name: String = "%s 競技場" % state.hometown if is_home else "%s 主場" % opp_name
+	_lbl_pm_details.text = "%s\n%d 人入場\n晴れ\n15:00 KICK OFF" % [stad_name, att_est]
+
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
+		world_3d.set_camera_mode("prematch")
 
 
 # ==============================================================================
-# 100% 全螢幕 3D 電視轉播比賽 HUD (原版 J-League 實況記分板 + 實況條 + 監督指示)
+# 5) 100% 全螢幕 3D 電視實況比賽畫面 (1:1 還原 photo-1.png & photo-4.jpg！)
 # ==============================================================================
 func _build_match_layer() -> void:
 	_match_layer = Control.new()
@@ -2152,240 +1923,280 @@ func _build_match_layer() -> void:
 	_match_layer.visible = false
 	_root.add_child(_match_layer)
 
-	# 1) 左上原版 J-League 電視轉播記分板
-	var sb_panel: PanelContainer = PanelContainer.new()
-	sb_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	sb_panel.offset_left = 18
-	sb_panel.offset_top = 14
-	sb_panel.offset_right = 560
-	sb_panel.offset_bottom = 80
-	sb_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_SILVER, 2, 5, 10, 6))
-	_match_layer.add_child(sb_panel)
+	# 1) 頂部全寬原版綠灰實況比分橫帶 (完全還原 photo-4.jpg 頂部！)
+	var top_bar: PanelContainer = PanelContainer.new()
+	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top_bar.offset_left = 10
+	top_bar.offset_top = 6
+	top_bar.offset_right = -10
+	top_bar.offset_bottom = 66
+	top_bar.add_theme_stylebox_override("panel", _make_box(COL_MATCH_GREEN, COL_CHROME_EDGE, 2, 3, 8, 3))
+	_match_layer.add_child(top_bar)
 
-	var sb_vb: VBoxContainer = VBoxContainer.new()
-	sb_vb.add_theme_constant_override("separation", 3)
-	sb_panel.add_child(sb_vb)
+	var top_hb: HBoxContainer = HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 8)
+	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	top_bar.add_child(top_hb)
 
-	var sb_top: HBoxContainer = HBoxContainer.new()
-	sb_vb.add_child(sb_top)
-	_lbl_m_comp = _make_label("J2 聯賽  LIVE 3D BROADCAST", 12, COL_SEGA_GOLD)
-	_lbl_m_comp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sb_top.add_child(_lbl_m_comp)
-	_lbl_m_clock = _make_label("前半 00'", 14, Color(0.50, 1.0, 0.72, 1.0))
-	sb_top.add_child(_lbl_m_clock)
+	# 左端：主隊監督頭像
+	if _coach_tex != null:
+		var hc: TextureRect = TextureRect.new()
+		hc.texture = _coach_tex
+		hc.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hc.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		hc.custom_minimum_size = Vector2(54, 48)
+		top_hb.add_child(hc)
 
-	var sb_row: HBoxContainer = HBoxContainer.new()
-	sb_row.add_theme_constant_override("separation", 8)
-	sb_vb.add_child(sb_row)
+	# 主隊監督指示鈕 (靜觀 / 攻擊 / 守備 — 點擊循環切換！)
+	_btn_m_tactic = Button.new()
+	_btn_m_tactic.text = "靜觀"
+	_btn_m_tactic.custom_minimum_size = Vector2(96, 40)
+	_style_strip_button(_btn_m_tactic, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 18)
+	_btn_m_tactic.pressed.connect(_on_match_tactic_cycle)
+	top_hb.add_child(_btn_m_tactic)
 
-	_m_home_swatch = ColorRect.new()
-	_m_home_swatch.custom_minimum_size = Vector2(10, 22)
-	_m_home_swatch.color = Color("#0055cc")
-	sb_row.add_child(_m_home_swatch)
+	top_hb.add_child(_make_label("HOME", 13, COL_GOLD))
+	_m_home_flag = ColorRect.new()
+	_m_home_flag.custom_minimum_size = Vector2(46, 32)
+	_m_home_flag.color = Color("#0055cc")
+	top_hb.add_child(_m_home_flag)
 
-	_lbl_m_home = _make_label("九龍FC", 16, Color.WHITE)
-	_lbl_m_home.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sb_row.add_child(_lbl_m_home)
+	# 大號橙金色主隊比數 (photo-4.jpg!)
+	_lbl_m_home_score = _make_label("0", 36, COL_SCORE_ORANGE, HORIZONTAL_ALIGNMENT_CENTER, 4)
+	_lbl_m_home_score.custom_minimum_size = Vector2(42, 0)
+	top_hb.add_child(_lbl_m_home_score)
 
-	var score_pill: PanelContainer = PanelContainer.new()
-	score_pill.add_theme_stylebox_override("panel", _make_bevel_box(Color(0.02, 0.08, 0.20, 1.0), COL_SEGA_GOLD, 2, 4, 12, 2))
-	_lbl_m_score = _make_label("0 - 0", 20, COL_SEGA_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	score_pill.add_child(_lbl_m_score)
-	sb_row.add_child(score_pill)
+	# 中央原版圓形餅圖比賽時鐘 (1st / 2nd — photo-4.jpg!)
+	_m_clock_dial = MatchClockControl.new()
+	top_hb.add_child(_m_clock_dial)
 
-	_lbl_m_away = _make_label("札幌紅鷹", 16, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
-	_lbl_m_away.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sb_row.add_child(_lbl_m_away)
+	# 大號橙金色客隊比數
+	_lbl_m_away_score = _make_label("0", 36, COL_SCORE_ORANGE, HORIZONTAL_ALIGNMENT_CENTER, 4)
+	_lbl_m_away_score.custom_minimum_size = Vector2(42, 0)
+	top_hb.add_child(_lbl_m_away_score)
 
-	_m_away_swatch = ColorRect.new()
-	_m_away_swatch.custom_minimum_size = Vector2(10, 22)
-	_m_away_swatch.color = Color("#cc2222")
-	sb_row.add_child(_m_away_swatch)
+	_m_away_flag = ColorRect.new()
+	_m_away_flag.custom_minimum_size = Vector2(46, 32)
+	_m_away_flag.color = Color("#cc2222")
+	top_hb.add_child(_m_away_flag)
+	top_hb.add_child(_make_label("AWAY", 13, COL_GOLD))
 
-	# 2) 右上比賽倍率 + 直接跳至完場
-	var spd_panel: PanelContainer = PanelContainer.new()
-	spd_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	spd_panel.offset_left = -320
-	spd_panel.offset_top = 14
-	spd_panel.offset_right = -16
-	spd_panel.offset_bottom = 62
-	spd_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_SILVER, 2, 5, 8, 5))
-	_match_layer.add_child(spd_panel)
+	var away_tac: PanelContainer = PanelContainer.new()
+	away_tac.add_theme_stylebox_override("panel", _make_box(Color(0.22, 0.30, 0.44, 0.85), COL_CHROME_EDGE, 1, 2, 12, 4))
+	away_tac.add_child(_make_label("靜觀", 16, Color(0.86, 0.90, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER))
+	top_hb.add_child(away_tac)
+
+	# 2) 右上方原版細長金邊控球球員條：[FW] 12 倉元 信隆 (1:1 還原 photo-1.png！)
+	_carrier_bar = PanelContainer.new()
+	_carrier_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_carrier_bar.offset_left = -330
+	_carrier_bar.offset_top = 74
+	_carrier_bar.offset_right = -18
+	_carrier_bar.offset_bottom = 108
+	_carrier_bar.add_theme_stylebox_override("panel", _make_box(Color(0.14, 0.16, 0.20, 0.84), COL_GOLD, 2, 1, 6, 2))
+	_match_layer.add_child(_carrier_bar)
+
+	var cb_hb: HBoxContainer = HBoxContainer.new()
+	cb_hb.add_theme_constant_override("separation", 8)
+	_carrier_bar.add_child(cb_hb)
+	_carrier_pos_badge = _make_pos_badge("FW")
+	_lbl_carrier_pos = _carrier_pos_badge.get_child(0) as Label
+	cb_hb.add_child(_carrier_pos_badge)
+	_lbl_carrier_name = _make_label("10 陳浩南", 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_carrier_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cb_hb.add_child(_lbl_carrier_name)
+
+	# 3) 中央巨型銀色金屬「G O A L」入球特效橫幅 (還原 photo-4.jpg 中右！)
+	_goal_banner = PanelContainer.new()
+	_goal_banner.set_anchors_preset(Control.PRESET_CENTER)
+	_goal_banner.offset_left = -320
+	_goal_banner.offset_top = -72
+	_goal_banner.offset_right = 320
+	_goal_banner.offset_bottom = 72
+	_goal_banner.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.08, 0.16, 0.52), COL_CHROME_EDGE, 3, 6, 16, 10))
+	_goal_banner.visible = false
+	_match_layer.add_child(_goal_banner)
+	var g_vb: VBoxContainer = VBoxContainer.new()
+	g_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	_goal_banner.add_child(g_vb)
+	_lbl_goal_text = _make_label("G  O  A  L !!", 64, Color(0.92, 0.96, 1.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 6)
+	_lbl_goal_sub = _make_label("陳浩南 破網得分！", 20, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	g_vb.add_child(_lbl_goal_text)
+	g_vb.add_child(_lbl_goal_sub)
+
+	# 4) 光プレイ特寫條
+	_hikari_banner = PanelContainer.new()
+	_hikari_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hikari_banner.offset_left = -280
+	_hikari_banner.offset_top = 114
+	_hikari_banner.offset_right = 280
+	_hikari_banner.offset_bottom = 178
+	_hikari_banner.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.22, 0.62, 0.90), COL_GOLD, 3, 4, 14, 6))
+	_hikari_banner.visible = false
+	_match_layer.add_child(_hikari_banner)
+	var hk_vb: VBoxContainer = VBoxContainer.new()
+	_hikari_banner.add_child(hk_vb)
+	_lbl_hikari_title = _make_label("★ 光プレイ發動！", 20, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	_lbl_hikari_sub = _make_label("必殺突破！", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	hk_vb.add_child(_lbl_hikari_title)
+	hk_vb.add_child(_lbl_hikari_sub)
+
+	# 5) 底部全寬原版橄欖綠實況解說條 + 左下雙旁述員肖像 (1:1 還原 photo-4.jpg 底部！)
+	var bot_bar: PanelContainer = PanelContainer.new()
+	bot_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bot_bar.offset_left = 0
+	bot_bar.offset_top = -102
+	bot_bar.offset_right = 0
+	bot_bar.offset_bottom = 0
+	var bot_sb: StyleBoxFlat = _make_box(COL_MATCH_OLIVE, Color(0.32, 0.48, 0.24, 0.65), 1, 0, 12, 6)
+	bot_sb.border_width_left = 0
+	bot_sb.border_width_right = 0
+	bot_sb.border_width_bottom = 0
+	bot_bar.add_theme_stylebox_override("panel", bot_sb)
+	_match_layer.add_child(bot_bar)
+
+	var bot_hb: HBoxContainer = HBoxContainer.new()
+	bot_hb.add_theme_constant_override("separation", 14)
+	bot_bar.add_child(bot_hb)
+
+	if _comm_tex != null:
+		var ctr_c: TextureRect = TextureRect.new()
+		ctr_c.texture = _comm_tex
+		ctr_c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ctr_c.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		ctr_c.custom_minimum_size = Vector2(126, 88)
+		bot_hb.add_child(ctr_c)
+
+	var comm_vb: VBoxContainer = VBoxContainer.new()
+	comm_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	comm_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	comm_vb.add_theme_constant_override("separation", 3)
+	bot_hb.add_child(comm_vb)
+	_lbl_m_comm_speaker = _make_label("實況解說", 14, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_m_comm_text = _make_label("球證鳴笛！比賽正式開始，雙方迅速展開中場爭奪！", 17, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_m_comm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	comm_vb.add_child(_lbl_m_comm_speaker)
+	comm_vb.add_child(_lbl_m_comm_text)
+
+	# 右下精簡比賽控制 (1x/2x/4x + 選手交代 + 結果)
+	var ctrl_vb: VBoxContainer = VBoxContainer.new()
+	ctrl_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	ctrl_vb.add_theme_constant_override("separation", 5)
+	bot_hb.add_child(ctrl_vb)
 
 	var spd_hb: HBoxContainer = HBoxContainer.new()
-	spd_hb.add_theme_constant_override("separation", 6)
-	spd_panel.add_child(spd_hb)
+	spd_hb.add_theme_constant_override("separation", 4)
+	ctrl_vb.add_child(spd_hb)
 	_m_speed_btns.clear()
 	for sp_v: int in [1, 2, 4]:
 		var b: Button = Button.new()
 		b.text = "%dx" % sp_v
-		_style_sega_button(b, COL_SEGA_ORANGE if sp_v == 1 else COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		var cap_sp: int = sp_v
+		_style_strip_button(b, COL_OFFICE_CRIMSON if sp_v == 1 else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+		var csp: int = sp_v
 		b.pressed.connect(func() -> void:
 			_play_sfx("click")
 			if world_3d != null:
-				world_3d.set_speed(cap_sp)
-			_update_match_speed_buttons(cap_sp)
+				world_3d.set_speed(csp)
+			_update_match_speed_buttons(csp)
 		)
 		spd_hb.add_child(b)
 		_m_speed_btns[sp_v] = b
 
+	var act_hb: HBoxContainer = HBoxContainer.new()
+	act_hb.add_theme_constant_override("separation", 4)
+	ctrl_vb.add_child(act_hb)
+
+	_btn_m_subs = Button.new()
+	_btn_m_subs.text = "交代(3)"
+	_style_strip_button(_btn_m_subs, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 12)
+	_btn_m_subs.pressed.connect(_toggle_subs_panel)
+	act_hb.add_child(_btn_m_subs)
+
 	var btn_skip: Button = Button.new()
-	btn_skip.text = "結果へ (跳至完場)"
-	btn_skip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_style_sega_button(btn_skip, COL_SEGA_RED, COL_SEGA_RED.lightened(0.15), Color.WHITE, COL_SEGA_GOLD, 12)
+	btn_skip.text = "結果へ"
+	_style_strip_button(btn_skip, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 12)
 	btn_skip.pressed.connect(func() -> void:
 		_play_sfx("whistle")
 		if world_3d != null:
 			world_3d.skip_to_fulltime()
 	)
-	spd_hb.add_child(btn_skip)
+	act_hb.add_child(btn_skip)
 
-	# 3) 中央「★ 光プレイ」特寫橫幅
-	_hikari_banner = PanelContainer.new()
-	_hikari_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_hikari_banner.offset_left = -280
-	_hikari_banner.offset_top = 104
-	_hikari_banner.offset_right = 280
-	_hikari_banner.offset_bottom = 178
-	_hikari_banner.add_theme_stylebox_override("panel", _make_bevel_box(Color(0.06, 0.24, 0.68, 0.94), COL_SEGA_GOLD, 3, 8, 16, 8))
-	_hikari_banner.visible = false
-	_match_layer.add_child(_hikari_banner)
-	var h_vb: VBoxContainer = VBoxContainer.new()
-	_hikari_banner.add_child(h_vb)
-	_lbl_hikari_title = _make_label("★ 光プレイ發動！", 20, COL_SEGA_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	_lbl_hikari_sub = _make_label("必殺直傳撕裂防線！", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	h_vb.add_child(_lbl_hikari_title)
-	h_vb.add_child(_lbl_hikari_sub)
-
-	# 4) 底部左側：原版實況解說字幕條 + 底部右側：監督戰術指示與換人
-	var m_bot: HBoxContainer = HBoxContainer.new()
-	m_bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	m_bot.offset_left = 18
-	m_bot.offset_top = -72
-	m_bot.offset_right = -18
-	m_bot.offset_bottom = -14
-	m_bot.add_theme_constant_override("separation", 10)
-	m_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_match_layer.add_child(m_bot)
-
-	var comm_panel: PanelContainer = PanelContainer.new()
-	comm_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	comm_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_SILVER, 2, 5, 10, 8))
-	m_bot.add_child(comm_panel)
-
-	var comm_hb: HBoxContainer = HBoxContainer.new()
-	comm_hb.add_theme_constant_override("separation", 10)
-	comm_panel.add_child(comm_hb)
-
-	var tag_pill: PanelContainer = PanelContainer.new()
-	tag_pill.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_ORANGE, COL_SEGA_GOLD, 1, 4, 8, 2))
-	_lbl_m_comm_tag = _make_label("實況", 13, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	tag_pill.add_child(_lbl_m_comm_tag)
-	comm_hb.add_child(tag_pill)
-
-	_lbl_m_comm_text = _make_label("球證鳴笛！全 3D 賽事正式開球！", 15, Color.WHITE)
-	_lbl_m_comm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	comm_hb.add_child(_lbl_m_comm_text)
-
-	# 右下監督指示列
-	var tac_panel: PanelContainer = PanelContainer.new()
-	tac_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_SILVER, 2, 5, 8, 6))
-	m_bot.add_child(tac_panel)
-	var tac_hb: HBoxContainer = HBoxContainer.new()
-	tac_hb.add_theme_constant_override("separation", 5)
-	tac_panel.add_child(tac_hb)
-
-	_m_ment_btns.clear()
-	for md: Variant in [
-		{"k": "attack", "t": "攻擊"},
-		{"k": "balanced", "t": "平衡"},
-		{"k": "defend", "t": "防守"},
-	]:
-		var mdict: Dictionary = md as Dictionary
-		var mk: String = String(mdict["k"])
-		var mb: Button = Button.new()
-		mb.text = String(mdict["t"])
-		_style_sega_button(mb, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 13)
-		mb.pressed.connect(func() -> void:
-			_play_sfx("click")
-			state.mentality = mk
-			if world_3d != null:
-				world_3d.set_mentality(mk)
-			_update_match_ment_buttons(mk)
-		)
-		tac_hb.add_child(mb)
-		_m_ment_btns[mk] = mb
-
-	_btn_m_subs = Button.new()
-	_btn_m_subs.text = "選手交代(3)"
-	_style_sega_button(_btn_m_subs, COL_SEGA_GREEN, COL_SEGA_GREEN.lightened(0.16), Color.WHITE, COL_SEGA_GOLD, 13)
-	_btn_m_subs.pressed.connect(_toggle_subs_panel)
-	tac_hb.add_child(_btn_m_subs)
-
-	# 5) 浮動換人抽屜 (僅點擊「選手交代」時顯示)
+	# 換人抽屜
 	_subs_panel = PanelContainer.new()
 	_subs_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_subs_panel.offset_left = -400
-	_subs_panel.offset_top = 74
-	_subs_panel.offset_right = -16
-	_subs_panel.offset_bottom = -84
-	_subs_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_BLUE, 3, 6, 10, 8))
+	_subs_panel.offset_left = -380
+	_subs_panel.offset_top = 116
+	_subs_panel.offset_right = -14
+	_subs_panel.offset_bottom = -112
+	_subs_panel.add_theme_stylebox_override("panel", _make_box(COL_DEEP_NAVY, COL_GOLD, 2, 3, 8, 8))
 	_subs_panel.visible = false
 	_match_layer.add_child(_subs_panel)
-
 	var sub_sc: ScrollContainer = ScrollContainer.new()
 	sub_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_subs_panel.add_child(sub_sc)
 	_subs_body = VBoxContainer.new()
 	_subs_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_subs_body.add_theme_constant_override("separation", 6)
+	_subs_body.add_theme_constant_override("separation", 5)
 	sub_sc.add_child(_subs_body)
 
 
-func _start_full3d_match(fix: Dictionary) -> void:
+func _launch_live_match_from_prematch() -> void:
+	if _screen_mode != "prematch":
+		return
+	_screen_mode = "match"
 	_in_match = true
-	_current_fixture = fix
+	_prematch_timer = 0.0
 	_sub_pick_starter_slot = -1
+	_last_home_score = 0
+	_last_away_score = 0
 	_subs_panel.visible = false
+	_goal_banner.visible = false
 	_hikari_banner.visible = false
 
-	_hud_layer.visible = false
-	_title_layer.visible = false
+	_hide_all_layers()
 	_match_layer.visible = true
 
-	var is_home: bool = bool(fix.get("is_home", fix.get("home", true)))
-	var opp_name: String = String(fix.get("opp_name", "對手球會"))
-	_lbl_m_comp.text = "%s  LIVE 3D" % String(fix.get("comp", state.division))
-	_lbl_m_home.text = state.club_name if is_home else opp_name
-	_lbl_m_away.text = opp_name if is_home else state.club_name
-	_m_home_swatch.color = state.kit_color if is_home else Color("#cc2222")
-	_m_away_swatch.color = Color("#cc2222") if is_home else state.kit_color
-	_lbl_m_score.text = "0 - 0"
-	_lbl_m_clock.text = "前半 00'"
-	_lbl_m_comm_tag.text = "開球"
-	_lbl_m_comm_text.text = "%s vs %s 全 3D 賽事正式展開！" % [_lbl_m_home.text, _lbl_m_away.text]
-	_btn_m_subs.text = "選手交代(3)"
+	var is_home: bool = bool(_current_fixture.get("is_home", _current_fixture.get("home", true)))
+	_m_home_flag.color = state.kit_color if is_home else Color("#cc2222")
+	_m_away_flag.color = Color("#cc2222") if is_home else state.kit_color
+	_lbl_m_home_score.text = "0"
+	_lbl_m_away_score.text = "0"
+	_m_clock_dial.set_clock(0, "前半")
+	_btn_m_tactic.text = String(MENTALITY_SHORT.get(state.mentality, "靜觀"))
+	_btn_m_subs.text = "交代(3)"
+	_lbl_m_comm_speaker.text = "實況旁述"
+	_lbl_m_comm_text.text = "球證吹響哨聲！%s 對陣 %s 正式開波！" % [
+		state.club_name if is_home else String(_current_fixture.get("opp_name", "對手")),
+		String(_current_fixture.get("opp_name", "對手")) if is_home else state.club_name,
+	]
+	if state.squad.size() > 0:
+		var captain: Dictionary = state.squad[mini(9, state.squad.size() - 1)]
+		_on_match_carrier_changed(String(captain.get("pos", "FW")), 10, String(captain.get("name", "王牌")), true)
 
 	_update_match_speed_buttons(1)
-	_update_match_ment_buttons(state.mentality)
-
 	if world_3d != null:
-		world_3d.start_match(state, fix)
+		world_3d.start_match(state, _current_fixture)
+
+
+func _on_match_tactic_cycle() -> void:
+	_play_sfx("click")
+	var idx: int = MENTALITY_LIST.find(state.mentality)
+	if idx == -1:
+		idx = 0
+	idx = (idx + 1) % MENTALITY_LIST.size()
+	state.mentality = MENTALITY_LIST[idx]
+	_btn_m_tactic.text = String(MENTALITY_SHORT.get(state.mentality, "靜觀"))
+	if world_3d != null:
+		world_3d.set_mentality(state.mentality)
+	_show_toast("監督指示變更：%s" % String(MENTALITY_NAMES.get(state.mentality, "靜觀平衡")))
 
 
 func _update_match_speed_buttons(spd: int) -> void:
 	for k: Variant in _m_speed_btns.keys():
 		var kv: int = int(k)
 		var b: Button = _m_speed_btns[k] as Button
-		_style_sega_button(b, COL_SEGA_ORANGE if kv == spd else COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_GOLD if kv == spd else COL_SEGA_SILVER, 13)
-
-
-func _update_match_ment_buttons(ment: String) -> void:
-	for k: Variant in _m_ment_btns.keys():
-		var ks: String = String(k)
-		var b: Button = _m_ment_btns[k] as Button
-		_style_sega_button(b, COL_SEGA_ORANGE if ks == ment else COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_GOLD if ks == ment else COL_SEGA_SILVER, 13)
+		_style_strip_button(b, COL_OFFICE_CRIMSON if kv == spd else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_GOLD if kv == spd else COL_CHROME_EDGE, Color.WHITE, 12)
 
 
 func _toggle_subs_panel() -> void:
@@ -2400,68 +2211,95 @@ func _rebuild_subs_panel() -> void:
 	if world_3d == null:
 		return
 	var left_cnt: int = world_3d.get_subs_left()
-	_btn_m_subs.text = "選手交代(%d)" % left_cnt
-	_subs_body.add_child(_make_label("選手交代 (尚餘 %d 個名額)" % left_cnt, 15, COL_SEGA_BLUE))
-
+	_btn_m_subs.text = "交代(%d)" % left_cnt
+	_subs_body.add_child(_make_label("選手交代 (餘 %d 名額)" % left_cnt, 14, COL_GOLD))
 	if left_cnt <= 0:
-		_subs_body.add_child(_make_label("本場換人名額已用完。", 13, COL_INK_MUTED))
+		_subs_body.add_child(_make_label("換人名額已用完。", 13, Color.WHITE))
 		return
-
 	var starters: Array = world_3d.get_live_starters()
 	var bench: Array = world_3d.get_live_bench()
-
 	if _sub_pick_starter_slot == -1:
-		_subs_body.add_child(_make_label("第 1 步：選擇場上換下球員", 13, COL_SEGA_ORANGE))
+		_subs_body.add_child(_make_label("1. 選擇換下場上球員：", 13, COL_DIGITAL_CYAN))
 		for i: int in range(starters.size()):
 			var sp: Dictionary = starters[i] as Dictionary
 			var b: Button = Button.new()
 			b.text = "[%s] %s (體力 %d%%)" % [String(sp.get("pos", "MF")), String(sp.get("name", "球員")), int(sp.get("stamina", 80))]
-			_style_sega_button(b, COL_SEGA_BLUE, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-			var cap_slot: int = i
+			_style_strip_button(b, COL_NAVY_ROW, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+			var cs: int = i
 			b.pressed.connect(func() -> void:
 				_play_sfx("click")
-				_sub_pick_starter_slot = cap_slot
+				_sub_pick_starter_slot = cs
 				_rebuild_subs_panel()
 			)
 			_subs_body.add_child(b)
 	else:
-		_subs_body.add_child(_make_label("第 2 步：選擇後備上場球員", 13, COL_SEGA_GREEN))
-		var btn_back: Button = Button.new()
-		btn_back.text = "重選換下球員"
-		_style_sega_button(btn_back, COL_SEGA_NAVY, COL_SEGA_BLUE_HI, Color.WHITE, COL_SEGA_SILVER, 12)
-		btn_back.pressed.connect(func() -> void:
+		_subs_body.add_child(_make_label("2. 選擇上場後備球員：", 13, COL_GOLD))
+		var b_bk: Button = Button.new()
+		b_bk.text = "重選換下球員"
+		_style_strip_button(b_bk, COL_OFFICE_DARK, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+		b_bk.pressed.connect(func() -> void:
 			_sub_pick_starter_slot = -1
 			_rebuild_subs_panel()
 		)
-		_subs_body.add_child(btn_back)
-
+		_subs_body.add_child(b_bk)
 		for j: int in range(bench.size()):
 			var bp: Dictionary = bench[j] as Dictionary
 			var b: Button = Button.new()
 			b.text = "[%s] %s (總評 %d)" % [String(bp.get("pos", "MF")), String(bp.get("name", "後備")), GameState.calc_overall(bp)]
-			_style_sega_button(b, COL_SEGA_GREEN, COL_SEGA_GREEN.lightened(0.15), Color.WHITE, COL_SEGA_GOLD, 12)
-			var cap_bidx: int = j
+			_style_strip_button(b, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 12)
+			var cb: int = j
 			b.pressed.connect(func() -> void:
-				var res: Dictionary = world_3d.make_substitution(_sub_pick_starter_slot, cap_bidx)
-				_play_sfx("coin" if bool(res.get("ok", false)) else "fail")
+				var r: Dictionary = world_3d.make_substitution(_sub_pick_starter_slot, cb)
+				_play_sfx("coin" if bool(r.get("ok", false)) else "fail")
 				_sub_pick_starter_slot = -1
 				_subs_panel.visible = false
-				_btn_m_subs.text = "選手交代(%d)" % world_3d.get_subs_left()
-				_show_toast(String(res.get("msg", "完成選手交代！")))
+				_btn_m_subs.text = "交代(%d)" % world_3d.get_subs_left()
+				_show_toast(String(r.get("msg", "選手交代完成！")))
 			)
 			_subs_body.add_child(b)
 
 
-func _on_match_score_changed(home_score: int, away_score: int, _h_sc: Array, _a_sc: Array) -> void:
-	_lbl_m_score.text = "%d - %d" % [home_score, away_score]
+func _on_match_score_changed(home_score: int, away_score: int, h_sc: Array, a_sc: Array) -> void:
+	var scored: bool = (home_score > _last_home_score) or (away_score > _last_away_score)
+	var home_scored: bool = home_score > _last_home_score
+	_last_home_score = home_score
+	_last_away_score = away_score
+	_lbl_m_home_score.text = str(home_score)
+	_lbl_m_away_score.text = str(away_score)
+	if scored and _in_match:
+		var who: String = ""
+		if home_scored and not h_sc.is_empty():
+			who = String(h_sc[h_sc.size() - 1])
+		elif not home_scored and not a_sc.is_empty():
+			who = String(a_sc[a_sc.size() - 1])
+		_lbl_goal_sub.text = "%s 精彩破網！(%d - %d)" % [who if who != "" else "入球", home_score, away_score]
+		_goal_banner.visible = true
+		_goal_timer = 2.2
 
 
 func _on_match_clock_changed(minute: int, half_label: String) -> void:
-	_lbl_m_clock.text = "%s %02d'" % [half_label, minute]
+	_m_clock_dial.set_clock(minute, half_label)
+
+
+func _on_match_carrier_changed(pos_code: String, jersey_num: int, player_name: String, is_mine: bool) -> void:
+	if _lbl_carrier_pos != null:
+		_lbl_carrier_pos.text = pos_code
+	var c: Color = Color(0.14, 0.58, 0.22, 1.0)
+	if pos_code == "GK":
+		c = Color(0.84, 0.62, 0.06, 1.0)
+	elif pos_code == "DF":
+		c = Color(0.12, 0.40, 0.82, 1.0)
+	elif pos_code == "FW":
+		c = Color(0.82, 0.16, 0.16, 1.0)
+	if _carrier_pos_badge != null:
+		_carrier_pos_badge.add_theme_stylebox_override("panel", _make_box(c, Color.WHITE, 1, 2, 4, 1))
+	if _lbl_carrier_name != null:
+		_lbl_carrier_name.text = "%02d  %s" % [jersey_num, player_name]
+		_lbl_carrier_name.add_theme_color_override("font_color", Color.WHITE if is_mine else Color(1.0, 0.86, 0.72, 1.0))
 
 
 func _on_match_commentary(tag: String, text_str: String) -> void:
-	_lbl_m_comm_tag.text = tag if tag != "" else "實況"
+	_lbl_m_comm_speaker.text = "實況解説【%s】" % (tag if tag != "" else "比賽")
 	_lbl_m_comm_text.text = text_str
 
 
@@ -2479,87 +2317,339 @@ func _on_world_sfx(sfx_name: String) -> void:
 func _on_match_finished(summary: Dictionary) -> void:
 	_in_match = false
 	_subs_panel.visible = false
+	_goal_banner.visible = false
 	var my_g: int = int(summary.get("my_goals", 0))
 	var op_g: int = int(summary.get("opp_goals", 0))
 	var att: int = int(summary.get("attendance", mini(state.get_stadium_capacity(), state.fans)))
-	var scorers: Array = summary.get("goal_scorers", []) as Array
-	var assisters: Array = summary.get("assisters", []) as Array
-	var starters_used: Array = summary.get("starters_used", []) as Array
-
 	var res: Dictionary = state.apply_match_result(
-		_current_fixture, my_g, op_g, att, scorers, assisters, starters_used
+		_current_fixture,
+		my_g,
+		op_g,
+		att,
+		summary.get("goal_scorers", []) as Array,
+		summary.get("assisters", []) as Array,
+		summary.get("starters_used", []) as Array
 	)
 	_open_post_match_modal(my_g, op_g, att, res)
 
 
+# ==============================================================================
+# 日程進行 / 各類彈窗 (球員詳細卡 / 三回合交涉 / 留學選擇 / 賽後報告 / 設定)
+# ==============================================================================
+func _on_office_advance_clicked() -> void:
+	var cur_fix: Dictionary = state.get_current_fixture()
+	if not cur_fix.is_empty():
+		_play_sfx("whistle")
+		_start_prematch_intro(cur_fix)
+		return
+
+	_play_sfx("click")
+	var adv: Dictionary = state.advance_half_month()
+	var t_msg: String = String(adv.get("toast", ""))
+	if t_msg != "":
+		_show_toast(t_msg)
+	if bool(adv.get("year_ended", false)):
+		_open_year_end_modal(adv.get("year_summary", {}) as Dictionary)
+	_refresh_office_screen()
+
+
+func _open_player_detail_modal(p: Dictionary) -> void:
+	var ovr: int = GameState.calc_overall(p)
+	var vb: VBoxContainer = _open_modal("選手詳細能力 — %s (%s)" % [String(p["name"]), String(p["pos"])], 610, 470)
+
+	var top_hb: HBoxContainer = HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 12)
+	vb.add_child(top_hb)
+
+	var radar: RadarChartControl = RadarChartControl.new()
+	radar.custom_minimum_size = Vector2(205, 190)
+	radar.set_stats(p.get("stats", [50, 50, 50, 50, 50, 50]) as Array)
+	top_hb.add_child(radar)
+
+	var r_vb: VBoxContainer = VBoxContainer.new()
+	r_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r_vb.add_theme_constant_override("separation", 5)
+	top_hb.add_child(r_vb)
+
+	var cd: Dictionary = _get_cond_arrow(int(p.get("cond", 70)))
+	r_vb.add_child(_make_label("%s | %d歲 | %s | 性格:%s | 總評 %d (%s)" % [
+		String(p["nat"]), int(p["age"]), String(p["growth"]), String(p["personality"]), ovr, _get_rank_letter(ovr)
+	], 13, COL_GOLD))
+	r_vb.add_child(_make_label("球風:%s | 狀態:%s | 疲勞:%d | 年薪 %s (餘%d年)" % [
+		String(p["style"]), String(cd["txt"]), int(p.get("fatigue", 0)),
+		GameState.format_yen(int(p["salary"])), int(p["contract_years"])
+	], 12, Color.WHITE))
+
+	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	var cp: Array = p.get("cap", [80, 80, 80, 80, 80, 80]) as Array
+	for k: int in range(6):
+		var val: int = int(st[k])
+		var bh: HBoxContainer = HBoxContainer.new()
+		bh.add_theme_constant_override("separation", 6)
+		r_vb.add_child(bh)
+		bh.add_child(_make_label("%s %s" % [STAT_NAMES[k], _get_rank_letter(val)], 12, _get_rank_color(val)))
+		var pb: ProgressBar = ProgressBar.new()
+		pb.min_value = 0
+		pb.max_value = 100
+		pb.value = val
+		pb.show_percentage = false
+		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pb.custom_minimum_size = Vector2(0, 14)
+		pb.add_theme_stylebox_override("background", _make_box(COL_OFFICE_DARK, COL_CHROME_EDGE, 1, 2, 0, 0))
+		pb.add_theme_stylebox_override("fill", _make_box(COL_GOLD if val >= 90 else COL_MENU_GREEN_HI, Color.WHITE, 1, 2, 0, 0))
+		bh.add_child(pb)
+		bh.add_child(_make_label("%2d/%2d" % [val, int(cp[k])], 12, Color.WHITE))
+
+	var cmt: Dictionary = GameState.get_sega_comment(ovr)
+	vb.add_child(_make_label("球探評語：「%s」" % String(cmt["text"]), 13, COL_DIGITAL_CYAN))
+
+	var act_hb: HBoxContainer = HBoxContainer.new()
+	act_hb.add_theme_constant_override("separation", 10)
+	vb.add_child(act_hb)
+	var b_ren: Button = Button.new()
+	b_ren.text = "合約續約交涉"
+	b_ren.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_strip_button(b_ren, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_GOLD, Color.WHITE, 14)
+	b_ren.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_open_negotiation_modal(p, true)
+	)
+	act_hb.add_child(b_ren)
+
+	var b_rel: Button = Button.new()
+	b_rel.text = "解約釋出"
+	_style_strip_button(b_rel, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 14)
+	var pid: int = int(p["id"])
+	b_rel.pressed.connect(func() -> void:
+		if state.release_player(pid):
+			_play_sfx("click")
+			_close_modal()
+			_show_toast("已完成解約。")
+			if _screen_mode == "tactics":
+				_refresh_tactics_screen()
+		else:
+			_play_sfx("fail")
+			_show_toast("一線隊不可少於 %d 人！" % GameState.MIN_SQUAD_SIZE)
+	)
+	act_hb.add_child(b_rel)
+
+
+func _open_negotiation_modal(p: Dictionary, is_renewal: bool) -> void:
+	_neg_player = p
+	_neg_is_renewal = is_renewal
+	_neg_round = 1
+	_neg_offer_salary = int(p.get("salary", 1200))
+	_neg_years = 2
+	_render_negotiation_modal("請提出合約報價（原版一次付清轉會費及多年總年薪）。")
+
+
+func _render_negotiation_modal(reply_msg: String) -> void:
+	var ttl: String = "續約交涉 — %s (第%d/3回)" if _neg_is_renewal else "移籍交涉 — %s (第%d/3回)"
+	var vb: VBoxContainer = _open_modal(ttl % [String(_neg_player["name"]), _neg_round], 540, 390)
+	var tfee: int = 0 if _neg_is_renewal else int(_neg_player.get("transfer_fee", 0))
+	var tot: int = tfee + _neg_offer_salary * _neg_years
+
+	var msg_l: Label = _make_label("%s (%s・%d歲・總評%d)\n「%s」" % [
+		String(_neg_player["name"]), String(_neg_player["pos"]),
+		int(_neg_player["age"]), GameState.calc_overall(_neg_player), reply_msg
+	], 14, Color.WHITE)
+	msg_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(msg_l)
+
+	var shb: HBoxContainer = HBoxContainer.new()
+	shb.add_theme_constant_override("separation", 5)
+	vb.add_child(shb)
+	shb.add_child(_make_label("年薪：%s" % GameState.format_yen(_neg_offer_salary), 15, COL_GOLD))
+	var spc: Control = Control.new()
+	spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shb.add_child(spc)
+	for ds: int in [-300, -100, 100, 300, 800]:
+		var b: Button = Button.new()
+		b.text = "%+d萬" % ds
+		_style_strip_button(b, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+		var cds: int = ds
+		b.pressed.connect(func() -> void:
+			_play_sfx("click")
+			_neg_offer_salary = maxi(200, _neg_offer_salary + cds)
+			_render_negotiation_modal(reply_msg)
+		)
+		shb.add_child(b)
+
+	var yhb: HBoxContainer = HBoxContainer.new()
+	yhb.add_theme_constant_override("separation", 5)
+	vb.add_child(yhb)
+	yhb.add_child(_make_label("年期：", 14, Color.WHITE))
+	for yv: int in [1, 2, 3, 4, 5]:
+		var b: Button = Button.new()
+		b.text = "%d年" % yv
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_strip_button(b, COL_OFFICE_CRIMSON if _neg_years == yv else COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_GOLD if _neg_years == yv else COL_CHROME_EDGE, Color.WHITE, 13)
+		var cy: int = yv
+		b.pressed.connect(func() -> void:
+			_play_sfx("click")
+			_neg_years = cy
+			_render_negotiation_modal(reply_msg)
+		)
+		yhb.add_child(b)
+
+	vb.add_child(_make_label("轉會費 %s ＋ 年薪合計 %s ＝ 一次付清 %s\n球會資金：%s" % [
+		GameState.format_yen(tfee), GameState.format_yen(_neg_offer_salary * _neg_years),
+		GameState.format_yen(tot), GameState.format_yen(state.funds)
+	], 13, Color(1.0, 0.45, 0.45, 1.0) if tot > state.funds else COL_DIGITAL_CYAN))
+
+	var btn_go: Button = Button.new()
+	btn_go.text = "★ 正式提出報價！"
+	btn_go.custom_minimum_size = Vector2(0, 44)
+	_style_strip_button(btn_go, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 16)
+	btn_go.pressed.connect(func() -> void:
+		var r: Dictionary = state.negotiate_offer(_neg_player, _neg_is_renewal, _neg_offer_salary, _neg_years, _neg_round)
+		var st_s: String = String(r.get("status", "failed"))
+		var rm: String = String(r.get("msg", ""))
+		if st_s == "signed":
+			_play_sfx("hikari")
+			_close_modal()
+			_show_toast(rm)
+			if _screen_mode == "personnel":
+				_refresh_personnel_screen()
+		elif st_s == "counter":
+			_play_sfx("click")
+			_neg_round += 1
+			_neg_offer_salary = int(r.get("counter_salary", _neg_offer_salary + 100))
+			_render_negotiation_modal(rm)
+		elif st_s == "insufficient":
+			_play_sfx("fail")
+			_render_negotiation_modal(rm)
+		else:
+			_play_sfx("fail")
+			_close_modal()
+			_show_toast(rm)
+	)
+	vb.add_child(btn_go)
+
+
+func _open_study_picker_modal(dest_id: String, dest_name: String) -> void:
+	var vb: VBoxContainer = _open_modal("海外留學派遣：%s" % dest_name, 500, 400)
+	for p: Dictionary in state.squad:
+		if int(p.get("study_left", 0)) > 0 or int(p.get("injured_left", 0)) > 0 or int(p["age"]) >= 29:
+			continue
+		var hb: HBoxContainer = HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 8)
+		vb.add_child(hb)
+		hb.add_child(_make_pos_badge(String(p["pos"])))
+		var l: Label = _make_label("%s (%d歲・總評%d)" % [String(p["name"]), int(p["age"]), GameState.calc_overall(p)], 14, Color.WHITE)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(l)
+		var b: Button = Button.new()
+		b.text = "出發"
+		_style_strip_button(b, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 12)
+		var pid: int = int(p["id"])
+		b.pressed.connect(func() -> void:
+			var r: Dictionary = state.send_study_abroad(pid, dest_id)
+			_play_sfx("coin" if bool(r.get("ok", false)) else "fail")
+			_close_modal()
+			_show_toast(String(r.get("msg", "")))
+			_refresh_hometown_screen()
+		)
+		hb.add_child(b)
+
+
 func _open_post_match_modal(my_g: int, op_g: int, att: int, res: Dictionary) -> void:
-	var verdict: String = String(res.get("verdict", "比賽結束"))
-	var opp_name: String = String(_current_fixture.get("opp_name", "對手"))
-	var vb: VBoxContainer = _open_modal("★ 比賽結果 — %s" % verdict, 540, 420)
-
-	var score_box: PanelContainer = PanelContainer.new()
-	score_box.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_GOLD, 2, 6, 12, 10))
-	score_box.add_child(_make_label(
-		"%s  %d - %d  %s" % [state.club_name, my_g, op_g, opp_name],
-		22, COL_SEGA_GOLD, HORIZONTAL_ALIGNMENT_CENTER
-	))
-	vb.add_child(score_box)
-
-	var lines: Array[String] = []
-	lines.append("入場觀眾：%d 人" % att)
-	lines.append("門票收入：%s   |   勝場獎金：%s" % [
-		GameState.format_yen(int(res.get("gate_rev", 0))),
-		GameState.format_yen(int(res.get("win_bonus", 0))),
-	])
-	if int(res.get("cup_prize", 0)) > 0:
-		lines.append("★ 盃賽獎金：%s" % GameState.format_yen(int(res["cup_prize"])))
+	var vb: VBoxContainer = _open_modal("★ 試合結果 — %s" % String(res.get("verdict", "完場")), 540, 410)
+	vb.add_child(_make_label("%s  %d - %d  %s" % [state.club_name, my_g, op_g, String(_current_fixture.get("opp_name", "對手"))], 26, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3))
+	var lines: Array[String] = [
+		"入場觀眾：%d 人" % att,
+		"門票收入：%s  |  勝場獎金：%s" % [GameState.format_yen(int(res.get("gate_rev", 0))), GameState.format_yen(int(res.get("win_bonus", 0)))],
+		"本場總收益：%s  |  支持者：%+d 人" % [GameState.format_yen(int(res.get("total_inc", 0))), int(res.get("fan_delta", 0))],
+	]
 	if String(res.get("trophy_won", "")) != "":
-		lines.append("★ 勇奪冠軍獎盃：%s ★" % String(res["trophy_won"]))
-	lines.append("本場總收益：%s   |   支持者變動：%+d 人" % [
-		GameState.format_yen(int(res.get("total_inc", 0))),
-		int(res.get("fan_delta", 0)),
-	])
-
-	var g_notes: Array = res.get("growth_notes", []) as Array
-	for gn: Variant in g_notes:
+		lines.append("★ 勇奪冠軍：%s ★" % String(res["trophy_won"]))
+	for gn: Variant in res.get("growth_notes", []) as Array:
 		lines.append("▲ 成長：" + String(gn))
-	var i_notes: Array = res.get("injury_notes", []) as Array
-	for inote: Variant in i_notes:
+	for inote: Variant in res.get("injury_notes", []) as Array:
 		lines.append("▼ 傷情：" + String(inote))
+	var l: Label = _make_label("\n".join(lines), 14, Color.WHITE)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(l)
 
-	var info_l: Label = _make_label("\n".join(lines), 13, COL_INK_DARK)
-	info_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vb.add_child(info_l)
-
-	var btn_back: Button = Button.new()
-	btn_back.text = "返回 3D 球會大本營"
-	btn_back.custom_minimum_size = Vector2(0, 44)
-	_style_sega_button(btn_back, COL_SEGA_ORANGE, COL_SEGA_ORANGE_HI, Color.WHITE, COL_SEGA_GOLD, 15)
-	btn_back.pressed.connect(func() -> void:
+	var btn_ok: Button = Button.new()
+	btn_ok.text = "返回球會社長室 (Office)"
+	btn_ok.custom_minimum_size = Vector2(0, 44)
+	_style_strip_button(btn_ok, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15)
+	btn_ok.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_close_modal()
 		if world_3d != null:
 			world_3d.stop_match()
-			world_3d.sync_club_visuals(state)
-			world_3d.set_camera_mode("hub")
-		_match_layer.visible = false
-		_hud_layer.visible = true
-		_active_tab = "hub"
-		_refresh_hud()
+		_enter_office_screen()
 	)
-	vb.add_child(btn_back)
+	vb.add_child(btn_ok)
 
 
-# ==============================================================================
-# 系統按鈕 / 彈窗 / Toast
-# ==============================================================================
-func _on_toggle_sfx() -> void:
-	if audio == null:
-		return
-	audio.set_enabled(not audio.enabled)
-	_btn_sfx.text = "音效開" if audio.enabled else "音效關"
-	if audio.enabled:
-		_play_sfx("click")
+func _open_year_end_modal(summary: Dictionary) -> void:
+	var vb: VBoxContainer = _open_modal("★ 年度球季結算", 520, 360)
+	var lines: Array[String] = [
+		"第 %d 年球季結束 (%s 第 %d 位)" % [int(summary.get("finished_year", state.year - 1)), String(summary.get("old_div", state.division)), int(summary.get("final_rank", 1))],
+		"年度贊助商入帳：%s" % GameState.format_yen(int(summary.get("sponsor_income", 0))),
+	]
+	if bool(summary.get("promoted", false)):
+		lines.append("★ 恭喜升班 J1 頂級聯賽！★")
+	if bool(summary.get("champion", false)):
+		lines.append("★ 稱霸聯賽勇奪冠軍！★")
+	for n: Variant in summary.get("notes", []) as Array:
+		lines.append("・" + String(n))
+	var l: Label = _make_label("\n".join(lines), 14, Color.WHITE)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(l)
+
+
+func _open_settings_modal() -> void:
+	var vb: VBoxContainer = _open_modal("設定 — 儲存進度・音效・3D 視角", 460, 360)
+	var b_save: Button = Button.new()
+	b_save.text = "儲存目前球會進度 (SAVE)"
+	b_save.custom_minimum_size = Vector2(0, 42)
+	_style_strip_button(b_save, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 15)
+	b_save.pressed.connect(func() -> void:
+		_on_save_clicked()
+		_close_modal()
+	)
+	vb.add_child(b_save)
+
+	var b_sfx: Button = Button.new()
+	b_sfx.text = "音效切換：%s" % ("開啟" if (audio != null and audio.enabled) else "靜音")
+	b_sfx.custom_minimum_size = Vector2(0, 40)
+	_style_strip_button(b_sfx, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 14)
+	b_sfx.pressed.connect(func() -> void:
+		if audio != null:
+			audio.set_enabled(not audio.enabled)
+			b_sfx.text = "音效切換：%s" % ("開啟" if audio.enabled else "靜音")
+			if audio.enabled:
+				_play_sfx("click")
+	)
+	vb.add_child(b_sfx)
+
+	vb.add_child(_make_label("切換背景 3D 鏡頭預覽：", 13, COL_GOLD))
+	var cam_hb: HBoxContainer = HBoxContainer.new()
+	cam_hb.add_theme_constant_override("separation", 6)
+	vb.add_child(cam_hb)
+	for cd: Variant in [
+		{"k": "office", "t": "社長室"},
+		{"k": "hub", "t": "園區全景"},
+		{"k": "training", "t": "練習場"},
+		{"k": "stadium", "t": "主場館"},
+	]:
+		var d: Dictionary = cd as Dictionary
+		var cb: Button = Button.new()
+		cb.text = String(d["t"])
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_strip_button(cb, COL_TEAL_TAB, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 13)
+		var ck: String = String(d["k"])
+		cb.pressed.connect(func() -> void:
+			_play_sfx("click")
+			if world_3d != null:
+				world_3d.set_camera_mode(ck)
+			_close_modal()
+		)
+		cam_hb.add_child(cb)
 
 
 func _on_save_clicked() -> void:
@@ -2580,26 +2670,26 @@ func _build_modal_and_toast() -> void:
 
 	_toast_panel = PanelContainer.new()
 	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast_panel.offset_left = -260
-	_toast_panel.offset_top = 68
-	_toast_panel.offset_right = 260
-	_toast_panel.offset_bottom = 108
-	_toast_panel.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_NAVY, COL_SEGA_GOLD, 2, 6, 14, 8))
+	_toast_panel.offset_left = -270
+	_toast_panel.offset_top = 60
+	_toast_panel.offset_right = 270
+	_toast_panel.offset_bottom = 98
+	_toast_panel.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.08, 0.16, 0.94), COL_GOLD, 2, 3, 14, 6))
 	_toast_panel.visible = false
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_toast_panel)
-	_toast_label = _make_label("", 14, COL_SEGA_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_toast_label = _make_label("", 14, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 2)
 	_toast_panel.add_child(_toast_label)
 
 
-func _open_modal(title_text: String, w: float = 540.0, h: float = 420.0) -> VBoxContainer:
+func _open_modal(title_text: String, w: float = 540.0, h: float = 410.0) -> VBoxContainer:
 	_clear_container(_modal_layer)
 	_modal_layer.visible = true
 
-	var dimmer: ColorRect = ColorRect.new()
-	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dimmer.color = Color(0.02, 0.06, 0.14, 0.56)
-	_modal_layer.add_child(dimmer)
+	var dim: ColorRect = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.0, 0.02, 0.06, 0.62)
+	_modal_layer.add_child(dim)
 
 	var win: PanelContainer = PanelContainer.new()
 	win.set_anchors_preset(Control.PRESET_CENTER)
@@ -2607,35 +2697,34 @@ func _open_modal(title_text: String, w: float = 540.0, h: float = 420.0) -> VBox
 	win.offset_top = -h * 0.5
 	win.offset_right = w * 0.5
 	win.offset_bottom = h * 0.5
-	win.add_theme_stylebox_override("panel", _make_bevel_box(COL_SHEET_BG, COL_SEGA_SILVER, 3, 7, 0, 0))
+	win.add_theme_stylebox_override("panel", _make_box(COL_DEEP_NAVY, COL_CHROME_EDGE, 2, 3, 0, 0))
 	_modal_layer.add_child(win)
 
-	var outer_vb: VBoxContainer = VBoxContainer.new()
-	outer_vb.add_theme_constant_override("separation", 0)
-	win.add_child(outer_vb)
+	var ovb: VBoxContainer = VBoxContainer.new()
+	ovb.add_theme_constant_override("separation", 0)
+	win.add_child(ovb)
 
 	var hdr: PanelContainer = PanelContainer.new()
-	hdr.add_theme_stylebox_override("panel", _make_bevel_box(COL_SEGA_BLUE, COL_SEGA_CYAN_LINE, 1, 5, 12, 8))
-	outer_vb.add_child(hdr)
-	var hdr_hb: HBoxContainer = HBoxContainer.new()
-	hdr.add_child(hdr_hb)
-	var t_lbl: Label = _make_label(title_text, 16, Color.WHITE)
-	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr_hb.add_child(t_lbl)
-	var btn_x: Button = Button.new()
-	btn_x.text = "關閉"
-	_style_sega_button(btn_x, COL_SEGA_NAVY, COL_SEGA_RED, Color.WHITE, COL_SEGA_SILVER, 12)
-	btn_x.pressed.connect(func() -> void:
+	hdr.add_theme_stylebox_override("panel", _make_box(COL_OFFICE_CRIMSON, COL_CHROME_EDGE, 1, 0, 12, 7))
+	ovb.add_child(hdr)
+	var hhb: HBoxContainer = HBoxContainer.new()
+	hdr.add_child(hhb)
+	var tl: Label = _make_label(title_text, 16, COL_GOLD)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hhb.add_child(tl)
+	var bx: Button = Button.new()
+	bx.text = "關閉"
+	_style_strip_button(bx, COL_OFFICE_DARK, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 12)
+	bx.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_close_modal()
 	)
-	hdr_hb.add_child(btn_x)
+	hhb.add_child(bx)
 
 	var sc: ScrollContainer = ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	outer_vb.add_child(sc)
-
+	ovb.add_child(sc)
 	var pad: MarginContainer = MarginContainer.new()
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_theme_constant_override("margin_left", 14)
@@ -2644,11 +2733,11 @@ func _open_modal(title_text: String, w: float = 540.0, h: float = 420.0) -> VBox
 	pad.add_theme_constant_override("margin_bottom", 12)
 	sc.add_child(pad)
 
-	var content_vb: VBoxContainer = VBoxContainer.new()
-	content_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content_vb.add_theme_constant_override("separation", 10)
-	pad.add_child(content_vb)
-	return content_vb
+	var body: VBoxContainer = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 10)
+	pad.add_child(body)
+	return body
 
 
 func _close_modal() -> void:

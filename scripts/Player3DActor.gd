@@ -1,8 +1,10 @@
 class_name Player3DActor
 extends Node3D
 
-## High-craft articulated 3D miniature Sega Sakatsuku 2002 footballer (~1.75m tall).
-## Uses shared static meshes for locked 60fps on iPhone Xogot mobile GPUs.
+## High-craft articulated 3D Sega Sakatsuku 2002 footballer (~1.82m athletic proportions).
+## Features realistic grounded turf shadow disc, optional vertical stripe kit, sock trim,
+## authentic Sakatsuku black-box white-border overhead nameplate, vertical 3D formation stat bar,
+## and shared static meshes for locked 60fps on iPhone Xogot mobile GPUs.
 
 const FONT_PATH: String = "res://assets/fonts/hk_arcade_bold.otf"
 const HAIR_PALETTE: Array[Color] = [
@@ -12,12 +14,13 @@ const HAIR_PALETTE: Array[Color] = [
 	Color(0.76, 0.58, 0.22, 1.0), # Golden blonde
 ]
 
-# Shared static meshes across all Player3DActor instances (zero redundant GPU buffers)
+# Shared static meshes across all Player3DActor instances
 static var _shared_ready: bool = false
 static var _shared_font: Font = null
 static var _mesh_shadow: CylinderMesh
 static var _mesh_torso: BoxMesh
-static var _mesh_stripe: BoxMesh
+static var _mesh_stripe_horiz: BoxMesh
+static var _mesh_stripe_vert: BoxMesh
 static var _mesh_collar: BoxMesh
 static var _mesh_shorts: BoxMesh
 static var _mesh_neck: CylinderMesh
@@ -27,11 +30,16 @@ static var _mesh_sleeve: BoxMesh
 static var _mesh_forearm: BoxMesh
 static var _mesh_glove: BoxMesh
 static var _mesh_thigh: BoxMesh
+static var _mesh_sock_cuff: BoxMesh
 static var _mesh_sock: BoxMesh
 static var _mesh_boot: BoxMesh
 static var _mesh_select_ring: TorusMesh
 static var _mesh_hikari_ring: TorusMesh
 static var _mesh_spark: BoxMesh
+static var _mesh_label_quad: QuadMesh
+static var _mesh_bar_frame: BoxMesh
+static var _mesh_bar_bg: BoxMesh
+static var _mesh_bar_fill: BoxMesh
 
 static var _mat_shadow_shared: StandardMaterial3D
 static var _mat_skin_shared: StandardMaterial3D
@@ -39,6 +47,10 @@ static var _mat_white_shared: StandardMaterial3D
 static var _mat_boot_shared: StandardMaterial3D
 static var _mat_glove_shared: StandardMaterial3D
 static var _mat_spark_shared: StandardMaterial3D
+static var _mat_label_border_shared: StandardMaterial3D
+static var _mat_label_bg_shared: StandardMaterial3D
+static var _mat_bar_frame_shared: StandardMaterial3D
+static var _mat_bar_bg_shared: StandardMaterial3D
 
 var _built: bool = false
 
@@ -53,14 +65,16 @@ var _r_leg: Node3D
 
 # Re-colorable mesh instances & per-actor materials
 var _torso_mi: MeshInstance3D
-var _stripe_mi: MeshInstance3D
+var _stripe_horiz_mi: MeshInstance3D
+var _stripe_vert_l_mi: MeshInstance3D
+var _stripe_vert_r_mi: MeshInstance3D
 var _shorts_mi: MeshInstance3D
 var _l_sleeve_mi: MeshInstance3D
 var _r_sleeve_mi: MeshInstance3D
 var _l_glove_mi: MeshInstance3D
 var _r_glove_mi: MeshInstance3D
-var _l_thigh_cuff_mi: MeshInstance3D
-var _r_thigh_cuff_mi: MeshInstance3D
+var _l_sock_cuff_mi: MeshInstance3D
+var _r_sock_cuff_mi: MeshInstance3D
 var _hair_mi: MeshInstance3D
 
 var _mat_jersey: StandardMaterial3D
@@ -69,12 +83,17 @@ var _mat_shorts: StandardMaterial3D
 var _mat_hair: StandardMaterial3D
 var _mat_select_ring: StandardMaterial3D
 var _mat_hikari_ring: StandardMaterial3D
+var _mat_bar_fill: StandardMaterial3D
 
-# VFX & Selection & Floating Tag
+# VFX, Selection, Overhead Nameplate & Vertical Formation Stat Bar
 var _select_ring: MeshInstance3D
 var _hikari_ring: MeshInstance3D
 var _hikari_particles: CPUParticles3D
 var _name_label: Label3D
+var _label_border_mi: MeshInstance3D
+var _label_bg_mi: MeshInstance3D
+var _stat_bar_root: Node3D
+var _stat_bar_fill: MeshInstance3D
 
 # Animation runtime state
 var _is_selected: bool = false
@@ -101,59 +120,68 @@ static func _ensure_shared_resources() -> void:
 		if f_res is Font:
 			_shared_font = f_res as Font
 
+	# Realistic grounded shadow oval disc on grass
 	_mesh_shadow = CylinderMesh.new()
-	_mesh_shadow.top_radius = 0.42
-	_mesh_shadow.bottom_radius = 0.42
-	_mesh_shadow.height = 0.02
-	_mesh_shadow.radial_segments = 12
+	_mesh_shadow.top_radius = 0.44
+	_mesh_shadow.bottom_radius = 0.44
+	_mesh_shadow.height = 0.018
+	_mesh_shadow.radial_segments = 14
 
+	# Athletic Sakatsuku 2002 footballer proportions (~1.82m)
 	_mesh_torso = BoxMesh.new()
-	_mesh_torso.size = Vector3(0.48, 0.50, 0.28)
+	_mesh_torso.size = Vector3(0.46, 0.52, 0.25)
 
-	_mesh_stripe = BoxMesh.new()
-	_mesh_stripe.size = Vector3(0.50, 0.13, 0.30)
+	_mesh_stripe_horiz = BoxMesh.new()
+	_mesh_stripe_horiz.size = Vector3(0.48, 0.12, 0.27)
+
+	_mesh_stripe_vert = BoxMesh.new()
+	_mesh_stripe_vert.size = Vector3(0.11, 0.525, 0.268)
 
 	_mesh_collar = BoxMesh.new()
-	_mesh_collar.size = Vector3(0.24, 0.08, 0.22)
+	_mesh_collar.size = Vector3(0.22, 0.075, 0.20)
 
 	_mesh_shorts = BoxMesh.new()
-	_mesh_shorts.size = Vector3(0.46, 0.26, 0.27)
+	_mesh_shorts.size = Vector3(0.44, 0.27, 0.25)
 
 	_mesh_neck = CylinderMesh.new()
-	_mesh_neck.top_radius = 0.075
-	_mesh_neck.bottom_radius = 0.085
+	_mesh_neck.top_radius = 0.07
+	_mesh_neck.bottom_radius = 0.08
 	_mesh_neck.height = 0.12
 	_mesh_neck.radial_segments = 8
 
 	_mesh_head = SphereMesh.new()
-	_mesh_head.radius = 0.19
-	_mesh_head.height = 0.38
+	_mesh_head.radius = 0.175
+	_mesh_head.height = 0.35
 	_mesh_head.radial_segments = 12
 	_mesh_head.rings = 6
 
 	_mesh_hair = SphereMesh.new()
-	_mesh_hair.radius = 0.20
-	_mesh_hair.height = 0.24
+	_mesh_hair.radius = 0.184
+	_mesh_hair.height = 0.22
 	_mesh_hair.radial_segments = 12
 	_mesh_hair.rings = 5
 
 	_mesh_sleeve = BoxMesh.new()
-	_mesh_sleeve.size = Vector3(0.15, 0.22, 0.15)
+	_mesh_sleeve.size = Vector3(0.14, 0.23, 0.14)
 
 	_mesh_forearm = BoxMesh.new()
-	_mesh_forearm.size = Vector3(0.115, 0.26, 0.115)
+	_mesh_forearm.size = Vector3(0.105, 0.28, 0.105)
 
 	_mesh_glove = BoxMesh.new()
-	_mesh_glove.size = Vector3(0.135, 0.12, 0.145)
+	_mesh_glove.size = Vector3(0.13, 0.12, 0.14)
 
+	# Longer athletic legs (hip at y=0.72 -> boots cleanly at y=0.0)
 	_mesh_thigh = BoxMesh.new()
-	_mesh_thigh.size = Vector3(0.165, 0.22, 0.165)
+	_mesh_thigh.size = Vector3(0.155, 0.25, 0.155)
+
+	_mesh_sock_cuff = BoxMesh.new()
+	_mesh_sock_cuff.size = Vector3(0.148, 0.07, 0.148)
 
 	_mesh_sock = BoxMesh.new()
-	_mesh_sock.size = Vector3(0.145, 0.30, 0.145)
+	_mesh_sock.size = Vector3(0.135, 0.33, 0.135)
 
 	_mesh_boot = BoxMesh.new()
-	_mesh_boot.size = Vector3(0.155, 0.10, 0.24)
+	_mesh_boot.size = Vector3(0.145, 0.10, 0.24)
 
 	_mesh_select_ring = TorusMesh.new()
 	_mesh_select_ring.inner_radius = 0.56
@@ -170,8 +198,22 @@ static func _ensure_shared_resources() -> void:
 	_mesh_spark = BoxMesh.new()
 	_mesh_spark.size = Vector3(0.18, 0.18, 0.18)
 
+	_mesh_label_quad = QuadMesh.new()
+	_mesh_label_quad.size = Vector2(1.0, 0.40)
+
+	# Vertical 3D Formation Stat Bar meshes (white frame + dark blue track + glowing blue fill)
+	_mesh_bar_frame = BoxMesh.new()
+	_mesh_bar_frame.size = Vector3(0.24, 1.66, 0.12)
+
+	_mesh_bar_bg = BoxMesh.new()
+	_mesh_bar_bg.size = Vector3(0.17, 1.56, 0.14)
+
+	_mesh_bar_fill = BoxMesh.new()
+	_mesh_bar_fill.size = Vector3(0.14, 1.50, 0.16)
+
+	# Shared materials
 	_mat_shadow_shared = StandardMaterial3D.new()
-	_mat_shadow_shared.albedo_color = Color(0.0, 0.0, 0.0, 0.36)
+	_mat_shadow_shared.albedo_color = Color(0.03, 0.08, 0.03, 0.42)
 	_mat_shadow_shared.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat_shadow_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
@@ -184,8 +226,8 @@ static func _ensure_shared_resources() -> void:
 	_mat_white_shared.roughness = 0.62
 
 	_mat_boot_shared = StandardMaterial3D.new()
-	_mat_boot_shared.albedo_color = Color(0.11, 0.12, 0.15, 1.0)
-	_mat_boot_shared.roughness = 0.45
+	_mat_boot_shared.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
+	_mat_boot_shared.roughness = 0.42
 
 	_mat_glove_shared = StandardMaterial3D.new()
 	_mat_glove_shared.albedo_color = Color(0.98, 0.96, 0.86, 1.0)
@@ -195,6 +237,29 @@ static func _ensure_shared_resources() -> void:
 	_mat_spark_shared.albedo_color = Color(1.0, 0.92, 0.28, 1.0)
 	_mat_spark_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mesh_spark.material = _mat_spark_shared
+
+	_mat_label_border_shared = StandardMaterial3D.new()
+	_mat_label_border_shared.albedo_color = Color(0.96, 0.98, 1.0, 0.94)
+	_mat_label_border_shared.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_label_border_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_label_border_shared.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat_label_border_shared.render_priority = 3
+
+	_mat_label_bg_shared = StandardMaterial3D.new()
+	_mat_label_bg_shared.albedo_color = Color(0.04, 0.06, 0.11, 0.84)
+	_mat_label_bg_shared.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_label_bg_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_label_bg_shared.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat_label_bg_shared.render_priority = 4
+
+	_mat_bar_frame_shared = StandardMaterial3D.new()
+	_mat_bar_frame_shared.albedo_color = Color(0.96, 0.98, 1.0, 0.96)
+	_mat_bar_frame_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	_mat_bar_bg_shared = StandardMaterial3D.new()
+	_mat_bar_bg_shared.albedo_color = Color(0.05, 0.12, 0.30, 0.92)
+	_mat_bar_bg_shared.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_bar_bg_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
 func _ready() -> void:
@@ -224,68 +289,89 @@ func _ensure_built() -> void:
 	_mat_hair.albedo_color = HAIR_PALETTE[0]
 	_mat_hair.roughness = 0.78
 
-	# Grounded contact shadow disc
+	_mat_bar_fill = StandardMaterial3D.new()
+	_mat_bar_fill.albedo_color = Color(0.18, 0.72, 1.0, 1.0)
+	_mat_bar_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# Realistic grounded turf shadow oval disc (Y = 0.02)
 	_shadow_disc = MeshInstance3D.new()
-	_shadow_disc.name = "ContactShadow"
+	_shadow_disc.name = "GroundShadowDisc"
 	_shadow_disc.mesh = _mesh_shadow
 	_shadow_disc.material_override = _mat_shadow_shared
 	_shadow_disc.position = Vector3(0.0, 0.02, 0.0)
+	_shadow_disc.scale = Vector3(1.12, 1.0, 0.88)
 	add_child(_shadow_disc)
 
-	# Articulated Body Root (~1.75m total height from boots y=0.0 to hair crown y=1.76)
+	# Articulated Body Root (~1.82m athletic footballer silhouette)
 	_body_root = Node3D.new()
 	_body_root.name = "BodyRoot"
 	add_child(_body_root)
 
-	# --- LEGS (hip pivot y = 0.62 -> boots rest cleanly on y = 0.0) ---
-	_l_leg = _build_leg("LeftLeg", -0.13)
-	_r_leg = _build_leg("RightLeg", 0.13)
+	# --- LEGS (hip pivot y = 0.72 -> boots rest cleanly on y = 0.0) ---
+	_l_leg = _build_leg("LeftLeg", -0.125)
+	_r_leg = _build_leg("RightLeg", 0.125)
 
 	# --- SHORTS ---
 	_shorts_mi = MeshInstance3D.new()
 	_shorts_mi.name = "Shorts"
 	_shorts_mi.mesh = _mesh_shorts
 	_shorts_mi.material_override = _mat_shorts
-	_shorts_mi.position = Vector3(0.0, 0.75, 0.0)
+	_shorts_mi.position = Vector3(0.0, 0.85, 0.0)
 	_body_root.add_child(_shorts_mi)
 
-	# --- JERSEY TORSO + CHEST STRIPE + WHITE COLLAR ---
+	# --- JERSEY TORSO + HORIZONTAL/VERTICAL STRIPE OPTIONS + WHITE COLLAR ---
 	_torso_mi = MeshInstance3D.new()
 	_torso_mi.name = "Torso"
 	_torso_mi.mesh = _mesh_torso
 	_torso_mi.material_override = _mat_jersey
-	_torso_mi.position = Vector3(0.0, 1.13, 0.0)
+	_torso_mi.position = Vector3(0.0, 1.24, 0.0)
 	_body_root.add_child(_torso_mi)
 
-	_stripe_mi = MeshInstance3D.new()
-	_stripe_mi.name = "ChestStripe"
-	_stripe_mi.mesh = _mesh_stripe
-	_stripe_mi.material_override = _mat_stripe
-	_stripe_mi.position = Vector3(0.0, 1.16, 0.0)
-	_body_root.add_child(_stripe_mi)
+	_stripe_horiz_mi = MeshInstance3D.new()
+	_stripe_horiz_mi.name = "ChestStripe"
+	_stripe_horiz_mi.mesh = _mesh_stripe_horiz
+	_stripe_horiz_mi.material_override = _mat_stripe
+	_stripe_horiz_mi.position = Vector3(0.0, 1.27, 0.0)
+	_body_root.add_child(_stripe_horiz_mi)
+
+	_stripe_vert_l_mi = MeshInstance3D.new()
+	_stripe_vert_l_mi.name = "VertStripeL"
+	_stripe_vert_l_mi.mesh = _mesh_stripe_vert
+	_stripe_vert_l_mi.material_override = _mat_stripe
+	_stripe_vert_l_mi.position = Vector3(-0.11, 1.24, 0.0)
+	_stripe_vert_l_mi.visible = false
+	_body_root.add_child(_stripe_vert_l_mi)
+
+	_stripe_vert_r_mi = MeshInstance3D.new()
+	_stripe_vert_r_mi.name = "VertStripeR"
+	_stripe_vert_r_mi.mesh = _mesh_stripe_vert
+	_stripe_vert_r_mi.material_override = _mat_stripe
+	_stripe_vert_r_mi.position = Vector3(0.11, 1.24, 0.0)
+	_stripe_vert_r_mi.visible = false
+	_body_root.add_child(_stripe_vert_r_mi)
 
 	var collar_mi: MeshInstance3D = MeshInstance3D.new()
 	collar_mi.name = "WhiteCollar"
 	collar_mi.mesh = _mesh_collar
 	collar_mi.material_override = _mat_white_shared
-	collar_mi.position = Vector3(0.0, 1.39, 0.0)
+	collar_mi.position = Vector3(0.0, 1.51, 0.0)
 	_body_root.add_child(collar_mi)
 
-	# --- ARMS (shoulder pivot y = 1.32) ---
-	_l_arm = _build_arm("LeftArm", -0.32, true)
-	_r_arm = _build_arm("RightArm", 0.32, false)
+	# --- ARMS (natural athletic shoulder pivot y = 1.43) ---
+	_l_arm = _build_arm("LeftArm", -0.30, true)
+	_r_arm = _build_arm("RightArm", 0.30, false)
 
 	# --- NECK + HEAD + HAIR CAP ---
 	var neck_mi: MeshInstance3D = MeshInstance3D.new()
 	neck_mi.name = "Neck"
 	neck_mi.mesh = _mesh_neck
 	neck_mi.material_override = _mat_skin_shared
-	neck_mi.position = Vector3(0.0, 1.43, 0.0)
+	neck_mi.position = Vector3(0.0, 1.54, 0.0)
 	_body_root.add_child(neck_mi)
 
 	_head_node = Node3D.new()
 	_head_node.name = "HeadNode"
-	_head_node.position = Vector3(0.0, 1.57, 0.0)
+	_head_node.position = Vector3(0.0, 1.66, 0.0)
 	_body_root.add_child(_head_node)
 
 	var head_mi: MeshInstance3D = MeshInstance3D.new()
@@ -298,7 +384,7 @@ func _ensure_built() -> void:
 	_hair_mi.name = "HairCap"
 	_hair_mi.mesh = _mesh_hair
 	_hair_mi.material_override = _mat_hair
-	_hair_mi.position = Vector3(0.0, 0.08, -0.02)
+	_hair_mi.position = Vector3(0.0, 0.075, -0.02)
 	_head_node.add_child(_hair_mi)
 
 	# --- GOLDEN FLOOR SELECTION RING (Formation View) ---
@@ -329,7 +415,7 @@ func _ensure_built() -> void:
 
 	_hikari_particles = CPUParticles3D.new()
 	_hikari_particles.name = "HikariParticles"
-	_hikari_particles.position = Vector3(0.0, 0.95, 0.0)
+	_hikari_particles.position = Vector3(0.0, 1.0, 0.0)
 	_hikari_particles.emitting = false
 	_hikari_particles.one_shot = true
 	_hikari_particles.explosiveness = 0.88
@@ -345,26 +431,70 @@ func _ensure_built() -> void:
 	_hikari_particles.mesh = _mesh_spark
 	add_child(_hikari_particles)
 
-	# --- FLOATING 3D NAME / OVR / POS TAG ---
+	# --- ORIGINAL SAKATSUKU OVERHEAD BLACK-BOX WHITE-BORDER NAMEPLATE ---
+	_label_border_mi = MeshInstance3D.new()
+	_label_border_mi.name = "LabelBorder"
+	_label_border_mi.mesh = _mesh_label_quad
+	_label_border_mi.material_override = _mat_label_border_shared
+	_label_border_mi.position = Vector3(0.0, 2.26, 0.0)
+	_label_border_mi.visible = false
+	add_child(_label_border_mi)
+
+	_label_bg_mi = MeshInstance3D.new()
+	_label_bg_mi.name = "LabelBg"
+	_label_bg_mi.mesh = _mesh_label_quad
+	_label_bg_mi.material_override = _mat_label_bg_shared
+	_label_bg_mi.position = Vector3(0.0, 2.26, 0.0)
+	_label_bg_mi.visible = false
+	add_child(_label_bg_mi)
+
 	_name_label = Label3D.new()
 	_name_label.name = "NameLabel"
-	_name_label.position = Vector3(0.0, 2.22, 0.0)
+	_name_label.position = Vector3(0.0, 2.26, 0.0)
 	_name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_name_label.font_size = 30
-	_name_label.outline_size = 9
-	_name_label.pixel_size = 0.011
-	_name_label.modulate = Color(1.0, 0.99, 0.94, 1.0)
-	_name_label.outline_modulate = Color(0.04, 0.08, 0.16, 0.96)
+	_name_label.render_priority = 6
+	_name_label.font_size = 28
+	_name_label.outline_size = 10
+	_name_label.pixel_size = 0.0105
+	_name_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_name_label.outline_modulate = Color(0.02, 0.04, 0.08, 0.98)
 	if _shared_font != null:
 		_name_label.font = _shared_font
 	_name_label.visible = false
 	add_child(_name_label)
 
+	# --- VERTICAL 3D FORMATION STAT BAR (White Frame + Blue Track + Glowing Fill) ---
+	_stat_bar_root = Node3D.new()
+	_stat_bar_root.name = "StatBar3D"
+	# Positioned beside player's right side when viewed from behind our goal (+Z side when facing +X)
+	_stat_bar_root.position = Vector3(-0.62, 0.08, 0.0)
+	_stat_bar_root.visible = false
+	add_child(_stat_bar_root)
+
+	var frame_mi: MeshInstance3D = MeshInstance3D.new()
+	frame_mi.mesh = _mesh_bar_frame
+	frame_mi.material_override = _mat_bar_frame_shared
+	frame_mi.position = Vector3(0.0, 0.83, 0.0)
+	_stat_bar_root.add_child(frame_mi)
+
+	var bg_mi: MeshInstance3D = MeshInstance3D.new()
+	bg_mi.mesh = _mesh_bar_bg
+	bg_mi.material_override = _mat_bar_bg_shared
+	bg_mi.position = Vector3(0.0, 0.83, 0.0)
+	_stat_bar_root.add_child(bg_mi)
+
+	_stat_bar_fill = MeshInstance3D.new()
+	_stat_bar_fill.name = "BarFill"
+	_stat_bar_fill.mesh = _mesh_bar_fill
+	_stat_bar_fill.material_override = _mat_bar_fill
+	_stat_bar_fill.position = Vector3(0.0, 0.83, 0.0)
+	_stat_bar_root.add_child(_stat_bar_fill)
+
 
 func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	var arm_pivot: Node3D = Node3D.new()
 	arm_pivot.name = arm_name
-	arm_pivot.position = Vector3(x_offset, 1.32, 0.0)
+	arm_pivot.position = Vector3(x_offset, 1.43, 0.0)
 	_body_root.add_child(arm_pivot)
 
 	var sleeve_mi: MeshInstance3D = MeshInstance3D.new()
@@ -376,13 +506,13 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	var forearm_mi: MeshInstance3D = MeshInstance3D.new()
 	forearm_mi.mesh = _mesh_forearm
 	forearm_mi.material_override = _mat_skin_shared
-	forearm_mi.position = Vector3(0.0, -0.32, 0.0)
+	forearm_mi.position = Vector3(0.0, -0.34, 0.0)
 	arm_pivot.add_child(forearm_mi)
 
 	var glove_mi: MeshInstance3D = MeshInstance3D.new()
 	glove_mi.mesh = _mesh_glove
 	glove_mi.material_override = _mat_glove_shared
-	glove_mi.position = Vector3(0.0, -0.46, 0.01)
+	glove_mi.position = Vector3(0.0, -0.49, 0.01)
 	glove_mi.visible = false
 	arm_pivot.add_child(glove_mi)
 
@@ -399,33 +529,36 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 func _build_leg(leg_name: String, x_offset: float) -> Node3D:
 	var leg_pivot: Node3D = Node3D.new()
 	leg_pivot.name = leg_name
-	leg_pivot.position = Vector3(x_offset, 0.62, 0.0)
+	leg_pivot.position = Vector3(x_offset, 0.72, 0.0)
 	_body_root.add_child(leg_pivot)
 
-	# Upper thigh (skin with shorts cuff blend)
 	var thigh_mi: MeshInstance3D = MeshInstance3D.new()
 	thigh_mi.mesh = _mesh_thigh
 	thigh_mi.material_override = _mat_skin_shared
-	thigh_mi.position = Vector3(0.0, -0.11, 0.0)
+	thigh_mi.position = Vector3(0.0, -0.125, 0.0)
 	leg_pivot.add_child(thigh_mi)
 
+	# Club-colored sock top trim cuff (Sakatsuku football sock detail)
+	var cuff_mi: MeshInstance3D = MeshInstance3D.new()
+	cuff_mi.mesh = _mesh_sock_cuff
+	cuff_mi.material_override = _mat_jersey
+	cuff_mi.position = Vector3(0.0, -0.275, 0.0)
+	leg_pivot.add_child(cuff_mi)
 	if x_offset < 0.0:
-		_l_thigh_cuff_mi = thigh_mi
+		_l_sock_cuff_mi = cuff_mi
 	else:
-		_r_thigh_cuff_mi = thigh_mi
+		_r_sock_cuff_mi = cuff_mi
 
-	# White football sock shin
 	var sock_mi: MeshInstance3D = MeshInstance3D.new()
 	sock_mi.mesh = _mesh_sock
 	sock_mi.material_override = _mat_white_shared
-	sock_mi.position = Vector3(0.0, -0.37, 0.0)
+	sock_mi.position = Vector3(0.0, -0.465, 0.0)
 	leg_pivot.add_child(sock_mi)
 
-	# Dark football boot (toes facing +Z forward)
 	var boot_mi: MeshInstance3D = MeshInstance3D.new()
 	boot_mi.mesh = _mesh_boot
 	boot_mi.material_override = _mat_boot_shared
-	boot_mi.position = Vector3(0.0, -0.57, 0.04)
+	boot_mi.position = Vector3(0.0, -0.67, 0.04)
 	leg_pivot.add_child(boot_mi)
 
 	return leg_pivot
@@ -436,26 +569,35 @@ func configure(
 	shorts_col: Color,
 	is_gk: bool = false,
 	p_name: String = "",
-	show_label: bool = false
+	show_label: bool = false,
+	vertical_stripes: bool = false
 ) -> void:
 	_ensure_built()
 
 	_mat_jersey.albedo_color = jersey_col
 	_mat_shorts.albedo_color = shorts_col
 
-	# High-contrast chest stripe (dark navy on bright kits, crisp white on dark kits)
 	var lum: float = jersey_col.r * 0.299 + jersey_col.g * 0.587 + jersey_col.b * 0.114
 	if is_gk:
 		_mat_stripe.albedo_color = Color(0.10, 0.14, 0.22, 1.0) if lum > 0.55 else Color(1.0, 0.95, 0.45, 1.0)
 	else:
 		_mat_stripe.albedo_color = Color(0.10, 0.18, 0.36, 1.0) if lum > 0.72 else Color(0.98, 0.99, 1.0, 1.0)
 
+	# Toggle two-tone vertical stripe jersey vs classic J-League chest band
+	var use_vert: bool = vertical_stripes and not is_gk
+	if _stripe_horiz_mi != null:
+		_stripe_horiz_mi.visible = not use_vert
+	if _stripe_vert_l_mi != null:
+		_stripe_vert_l_mi.visible = use_vert
+	if _stripe_vert_r_mi != null:
+		_stripe_vert_r_mi.visible = use_vert
+
 	if _l_glove_mi != null:
 		_l_glove_mi.visible = is_gk
 	if _r_glove_mi != null:
 		_r_glove_mi.visible = is_gk
 
-	# Deterministic varied hair color from player name (mostly dark/brown, occasional gold!)
+	# Deterministic varied hair color from player name
 	var h_val: int = absi(p_name.hash()) if not p_name.is_empty() else (get_instance_id() % 97)
 	var h_roll: int = h_val % 10
 	var hair_idx: int = 0
@@ -485,8 +627,41 @@ func set_label_text(txt: String, show: bool) -> void:
 	_ensure_built()
 	if _name_label == null:
 		return
+	var vis: bool = show and not txt.is_empty()
 	_name_label.text = txt
-	_name_label.visible = show and not txt.is_empty()
+	_name_label.visible = vis
+	if _label_border_mi != null and _label_bg_mi != null:
+		_label_border_mi.visible = vis
+		_label_bg_mi.visible = vis
+		if vis:
+			# Dynamically size crisp black-box white-frame pill around CJK / ASCII text
+			var w: float = clampf(float(txt.length()) * 0.25 + 0.36, 0.78, 3.4)
+			_label_border_mi.scale = Vector3(w + 0.08, 1.16, 1.0)
+			_label_bg_mi.scale = Vector3(w, 1.0, 1.0)
+
+
+func show_stat_bar(ratio: float) -> void:
+	_ensure_built()
+	if _stat_bar_root == null or _stat_bar_fill == null:
+		return
+	if ratio < 0.0:
+		_stat_bar_root.visible = false
+		return
+	var r: float = clampf(ratio, 0.06, 1.0)
+	_stat_bar_root.visible = true
+	var bar_full_h: float = 1.50
+	_stat_bar_fill.scale = Vector3(1.0, r, 1.0)
+	_stat_bar_fill.position = Vector3(0.0, 0.08 + bar_full_h * r * 0.5, 0.0)
+	if r >= 0.78:
+		_mat_bar_fill.albedo_color = Color(0.32, 0.92, 1.0, 1.0)
+	elif r >= 0.55:
+		_mat_bar_fill.albedo_color = Color(0.16, 0.70, 1.0, 1.0)
+	else:
+		_mat_bar_fill.albedo_color = Color(0.24, 0.54, 0.92, 1.0)
+
+
+func hide_stat_bar() -> void:
+	show_stat_bar(-1.0)
 
 
 func animate_move(delta: float, speed_norm: float) -> void:
@@ -494,7 +669,6 @@ func animate_move(delta: float, speed_norm: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	var spd: float = clampf(speed_norm, 0.0, 1.6)
 
-	# Active dive or celebration overrides locomotion pose
 	if _dive_timer > 0.0 or _celebrate_timer > 0.0:
 		return
 
@@ -514,7 +688,6 @@ func animate_move(delta: float, speed_norm: float) -> void:
 		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, 0.08, clampf(dt * 10.0, 0.0, 1.0))
 		_r_arm.rotation.z = lerpf(_r_arm.rotation.z, -0.08, clampf(dt * 10.0, 0.0, 1.0))
 	else:
-		# Subtle idle breathing stance
 		_run_phase += dt * 2.4
 		var idle_t: float = clampf(dt * 10.0, 0.0, 1.0)
 		_body_root.position.y = lerpf(_body_root.position.y, sin(_run_phase) * 0.02, idle_t)
@@ -552,7 +725,7 @@ func trigger_hikari_aura() -> void:
 		_hikari_ring.visible = true
 		_hikari_ring.position = Vector3(0.0, 0.14, 0.0)
 		_hikari_ring.scale = Vector3(0.75, 1.0, 0.75)
-	if _hikari_particles != null:
+	if _hikari_particles != null and _hikari_particles.is_inside_tree():
 		_hikari_particles.restart()
 		_hikari_particles.emitting = true
 
@@ -562,14 +735,12 @@ func _process(delta: float) -> void:
 		return
 	var dt: float = minf(delta, 0.05)
 
-	# Selection ring pulse (Formation view)
 	if _is_selected and _select_ring != null and _select_ring.visible:
 		_select_phase += dt * 4.2
 		var s: float = 1.0 + sin(_select_phase) * 0.11
 		_select_ring.scale = Vector3(s, 1.0, s)
 		_select_ring.rotate_y(dt * 1.8)
 
-	# Golden Hikari expanding aura ring
 	if _hikari_timer > 0.0:
 		_hikari_timer = maxf(0.0, _hikari_timer - dt)
 		var prog: float = 1.0 - (_hikari_timer / _hikari_duration)
@@ -582,7 +753,6 @@ func _process(delta: float) -> void:
 	elif _hikari_ring != null and _hikari_ring.visible:
 		_hikari_ring.visible = false
 
-	# Goalkeeper horizontal diving lunge
 	if _dive_timer > 0.0:
 		_dive_timer = maxf(0.0, _dive_timer - dt)
 		var dive_fac: float = sin(clampf(_dive_timer / _dive_duration, 0.0, 1.0) * PI)
@@ -600,7 +770,6 @@ func _process(delta: float) -> void:
 			_body_root.rotation = Vector3.ZERO
 		return
 
-	# Goal celebration jump + raised arms
 	if _celebrate_timer > 0.0:
 		_celebrate_timer = maxf(0.0, _celebrate_timer - dt)
 		var bounce: float = absf(sin(_celebrate_timer * 9.5))
@@ -618,20 +787,16 @@ func _process(delta: float) -> void:
 			_body_root.rotation = Vector3.ZERO
 		return
 
-	# Snappy right-leg shooting kick overlay
 	if _kick_timer > 0.0:
 		_kick_timer = maxf(0.0, _kick_timer - dt)
 		var p: float = 1.0 - (_kick_timer / _kick_duration)
 		var kick_angle: float = 0.0
 		if p < 0.30:
-			# Wind back leg
 			kick_angle = (p / 0.30) * 0.85
 		elif p < 0.65:
-			# Explosive forward strike (-X rotates forward toward +Z)
 			var sp: float = (p - 0.30) / 0.35
 			kick_angle = lerpf(0.85, -1.35, sp)
 		else:
-			# Follow-through recovery
 			var rp: float = (p - 0.65) / 0.35
 			kick_angle = lerpf(-1.35, 0.0, rp)
 		_r_leg.rotation.x = kick_angle
