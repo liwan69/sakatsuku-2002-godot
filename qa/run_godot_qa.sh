@@ -13,13 +13,18 @@ set -euo pipefail
 #        - 0 unsupported color emoji (> 0x1F000) in scripts/*.gd (iPhone Xogot guard)
 #   2. Clean isolated staging copy in /tmp/qa_sakatsuku_proj (excluding .git/.godot)
 #   3. Godot 4.3 headless import (--headless --import --quit)
-#   4. Embedded Godot 4.3 headless QA playthrough:
+#   4. Embedded Godot 4.3 headless QA playthrough (v2.0 FULL 3D REBUILD):
 #        - Load res://scenes/Main.tscn cleanly with 0 script/parse errors
 #        - state.init_new_game("九龍聯隊 FC", "香港九龍", "#1d4ed8", "阿傑", "FW", "普通")
-#        - swap_squad, auto_pick_best_xi, send_study_abroad, upgrade_facility("turf"),
-#          hire_scout(2), 3-round negotiate_offer, save_to_disk + load_from_disk
-#        - Full live 3D Match via Main's Match3DView:
-#          start_match + set_speed(4) + make_substitution(9, 0) + skip_to_fulltime()
+#        - swap_squad, auto_pick_best_xi, upgrade_facility("turf") + upgrade_facility("stadium"),
+#          hire_scout(2), send_study_abroad, 3-round negotiate_offer,
+#          save_to_disk + load_from_disk
+#        - ClubWorld3D direct main-scene 3D verification (NO SubViewport):
+#          world_3d.sync_club_visuals(state) + cycling all 5 camera modes
+#          ("hub", "training", "formation", "stadium", "match") + set_formation_highlight
+#        - Full live 3D Match via Main's ClubWorld3D (world_3d / match_view):
+#          start_match + set_speed(4) + set_mentality("attack") + make_substitution(9, 0)
+#          + skip_to_fulltime() + stop_match()
 #          verifying score / league table / revenue / match growth updates
 #        - Full Year 1 season across all 24 half-month turns through Year-End settlement
 #   5. Strict error gate: fails on ANY SCRIPT ERROR, Parse Error, Parse error,
@@ -373,17 +378,21 @@ fi
 cat >"$QA_DIR/_qa_playthrough.gd" <<'GDEOF'
 extends SceneTree
 
-## Permanent Godot 4.3 Headless QA Suite for SEGA 創造球會特大號 2002 加強版
+## Permanent Godot 4.3 Headless QA Suite for SEGA 創造球會特大號 2002 加強版 (v2.0 FULL 3D REBUILD)
 ## Owner: 阿 Sam (Core Player & QA Tester)
 ## Verifies:
 ##   1. Load res://scenes/Main.tscn cleanly with 0 script/parse errors
 ##   2. state.init_new_game("九龍聯隊 FC", "香港九龍", "#1d4ed8", "阿傑", "FW", "普通")
-##   3. swap_squad, auto_pick_best_xi, send_study_abroad, upgrade_facility("turf"),
-##      hire_scout(2), 3-round negotiate_offer, save_to_disk + load_from_disk
-##   4. Full live 3D Match via Main's Match3DView:
-##      start_match + set_speed(4) + make_substitution(9, 0) + skip_to_fulltime()
-##      verifying score / league table / revenue / match growth updates
-##   5. Full Year 1 season across all 24 half-month turns through Year-End settlement
+##   3. swap_squad, auto_pick_best_xi
+##   4. upgrade_facility("turf") + upgrade_facility("stadium"), hire_scout(2), send_study_abroad
+##   5. 3-round negotiate_offer
+##   6. save_to_disk + load_from_disk
+##   7. ClubWorld3D direct 3D scene (NO SubViewport): sync_club_visuals(state) +
+##      all 5 camera modes ("hub", "training", "formation", "stadium", "match") + set_formation_highlight
+##   8. Full live 3D Match via ClubWorld3D (world_3d / match_view):
+##      start_match + set_speed(4) + set_mentality("attack") + make_substitution(9, 0) +
+##      skip_to_fulltime() + stop_match(), verifying score / league table / revenue / growth
+##   9. Full Year 1 season across all 24 half-month turns through Year-End settlement
 
 const CLUB_NAME := "九龍聯隊 FC"
 const HOMETOWN := "香港九龍"
@@ -392,9 +401,11 @@ const CAPTAIN_NAME := "阿傑"
 const CAPTAIN_POS := "FW"
 const DIFFICULTY := "普通"
 const MAX_QA_FRAMES := 24000
+const CAMERA_MODES: Array = ["hub", "training", "formation", "stadium", "match"]
 
 var main: Node = null
 var state: Object = null
+var world_3d: Node = null
 var match_view: Node = null
 var _total_frames: int = 0
 var _last_match_signal_payload: Variant = null
@@ -491,9 +502,42 @@ func _locate_state() -> Object:
 	return null
 
 
+func _locate_world_3d() -> Node:
+	var req := [
+		"sync_club_visuals",
+		"set_camera_mode",
+		"set_formation_highlight",
+		"start_match",
+		"set_speed",
+		"set_mentality",
+		"make_substitution",
+		"skip_to_fulltime",
+		"stop_match",
+	]
+	for prop in ["world_3d", "club_world_3d", "match_view", "_world_3d"]:
+		var candidate: Variant = main.get(prop)
+		if candidate is Node:
+			var ok := true
+			for mname in req:
+				if not candidate.has_method(mname):
+					ok = false
+					break
+			if ok:
+				return candidate
+	return _find_descendant_with_methods(main, req)
+
+
+func _assert_no_subviewport_ancestor(node: Node) -> void:
+	var cur: Node = node.get_parent()
+	while cur != null:
+		_assert_true(not (cur is SubViewport),
+			"v2.0 architecture violation: ClubWorld3D must live directly in the main 3D scene (found SubViewport ancestor '%s')" % cur.name)
+		cur = cur.get_parent()
+
+
 func _locate_match_view() -> Node:
-	var req := ["start_match", "set_speed", "make_substitution", "skip_to_fulltime"]
-	for prop in ["match_view", "match_3d_view", "match3d", "_match_view", "_match_3d_view", "match_scene"]:
+	var req := ["start_match", "set_speed", "set_mentality", "make_substitution", "skip_to_fulltime", "stop_match"]
+	for prop in ["world_3d", "match_view", "match_3d_view", "match3d", "_match_view", "_match_3d_view", "match_scene"]:
 		var candidate: Variant = main.get(prop)
 		if candidate is Node:
 			var ok := true
@@ -592,16 +636,24 @@ func _player_key(p: Variant) -> String:
 	return pname if not pname.is_empty() else str(p)
 
 
-func _get_turf_level() -> int:
+func _get_facility_level(fkey: String) -> int:
 	var fac: Variant = _get_prop(state, ["facilities", "facility_levels", "club_facilities"], null)
 	if fac is Dictionary:
-		var turf_val: Variant = fac.get("turf", null)
-		if turf_val is Dictionary:
-			return int(turf_val.get("level", turf_val.get("lv", 0)))
-		if turf_val != null:
-			return int(turf_val)
-	var direct: Variant = _get_prop(state, ["turf_level", "turf_lv"], -1)
+		var fval: Variant = fac.get(fkey, null)
+		if fval is Dictionary:
+			return int(fval.get("level", fval.get("lv", 0)))
+		if fval != null:
+			return int(fval)
+	var direct: Variant = _get_prop(state, [fkey + "_level", fkey + "_lv"], -1)
 	return int(direct)
+
+
+func _get_turf_level() -> int:
+	return _get_facility_level("turf")
+
+
+func _get_stadium_level() -> int:
+	return _get_facility_level("stadium")
 
 
 func _get_scout_marker() -> String:
@@ -874,17 +926,20 @@ func _confirm_fulltime_if_needed() -> void:
 func _is_match_active() -> bool:
 	if match_view == null:
 		return false
-	for k in ["is_playing", "match_active", "active", "_active", "_running", "in_match"]:
+	for mname in ["is_match_active", "is_playing"]:
+		if match_view.has_method(mname):
+			return bool(match_view.call(mname))
+	var is_done := false
+	for fk in ["_finished", "is_fulltime", "fulltime", "match_ended"]:
+		var fv: Variant = match_view.get(fk)
+		if fv is bool and fv:
+			is_done = true
+			break
+	# v2.0 ClubWorld3D is always visible in the main 3D scene; NEVER treat visible==true as match active
+	for k in ["_running", "is_playing", "match_active", "active", "_active", "in_match", "_in_match", "_match_active"]:
 		var v: Variant = match_view.get(k)
-		if v is bool and v:
-			return true
-	if bool(match_view.get("visible")):
-		# Check not already fulltime/closed
-		for fk in ["is_fulltime", "fulltime", "_finished", "match_ended"]:
-			var fv: Variant = match_view.get(fk)
-			if fv is bool and fv:
-				return false
-		return true
+		if v is bool:
+			return v and not is_done
 	return false
 
 
@@ -982,9 +1037,9 @@ func _run_qa() -> void:
 	print("[QA][PASS] 3. swap_squad & auto_pick_best_xi verified (11 distinct starters)")
 
 	# ------------------------------------------------------------------
-	# 4. send_study_abroad, upgrade_facility("turf"), hire_scout(2)
+	# 4. upgrade_facility("turf") + upgrade_facility("stadium"), hire_scout(2), send_study_abroad
 	# ------------------------------------------------------------------
-	# 4A. upgrade_facility("turf")
+	# 4A. upgrade_facility("turf") + upgrade_facility("stadium")
 	_assert_true(state.has_method("upgrade_facility"), "state must implement upgrade_facility")
 	var pre_turf := _get_turf_level()
 	var pre_turf_funds := _get_funds()
@@ -995,8 +1050,18 @@ func _run_qa() -> void:
 	if pre_turf >= 0:
 		_assert_true(post_turf == pre_turf + 1, "Turf level should increment from %d to %d, got %d" % [pre_turf, pre_turf + 1, post_turf])
 	_assert_true(post_turf_funds < pre_turf_funds, "upgrade_facility('turf') must deduct funds (before=%.0f, after=%.0f)" % [pre_turf_funds, post_turf_funds])
-	print("[QA][PASS] 4A. upgrade_facility('turf') verified (lv %d -> %d, funds %.0f -> %.0f)" % [
-		pre_turf, post_turf, pre_turf_funds, post_turf_funds
+
+	var pre_stadium := _get_stadium_level()
+	var pre_stadium_funds := _get_funds()
+	var stadium_res: Variant = state.call("upgrade_facility", "stadium")
+	_assert_true(_result_is_ok(stadium_res), "upgrade_facility('stadium') failed: %s" % str(stadium_res))
+	var post_stadium := _get_stadium_level()
+	var post_stadium_funds := _get_funds()
+	if pre_stadium >= 0:
+		_assert_true(post_stadium == pre_stadium + 1, "Stadium level should increment from %d to %d, got %d" % [pre_stadium, pre_stadium + 1, post_stadium])
+	_assert_true(post_stadium_funds < pre_stadium_funds, "upgrade_facility('stadium') must deduct funds (before=%.0f, after=%.0f)" % [pre_stadium_funds, post_stadium_funds])
+	print("[QA][PASS] 4A. upgrade_facility('turf' + 'stadium') verified (turf %d->%d, stadium %d->%d, funds %.0f->%.0f)" % [
+		pre_turf, post_turf, pre_stadium, post_stadium, pre_turf_funds, post_stadium_funds
 	])
 
 	# 4B. hire_scout(2)
@@ -1106,11 +1171,37 @@ func _run_qa() -> void:
 					best_fee = fee
 					cand_obj = c
 
-	var ask_salary := float(cand_obj.get("salary", cand_obj.get("desired_salary", 800)))
+	var neg_target: Dictionary = cand_obj
+	var neg_is_renewal := false
+	var neg_years := 2
+	var cand_fee := float(cand_obj.get("transfer_fee", cand_obj.get("fee", 5000)))
+	var cand_sal := float(cand_obj.get("salary", cand_obj.get("desired_salary", 800)))
+	if cand_sal <= 0.0:
+		cand_sal = 800.0
+	var avail_funds := _get_funds()
+	if cand_obj.is_empty() or avail_funds < cand_fee + cand_sal * 2.5:
+		if not cand_obj.is_empty() and avail_funds >= cand_fee + cand_sal * 1.25:
+			neg_years = 1
+		else:
+			# After Turf + Stadium + Scout Lv2 + Study Abroad, run 3-round contract renewal on affordable squad player
+			var cheapest_sq: Dictionary = {}
+			var min_sq_sal := 1e18
+			for sqp in _get_all_squad_players():
+				if sqp is Dictionary:
+					var s := float(sqp.get("salary", 800))
+					if s < min_sq_sal:
+						min_sq_sal = s
+						cheapest_sq = sqp
+			if not cheapest_sq.is_empty():
+				neg_target = cheapest_sq
+				neg_is_renewal = true
+				neg_years = 1
+
+	var ask_salary := float(neg_target.get("salary", neg_target.get("desired_salary", 800)))
 	if ask_salary <= 0.0:
 		ask_salary = 800.0
 
-	var round_multipliers := [0.78, 0.90, 1.15]
+	var round_multipliers := [0.78, 0.90, 1.25]
 	var rounds_executed := 0
 	var neg_closed := false
 	var last_neg_res: Variant = null
@@ -1119,7 +1210,7 @@ func _run_qa() -> void:
 		if neg_closed:
 			break
 		var offer_sal := int(round(ask_salary * round_multipliers[r] / 50.0)) * 50
-		last_neg_res = state.call("negotiate_offer", cand_obj, false, offer_sal, 2, r + 1)
+		last_neg_res = state.call("negotiate_offer", neg_target, neg_is_renewal, offer_sal, neg_years, r + 1)
 		rounds_executed += 1
 		if last_neg_res is Dictionary:
 			var status := String(last_neg_res.get("status", "")).to_lower()
@@ -1127,7 +1218,9 @@ func _run_qa() -> void:
 				neg_closed = true
 
 	_assert_true(rounds_executed >= 1, "negotiate_offer must execute cleanly across negotiation rounds")
-	print("[QA][PASS] 5. negotiate_offer verified (%d rounds executed, last_res=%s)" % [rounds_executed, str(last_neg_res)])
+	print("[QA][PASS] 5. negotiate_offer verified (renewal=%s, %d rounds executed, last_res=%s)" % [
+		str(neg_is_renewal), rounds_executed, str(last_neg_res)
+	])
 
 	# ------------------------------------------------------------------
 	# 6. Persistence: save_to_disk + load_from_disk
@@ -1138,6 +1231,7 @@ func _run_qa() -> void:
 	var snap_club := _get_club_name()
 	var snap_funds := _get_funds()
 	var snap_turf := _get_turf_level()
+	var snap_stadium := _get_stadium_level()
 	var snap_squad_sz := _get_all_squad_players().size()
 	var snap_year := _get_year()
 	var snap_month := _get_month()
@@ -1153,18 +1247,59 @@ func _run_qa() -> void:
 	_assert_true(_get_club_name() == snap_club, "load_from_disk did not restore club_name (expected '%s', got '%s')" % [snap_club, _get_club_name()])
 	_assert_true(is_equal_approx(_get_funds(), snap_funds), "load_from_disk did not restore funds (expected %.0f, got %.0f)" % [snap_funds, _get_funds()])
 	_assert_true(_get_turf_level() == snap_turf, "load_from_disk did not restore turf level (expected %d, got %d)" % [snap_turf, _get_turf_level()])
+	_assert_true(_get_stadium_level() == snap_stadium, "load_from_disk did not restore stadium level (expected %d, got %d)" % [snap_stadium, _get_stadium_level()])
 	_assert_true(_get_all_squad_players().size() == snap_squad_sz, "load_from_disk did not restore squad size (expected %d, got %d)" % [snap_squad_sz, _get_all_squad_players().size()])
 	_assert_true(_get_year() == snap_year and _get_month() == snap_month, "load_from_disk did not restore calendar")
-	print("[QA][PASS] 6. save_to_disk + load_from_disk roundtrip verified (club='%s', funds=%.0f, turf=%d, squad=%d)" % [
-		snap_club, snap_funds, snap_turf, snap_squad_sz
+	print("[QA][PASS] 6. save_to_disk + load_from_disk roundtrip verified (club='%s', funds=%.0f, turf=%d, stadium=%d, squad=%d)" % [
+		snap_club, snap_funds, snap_turf, snap_stadium, snap_squad_sz
 	])
 
 	# ------------------------------------------------------------------
-	# 7. Full Live 3D Match via Main's Match3DView
-	#    (start_match + set_speed(4) + make_substitution(9, 0) + skip_to_fulltime())
+	# 7. v2.0 Full 3D ClubWorld3D: Direct Main Scene (NO SubViewport) +
+	#    sync_club_visuals(state) + All 5 Camera Modes + Formation Highlight
+	# ------------------------------------------------------------------
+	world_3d = _locate_world_3d()
+	_assert_true(world_3d != null,
+		"Main scene must expose ClubWorld3D (main.world_3d / main.match_view) implementing v2.0 3D world & match API")
+	_assert_no_subviewport_ancestor(world_3d)
+	if main.get("world_3d") != null:
+		_assert_true(main.get("world_3d") == world_3d, "main.world_3d must reference ClubWorld3D instance")
+	if main.get("match_view") != null:
+		_assert_true(main.get("match_view") == world_3d, "main.match_view must alias main.world_3d in v2.0")
+
+	world_3d.call("sync_club_visuals", state)
+	await _step(4)
+
+	for cam_mode in CAMERA_MODES:
+		world_3d.call("set_camera_mode", cam_mode)
+		await _step(12)
+		if cam_mode == "formation":
+			world_3d.call("set_formation_highlight", 0)
+			await _step(4)
+			world_3d.call("set_formation_highlight", 9)
+			await _step(4)
+			world_3d.call("set_formation_highlight", -1)
+			await _step(3)
+		var vp: Viewport = world_3d.get_viewport()
+		_assert_true(vp != null, "ClubWorld3D must belong to main Viewport in mode '%s'" % cam_mode)
+		var cam: Camera3D = vp.get_camera_3d()
+		_assert_true(cam != null, "Main 3D Viewport must have an active Camera3D in mode '%s'" % cam_mode)
+		_assert_true(cam.global_position.is_finite(), "Camera3D global_position became non-finite in mode '%s'" % cam_mode)
+
+	world_3d.call("set_camera_mode", "hub")
+	world_3d.call("sync_club_visuals", state)
+	await _step(4)
+	print("[QA][PASS] 7. ClubWorld3D sync_club_visuals + all 5 camera modes (%s) + set_formation_highlight verified (direct 3D scene, NO SubViewport)" % [
+		"/".join(PackedStringArray(CAMERA_MODES))
+	])
+
+	# ------------------------------------------------------------------
+	# 8. Full Live 3D Match via Main's ClubWorld3D (world_3d / match_view)
+	#    (start_match + set_speed(4) + set_mentality("attack") +
+	#     make_substitution(9, 0) + skip_to_fulltime() + stop_match())
 	# ------------------------------------------------------------------
 	match_view = _locate_match_view()
-	_assert_true(match_view != null, "Main scene must contain Match3DView implementing start_match, set_speed, make_substitution, skip_to_fulltime")
+	_assert_true(match_view != null, "Main scene must expose ClubWorld3D/match_view implementing live 3D match API")
 	_hook_match_signals()
 
 	var pre_match_funds := _get_funds()
@@ -1179,10 +1314,13 @@ func _run_qa() -> void:
 	await _step(4)
 
 	match_view.call("set_speed", 4)
-	await _step(35)
+	await _step(15)
+
+	match_view.call("set_mentality", "attack")
+	await _step(20)
 
 	var sub_res: Variant = match_view.call("make_substitution", 9, 0)
-	_assert_true(_result_is_ok(sub_res), "Match3DView.make_substitution(9, 0) failed: %s" % str(sub_res))
+	_assert_true(_result_is_ok(sub_res), "ClubWorld3D.make_substitution(9, 0) failed: %s" % str(sub_res))
 	await _step(15)
 
 	match_view.call("skip_to_fulltime")
@@ -1216,12 +1354,17 @@ func _run_qa() -> void:
 	_assert_true(post_match_growth != pre_match_growth,
 		"Player match growth / exp / apps / stamina must update after live 3D match")
 
-	print("[QA][PASS] 7. Live 3D Match verified (score=%s, played %d->%d, funds %.0f->%.0f, signal_count=%d)" % [
+	match_view.call("stop_match")
+	world_3d.call("set_camera_mode", "hub")
+	world_3d.call("sync_club_visuals", state)
+	await _step(4)
+
+	print("[QA][PASS] 8. Live 3D Match verified (score=%s, played %d->%d, funds %.0f->%.0f, signal_count=%d, stop_match OK)" % [
 		score_desc, pre_match_played, post_match_played, pre_match_funds, post_match_funds, _match_signal_count - pre_sig_count
 	])
 
 	# ------------------------------------------------------------------
-	# 8. Advance Entire Year 1 Season (All 24 Half-Month Turns -> Year-End Settlement)
+	# 9. Advance Entire Year 1 Season (All 24 Half-Month Turns -> Year-End Settlement)
 	# ------------------------------------------------------------------
 	var turn_method_target: Object = null
 	var turn_method_name := ""
@@ -1256,7 +1399,7 @@ func _run_qa() -> void:
 		turns_stepped += 1
 		await _step(2)
 
-		# Handle if turn triggered a live match (either automatically on Match3DView or returned in turn_res)
+		# Handle if turn triggered a live match (either automatically on ClubWorld3D or returned in turn_res)
 		var needs_match := _is_match_active()
 		if not needs_match and turn_res is Dictionary:
 			if bool(turn_res.get("has_match", false)) or bool(turn_res.get("is_match_day", false)) or turn_res.get("match", null) != null or turn_res.get("fixture", null) != null:
@@ -1272,6 +1415,9 @@ func _run_qa() -> void:
 			match_view.call("skip_to_fulltime")
 			await _step(4)
 			await _confirm_fulltime_if_needed()
+			if match_view.has_method("stop_match"):
+				match_view.call("stop_match")
+			world_3d.call("set_camera_mode", "hub")
 			await _step(2)
 
 		# Handle explicit Year-End settlement trigger if paused at Dec Late waiting for confirmation
@@ -1291,7 +1437,10 @@ func _run_qa() -> void:
 	_assert_true(not is_nan(_get_funds()) and not is_inf(_get_funds()), "Club funds became NaN/Inf after Year-End settlement")
 	_assert_true(_get_all_squad_players().size() >= 11, "Squad must still have >= 11 players after Year-End settlement")
 
-	print("[QA][PASS] 8. Full Year 1 (24 half-month turns -> Year-End settlement) verified (turns=%d, season_matches=%d, now Year %d/%d, funds=%.0f)" % [
+	world_3d.call("sync_club_visuals", state)
+	await _step(3)
+
+	print("[QA][PASS] 9. Full Year 1 (24 half-month turns -> Year-End settlement) verified (turns=%d, season_matches=%d, now Year %d/%d, funds=%.0f)" % [
 		turns_stepped, season_matches, _get_year(), _get_month(), _get_funds()
 	])
 
