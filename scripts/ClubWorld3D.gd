@@ -136,6 +136,13 @@ var _office_root: Node3D
 var _office_secretary: Node3D
 var _office_sec_head: Node3D
 var _office_sec_body: Node3D
+var _office_sec_l_leg: Node3D
+var _office_sec_r_leg: Node3D
+var _office_sec_l_arm: Node3D
+var _office_sec_r_arm: Node3D
+var _office_sec_walk_progress: float = 0.0
+var _office_sec_bow_timer: float = 0.0
+var _office_bg_tex: Texture2D = null
 
 # A. Stadium (4 visual upgrade tiers: lv 0..3 with crowd_stands.jpg)
 var _stadium_root: Node3D
@@ -295,6 +302,7 @@ func _load_textures() -> void:
 	_tex_pitch = _load_tex_safe("res://assets/textures/pitch_grass.png")
 	_tex_crowd = _load_tex_safe("res://assets/textures/crowd_stands.jpg")
 	_tex_city_window = _load_tex_safe("res://assets/textures/city_window.jpg")
+	_office_bg_tex = _load_tex_safe("res://assets/textures/office_room_bg.jpg")
 
 
 func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> StandardMaterial3D:
@@ -437,7 +445,7 @@ func _build_environment_and_sun() -> void:
 
 # ==============================================================================
 # 0. AUTHENTIC 3D PRESIDENT'S OFFICE ("office" at Vector3(0, 0, 120))
-#    Matches original Sakatsuku 2002 PC President's Office with Tokyo skyline
+#    Dreamcast/PC 2002 Pre-Rendered HD Room Backdrop + Live Articulated 3D Secretary
 # ==============================================================================
 func _build_office_interior() -> void:
 	_office_root = Node3D.new()
@@ -445,248 +453,153 @@ func _build_office_interior() -> void:
 	_office_root.position = OFFICE_CENTER
 	add_child(_office_root)
 
-	var floor_wood: StandardMaterial3D = _make_std_mat(Color(0.58, 0.38, 0.21, 1.0), 0.46)
-	var floor_plank: StandardMaterial3D = _make_std_mat(Color(0.50, 0.32, 0.17, 1.0), 0.50)
-	var wall_cream: StandardMaterial3D = _make_std_mat(Color(0.94, 0.91, 0.84, 1.0), 0.86)
-	var ceiling_mat: StandardMaterial3D = _make_std_mat(Color(0.96, 0.95, 0.92, 1.0), 0.90)
-	var baseboard_wood: StandardMaterial3D = _make_std_mat(Color(0.42, 0.26, 0.14, 1.0), 0.65)
-	var door_oak: StandardMaterial3D = _make_std_mat(Color(0.48, 0.29, 0.15, 1.0), 0.58)
-	var hallway_glow: StandardMaterial3D = _make_std_mat(Color(1.0, 0.94, 0.80, 1.0), 0.2, true)
-	var marble_top: StandardMaterial3D = _make_std_mat(Color(0.92, 0.91, 0.89, 1.0), 0.24)
-	var desk_mahogany: StandardMaterial3D = _make_std_mat(Color(0.36, 0.20, 0.12, 1.0), 0.52)
-	var curtain_red: StandardMaterial3D = _make_std_mat(Color(0.58, 0.10, 0.14, 1.0), 0.88)
-	var curtain_plaid: StandardMaterial3D = _make_std_mat(Color(0.38, 0.06, 0.09, 1.0), 0.88)
-	var curtain_gold: StandardMaterial3D = _make_std_mat(Color(0.84, 0.68, 0.28, 1.0), 0.42)
-	var chair_purple: StandardMaterial3D = _make_std_mat(Color(0.40, 0.18, 0.56, 1.0), 0.68)
-	var crt_silver: StandardMaterial3D = _make_std_mat(Color(0.80, 0.81, 0.78, 1.0), 0.45)
-	var crt_screen: StandardMaterial3D = _make_std_mat(Color(0.38, 0.72, 0.96, 1.0), 0.12, true)
-	var copier_grey: StandardMaterial3D = _make_std_mat(Color(0.84, 0.85, 0.87, 1.0), 0.55)
-	var dark_trim: StandardMaterial3D = _make_std_mat(Color(0.16, 0.18, 0.22, 1.0), 0.50)
-	var lamp_glow: StandardMaterial3D = _make_std_mat(Color(1.0, 0.90, 0.48, 1.0), 0.15, true)
-	var plant_leaf: StandardMaterial3D = _make_std_mat(Color(0.14, 0.48, 0.20, 1.0), 0.78)
-	var pot_clay: StandardMaterial3D = _make_std_mat(Color(0.68, 0.36, 0.22, 1.0), 0.80)
-
-	# --- 1. WARM HARDWOOD FLOOR & CLASSIC PATTERNED PERSIAN RUG ---
-	_add_box(_office_root, Vector3(10.0, 0.14, 8.2), Vector3(0.0, -0.07, 0.0), floor_wood)
-	for px in range(-4, 5):
-		_add_box(_office_root, Vector3(0.04, 0.01, 8.0), Vector3(float(px) * 1.05, 0.004, 0.0), floor_plank)
-
-	var rug_crimson: StandardMaterial3D = _make_std_mat(Color(0.56, 0.12, 0.15, 1.0), 0.92)
-	var rug_navy: StandardMaterial3D = _make_std_mat(Color(0.14, 0.20, 0.40, 1.0), 0.92)
-	var rug_cream: StandardMaterial3D = _make_std_mat(Color(0.92, 0.88, 0.76, 1.0), 0.92)
-	_add_box(_office_root, Vector3(4.3, 0.018, 3.1), Vector3(-0.2, 0.009, 0.15), rug_cream)
-	_add_box(_office_root, Vector3(3.9, 0.022, 2.85), Vector3(-0.2, 0.011, 0.15), curtain_gold)
-	_add_box(_office_root, Vector3(3.5, 0.026, 2.45), Vector3(-0.2, 0.013, 0.15), rug_crimson)
-	_add_box(_office_root, Vector3(1.65, 0.030, 1.15), Vector3(-0.2, 0.015, 0.15), rug_navy)
-	_add_box(_office_root, Vector3(0.92, 0.033, 0.62), Vector3(-0.2, 0.017, 0.15), curtain_gold)
-
-	# --- 2. CREAM WALLS + WOOD BASEBOARDS + CEILING + RECESSED LIGHT PANELS ---
-	# Ceiling
-	_add_box(_office_root, Vector3(10.0, 0.16, 8.2), Vector3(0.0, 3.88, 0.0), ceiling_mat)
-	_add_box(_office_root, Vector3(1.8, 0.04, 0.9), Vector3(-1.4, 3.79, -0.4), hallway_glow)
-	_add_box(_office_root, Vector3(1.8, 0.04, 0.9), Vector3(1.6, 3.79, -0.4), hallway_glow)
-
-	# Right East Wall + Wood Baseboard
-	_add_box(_office_root, Vector3(0.20, 3.85, 8.2), Vector3(4.85, 1.92, 0.0), wall_cream)
-	_add_box(_office_root, Vector3(0.24, 0.20, 8.2), Vector3(4.82, 0.10, 0.0), baseboard_wood)
-
-	# Left West Wall with Half-Open Wooden Doorway Cutout (z = 0.0..1.5)
-	_add_box(_office_root, Vector3(0.20, 3.85, 3.9), Vector3(-4.75, 1.92, -2.05), wall_cream)
-	_add_box(_office_root, Vector3(0.20, 3.85, 2.5), Vector3(-4.75, 1.92, 2.85), wall_cream)
-	_add_box(_office_root, Vector3(0.20, 1.35, 1.7), Vector3(-4.75, 3.18, 0.75), wall_cream)
-	_add_box(_office_root, Vector3(0.24, 0.20, 3.9), Vector3(-4.72, 0.10, -2.05), baseboard_wood)
-	_add_box(_office_root, Vector3(0.24, 0.20, 2.5), Vector3(-4.72, 0.10, 2.85), baseboard_wood)
-
-	# Glowing sunlit hallway behind left doorway + Half-open wooden door leaf
-	_add_box(_office_root, Vector3(0.12, 2.60, 1.85), Vector3(-5.35, 1.30, 0.75), hallway_glow)
-	_add_box(_office_root, Vector3(0.24, 2.55, 0.10), Vector3(-4.70, 1.28, -0.08), baseboard_wood)
-	_add_box(_office_root, Vector3(0.24, 2.55, 0.10), Vector3(-4.70, 1.28, 1.58), baseboard_wood)
-	_add_box(_office_root, Vector3(0.24, 0.12, 1.76), Vector3(-4.70, 2.52, 0.75), baseboard_wood)
-	var door_pivot: Node3D = Node3D.new()
-	door_pivot.position = Vector3(-4.62, 0.0, -0.02)
-	door_pivot.rotation_degrees = Vector3(0.0, 42.0, 0.0)
-	_office_root.add_child(door_pivot)
-	_add_box(door_pivot, Vector3(0.09, 2.45, 1.48), Vector3(0.0, 1.225, 0.74), door_oak)
-	_add_sphere(door_pivot, 0.06, Vector3(0.09, 1.12, 1.32), curtain_gold, 8, 5)
-
-	# --- 3. NORTH REAR WALL WITH TWO TALL FLOOR-TO-CEILING WINDOWS + TOKYO SKYLINE ---
-	# Pillars between/around two wide tall windows (Window L: x=-3.3..-0.35, Window R: x=+0.35..+3.3)
-	_add_box(_office_root, Vector3(1.5, 3.85, 0.24), Vector3(-4.10, 1.92, -3.75), wall_cream)
-	_add_box(_office_root, Vector3(0.75, 3.85, 0.24), Vector3(0.0, 1.92, -3.75), wall_cream)
-	_add_box(_office_root, Vector3(1.5, 3.85, 0.24), Vector3(4.10, 1.92, -3.75), wall_cream)
-	_add_box(_office_root, Vector3(9.8, 0.42, 0.24), Vector3(0.0, 3.64, -3.75), wall_cream)
-	_add_box(_office_root, Vector3(9.8, 0.34, 0.26), Vector3(0.0, 0.17, -3.75), wall_cream)
-	_add_box(_office_root, Vector3(9.8, 0.18, 0.30), Vector3(0.0, 0.09, -3.68), baseboard_wood)
-
-	# Window Mullion Frames + Subtle Translucent Glass Panes
-	var win_glass: StandardMaterial3D = StandardMaterial3D.new()
-	win_glass.albedo_color = Color(0.84, 0.94, 1.0, 0.12)
-	win_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	win_glass.roughness = 0.1
-	for wx in [-1.85, 1.85]:
-		_add_box(_office_root, Vector3(2.96, 3.12, 0.04), Vector3(wx, 1.88, -3.75), win_glass)
-		_add_box(_office_root, Vector3(0.07, 3.12, 0.12), Vector3(wx, 1.88, -3.72), _mat_white)
-		_add_box(_office_root, Vector3(2.96, 0.07, 0.12), Vector3(wx, 1.55, -3.72), _mat_white)
-		# Brass Curtain Rod
-		_add_cyl(_office_root, 0.03, 0.03, 3.55, Vector3(wx, 3.44, -3.52), curtain_gold, 8, Vector3(0.0, 0.0, 90.0))
-		# Deep Crimson Checkered/Plaid Curtains flanking each window
-		for side in [-1.0, 1.0]:
-			var cx: float = wx + side * 1.38
-			_add_box(_office_root, Vector3(0.46, 3.24, 0.14), Vector3(cx, 1.80, -3.52), curtain_red)
-			_add_box(_office_root, Vector3(0.14, 3.24, 0.16), Vector3(cx - 0.10, 1.80, -3.50), curtain_plaid)
-			_add_box(_office_root, Vector3(0.12, 3.24, 0.16), Vector3(cx + 0.12, 1.80, -3.50), curtain_plaid)
-			for hy in [0.65, 1.35, 2.05, 2.75]:
-				_add_box(_office_root, Vector3(0.47, 0.07, 0.16), Vector3(cx, hy, -3.50), curtain_plaid)
-
-	# Sunny Tokyo Skyline Backdrop outside windows (city_window.jpg!)
-	var city_plane: MeshInstance3D = MeshInstance3D.new()
-	var qm: QuadMesh = QuadMesh.new()
-	qm.size = Vector2(11.6, 6.2)
-	city_plane.mesh = qm
-	var city_mat: StandardMaterial3D = StandardMaterial3D.new()
-	city_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if _tex_city_window != null:
-		city_mat.albedo_texture = _tex_city_window
+	# 1. Pre-rendered Dreamcast/PC 2002 President's Office HD Backdrop Plane (16:9)
+	#    Mounted INSIDE the 3D scene behind the 3D Secretary so she walks out live in foreground!
+	var bg_plane: MeshInstance3D = MeshInstance3D.new()
+	bg_plane.name = "OfficeBackdropHD"
+	var bg_quad: QuadMesh = QuadMesh.new()
+	bg_quad.size = Vector2(16.8, 9.45)
+	bg_plane.mesh = bg_quad
+	var bg_mat: StandardMaterial3D = StandardMaterial3D.new()
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if _office_bg_tex != null:
+		bg_mat.albedo_texture = _office_bg_tex
 	else:
-		city_mat.albedo_color = Color(0.45, 0.78, 0.98, 1.0)
-	city_plane.material_override = city_mat
-	city_plane.position = Vector3(0.0, 2.15, -5.1)
-	_office_root.add_child(city_plane)
+		bg_mat.albedo_color = Color(0.78, 0.68, 0.54, 1.0)
+	bg_plane.material_override = bg_mat
+	bg_plane.position = Vector3(0.0, 1.38, -3.4)
+	_office_root.add_child(bg_plane)
 
-	# --- 4. CURVED MARBLE EXECUTIVE DESK + 2 CRT MONITORS + LAPTOP + DESK LAMP ---
-	var desk_root: Node3D = Node3D.new()
-	desk_root.position = Vector3(0.75, 0.0, -0.85)
-	_office_root.add_child(desk_root)
+	# 2. Warm Studio Key Light & Soft Fill Light illuminating the 3D Secretary in foreground
+	var sec_key: OmniLight3D = OmniLight3D.new()
+	sec_key.position = Vector3(-0.8, 2.55, 2.45)
+	sec_key.light_color = Color(1.0, 0.96, 0.90, 1.0)
+	sec_key.light_energy = 1.55
+	sec_key.omni_range = 12.0
+	_office_root.add_child(sec_key)
 
-	# 3-segment curved marble desktop + mahogany modesty panels
-	_add_box(desk_root, Vector3(2.25, 0.09, 0.96), Vector3(0.0, 0.80, 0.0), marble_top)
-	_add_box(desk_root, Vector3(2.15, 0.76, 0.84), Vector3(0.0, 0.38, 0.0), desk_mahogany)
-	_add_box(desk_root, Vector3(1.10, 0.09, 0.88), Vector3(-1.35, 0.80, 0.28), marble_top, Vector3(0.0, 26.0, 0.0))
-	_add_box(desk_root, Vector3(1.02, 0.76, 0.78), Vector3(-1.35, 0.38, 0.28), desk_mahogany, Vector3(0.0, 26.0, 0.0))
-	_add_box(desk_root, Vector3(1.10, 0.09, 0.88), Vector3(1.35, 0.80, 0.28), marble_top, Vector3(0.0, -26.0, 0.0))
-	_add_box(desk_root, Vector3(1.02, 0.76, 0.78), Vector3(1.35, 0.38, 0.28), desk_mahogany, Vector3(0.0, -26.0, 0.0))
+	var sec_rim: OmniLight3D = OmniLight3D.new()
+	sec_rim.position = Vector3(1.8, 2.2, 0.9)
+	sec_rim.light_color = Color(0.86, 0.94, 1.0, 1.0)
+	sec_rim.light_energy = 0.72
+	sec_rim.omni_range = 10.0
+	_office_root.add_child(sec_rim)
 
-	# Two 2002-era Silver-Grey CRT Monitors (slightly angled on desk)
-	for m_cfg in [[Vector3(-0.75, 0.85, -0.05), 18.0], [Vector3(0.95, 0.85, 0.02), -24.0]]:
-		var m_node: Node3D = Node3D.new()
-		m_node.position = m_cfg[0] as Vector3
-		m_node.rotation_degrees = Vector3(0.0, float(m_cfg[1]), 0.0)
-		desk_root.add_child(m_node)
-		_add_box(m_node, Vector3(0.32, 0.06, 0.28), Vector3(0.0, 0.03, 0.0), crt_silver)
-		_add_box(m_node, Vector3(0.46, 0.40, 0.34), Vector3(0.0, 0.26, 0.0), crt_silver)
-		_add_box(m_node, Vector3(0.30, 0.26, 0.22), Vector3(0.0, 0.26, -0.20), crt_silver)
-		_add_box(m_node, Vector3(0.38, 0.30, 0.02), Vector3(0.0, 0.27, 0.175), crt_screen)
-		_add_box(m_node, Vector3(0.42, 0.03, 0.15), Vector3(0.0, 0.015, 0.30), crt_silver)
-
-	# Silver Laptop centered on executive desk
-	var lap: Node3D = Node3D.new()
-	lap.position = Vector3(0.08, 0.85, 0.12)
-	lap.rotation_degrees = Vector3(0.0, -8.0, 0.0)
-	desk_root.add_child(lap)
-	_add_box(lap, Vector3(0.38, 0.03, 0.28), Vector3(0.0, 0.015, 0.0), crt_silver)
-	_add_box(lap, Vector3(0.38, 0.26, 0.025), Vector3(0.0, 0.14, -0.14), crt_silver, Vector3(-16.0, 0.0, 0.0))
-	_add_box(lap, Vector3(0.33, 0.21, 0.01), Vector3(0.0, 0.14, -0.122), crt_screen, Vector3(-16.0, 0.0, 0.0))
-
-	# Warm Yellow Executive Desk Lamp
-	_add_cyl(desk_root, 0.10, 0.13, 0.05, Vector3(-1.42, 0.87, 0.12), curtain_gold, 10)
-	_add_cyl(desk_root, 0.025, 0.025, 0.34, Vector3(-1.42, 1.05, 0.12), curtain_gold, 8)
-	_add_cyl(desk_root, 0.11, 0.20, 0.22, Vector3(-1.42, 1.26, 0.12), lamp_glow, 10)
-
-	# --- 5. PURPLE HIGH-BACK ROLLING EXECUTIVE CHAIR ---
-	var chair: Node3D = Node3D.new()
-	chair.position = Vector3(0.75, 0.0, -1.85)
-	chair.rotation_degrees = Vector3(0.0, 12.0, 0.0)
-	_office_root.add_child(chair)
-	_add_cyl(chair, 0.05, 0.05, 0.44, Vector3(0.0, 0.26, 0.0), _mat_steel, 8)
-	for leg_ang in [0.0, 72.0, 144.0, 216.0, 288.0]:
-		var rad: float = deg_to_rad(leg_ang)
-		_add_box(chair, Vector3(0.36, 0.05, 0.06), Vector3(cos(rad) * 0.18, 0.08, sin(rad) * 0.18), dark_trim, Vector3(0.0, -leg_ang, 0.0))
-		_add_sphere(chair, 0.045, Vector3(cos(rad) * 0.34, 0.045, sin(rad) * 0.34), dark_trim, 6, 4)
-	_add_box(chair, Vector3(0.62, 0.12, 0.58), Vector3(0.0, 0.52, 0.0), chair_purple)
-	_add_box(chair, Vector3(0.58, 0.88, 0.13), Vector3(0.0, 0.98, -0.25), chair_purple, Vector3(-6.0, 0.0, 0.0))
-	_add_box(chair, Vector3(0.38, 0.22, 0.14), Vector3(0.0, 1.46, -0.28), chair_purple)
-	_add_box(chair, Vector3(0.08, 0.24, 0.42), Vector3(-0.34, 0.68, 0.0), dark_trim)
-	_add_box(chair, Vector3(0.08, 0.24, 0.42), Vector3(0.34, 0.68, 0.0), dark_trim)
-
-	# --- 6. LEFT WALL OFFICE PHOTOCOPIER + POTTED PLANTS + TROPHY CABINET ---
-	var copier: Node3D = Node3D.new()
-	copier.position = Vector3(-3.85, 0.0, -1.75)
-	_office_root.add_child(copier)
-	_add_box(copier, Vector3(0.95, 1.05, 0.82), Vector3(0.0, 0.525, 0.0), copier_grey)
-	_add_box(copier, Vector3(0.98, 0.10, 0.85), Vector3(0.0, 1.10, 0.0), _mat_white)
-	_add_box(copier, Vector3(0.04, 0.22, 0.62), Vector3(0.48, 0.32, 0.0), dark_trim)
-	_add_box(copier, Vector3(0.04, 0.22, 0.62), Vector3(0.48, 0.64, 0.0), dark_trim)
-	_add_box(copier, Vector3(0.18, 0.06, 0.28), Vector3(0.38, 1.06, 0.20), dark_trim)
-	var led_green: StandardMaterial3D = _make_std_mat(Color(0.22, 0.96, 0.36, 1.0), 0.1, true)
-	_add_box(copier, Vector3(0.05, 0.04, 0.06), Vector3(0.44, 1.08, 0.20), led_green)
-
-	# Two Lush Potted Green Office Plants framing the sunlit windows
-	for p_pos in [Vector3(-3.85, 0.0, -3.05), Vector3(3.75, 0.0, -2.95)]:
-		var pl: Node3D = Node3D.new()
-		pl.position = p_pos
-		_office_root.add_child(pl)
-		_add_cyl(pl, 0.30, 0.22, 0.54, Vector3(0.0, 0.27, 0.0), pot_clay, 10)
-		_add_cyl(pl, 0.05, 0.07, 1.15, Vector3(0.0, 0.95, 0.0), baseboard_wood, 6)
-		_add_sphere(pl, 0.54, Vector3(0.0, 1.65, 0.0), plant_leaf, 8, 5, Vector3(1.1, 0.88, 1.1))
-		_add_sphere(pl, 0.42, Vector3(-0.34, 1.35, 0.22), plant_leaf, 8, 5)
-		_add_sphere(pl, 0.42, Vector3(0.32, 1.42, -0.18), plant_leaf, 8, 5)
-
-	# Side Trophy & Binder Shelf on right wall
-	_add_box(_office_root, Vector3(0.55, 2.1, 1.8), Vector3(4.35, 1.05, -0.4), desk_mahogany)
-	_add_cyl(_office_root, 0.14, 0.08, 0.34, Vector3(4.15, 2.28, -0.6), curtain_gold, 10)
-	_add_cyl(_office_root, 0.12, 0.07, 0.28, Vector3(4.15, 2.25, -0.1), _mat_steel, 10)
-
-	# --- 7. ANIMATED 3D SECRETARY CHARACTER STANDING BESIDE DESK ---
+	# 3. Live Articulated 3D Secretary who walks out from the left open oak doorway!
 	_build_office_secretary()
 
 
 func _build_office_secretary() -> void:
 	_office_secretary = Node3D.new()
 	_office_secretary.name = "OfficeSecretary3D"
-	_office_secretary.position = Vector3(-1.55, 0.0, -0.35)
-	_office_secretary.rotation_degrees = Vector3(0.0, 26.0, 0.0)
+	_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
+	_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
+	_office_secretary.scale = Vector3(1.08, 1.08, 1.08)
 	_office_root.add_child(_office_secretary)
 
-	var blazer_navy: StandardMaterial3D = _make_std_mat(Color(0.14, 0.24, 0.48, 1.0), 0.65)
-	var skirt_navy: StandardMaterial3D = _make_std_mat(Color(0.11, 0.19, 0.38, 1.0), 0.68)
-	var blouse_white: StandardMaterial3D = _make_std_mat(Color(0.98, 0.98, 1.0, 1.0), 0.60)
-	var skin_mat: StandardMaterial3D = _make_std_mat(Color(0.97, 0.82, 0.72, 1.0), 0.65)
-	var hair_brown: StandardMaterial3D = _make_std_mat(Color(0.20, 0.12, 0.08, 1.0), 0.72)
-	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.16, 1.0), 0.42)
-	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.42, 0.26, 0.15, 1.0), 0.65)
+	var blazer_navy: StandardMaterial3D = _make_std_mat(Color(0.13, 0.24, 0.48, 1.0), 0.56)
+	var skirt_navy: StandardMaterial3D = _make_std_mat(Color(0.10, 0.19, 0.39, 1.0), 0.62)
+	var blouse_white: StandardMaterial3D = _make_std_mat(Color(0.99, 0.99, 1.0, 1.0), 0.52)
+	var scarf_crimson: StandardMaterial3D = _make_std_mat(Color(0.84, 0.16, 0.22, 1.0), 0.48)
+	var gold_btn: StandardMaterial3D = _make_std_mat(Color(0.95, 0.78, 0.28, 1.0), 0.26)
+	var skin_mat: StandardMaterial3D = _make_std_mat(Color(0.98, 0.84, 0.74, 1.0), 0.58)
+	var blush_mat: StandardMaterial3D = _make_std_mat(Color(0.95, 0.62, 0.58, 1.0), 0.65)
+	var lip_mat: StandardMaterial3D = _make_std_mat(Color(0.86, 0.34, 0.38, 1.0), 0.42)
+	var eye_dark: StandardMaterial3D = _make_std_mat(Color(0.08, 0.07, 0.10, 1.0), 0.20)
+	var eye_white: StandardMaterial3D = _make_std_mat(Color(1.0, 1.0, 1.0, 1.0), 0.15, true)
+	var hair_brown: StandardMaterial3D = _make_std_mat(Color(0.22, 0.13, 0.08, 1.0), 0.62)
+	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.17, 1.0), 0.36)
+	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.46, 0.28, 0.16, 1.0), 0.58)
 
-	# Contact floor shadow
-	_add_cyl(_office_secretary, 0.36, 0.36, 0.015, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 12)
+	# Grounded contact floor shadow oval on the Persian rug
+	_add_cyl(_office_secretary, 0.38, 0.38, 0.014, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 14)
 
-	# Legs & heels
-	for lx in [-0.10, 0.10]:
-		_add_cyl(_office_secretary, 0.06, 0.05, 0.64, Vector3(lx, 0.36, 0.0), skin_mat, 8)
-		_add_box(_office_secretary, Vector3(0.11, 0.08, 0.20), Vector3(lx, 0.04, 0.03), shoe_mat)
+	# Articulated Left & Right Legs (pivoted at hip Y=0.72 so she strides naturally!)
+	_office_sec_l_leg = Node3D.new()
+	_office_sec_l_leg.position = Vector3(-0.095, 0.72, 0.0)
+	_office_secretary.add_child(_office_sec_l_leg)
+	_add_cyl(_office_sec_l_leg, 0.062, 0.044, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
+	_add_box(_office_sec_l_leg, Vector3(0.10, 0.08, 0.21), Vector3(0.0, -0.68, 0.035), shoe_mat)
 
-	# Upper body pivot for gentle breathing animation
+	_office_sec_r_leg = Node3D.new()
+	_office_sec_r_leg.position = Vector3(0.095, 0.72, 0.0)
+	_office_secretary.add_child(_office_sec_r_leg)
+	_add_cyl(_office_sec_r_leg, 0.062, 0.044, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
+	_add_box(_office_sec_r_leg, Vector3(0.10, 0.08, 0.21), Vector3(0.0, -0.68, 0.035), shoe_mat)
+
+	# Upper body pivot at waist (Y=0.72) for stride bob, polite Japanese bow, & breathing
 	_office_sec_body = Node3D.new()
-	_office_sec_body.position = Vector3(0.0, 0.66, 0.0)
+	_office_sec_body.position = Vector3(0.0, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_body)
 
-	# Pencil skirt & tailored blazer + white blouse V-collar
-	_add_cyl(_office_sec_body, 0.18, 0.22, 0.42, Vector3(0.0, 0.12, 0.0), skirt_navy, 10)
-	_add_box(_office_sec_body, Vector3(0.36, 0.46, 0.22), Vector3(0.0, 0.52, 0.0), blazer_navy)
-	_add_box(_office_sec_body, Vector3(0.14, 0.22, 0.23), Vector3(0.0, 0.62, 0.01), blouse_white)
+	# Tailored pencil skirt + fitted navy blazer + crisp white blouse + red silk ribbon
+	_add_cyl(_office_sec_body, 0.175, 0.215, 0.40, Vector3(0.0, 0.08, 0.0), skirt_navy, 12)
+	_add_box(_office_sec_body, Vector3(0.37, 0.45, 0.22), Vector3(0.0, 0.48, 0.0), blazer_navy)
+	_add_box(_office_sec_body, Vector3(0.15, 0.24, 0.232), Vector3(0.0, 0.58, 0.01), blouse_white)
+	# Silk crimson tie/scarf + twin gold blazer buttons
+	_add_box(_office_sec_body, Vector3(0.075, 0.16, 0.04), Vector3(0.0, 0.55, 0.125), scarf_crimson)
+	_add_sphere(_office_sec_body, 0.022, Vector3(-0.07, 0.38, 0.115), gold_btn, 8, 5)
+	_add_sphere(_office_sec_body, 0.022, Vector3(0.07, 0.38, 0.115), gold_btn, 8, 5)
 
-	# Arms gently holding wooden clipboard with schedule sheet
-	_add_box(_office_sec_body, Vector3(0.11, 0.38, 0.11), Vector3(-0.23, 0.50, 0.08), blazer_navy, Vector3(-36.0, 0.0, 10.0))
-	_add_box(_office_sec_body, Vector3(0.11, 0.38, 0.11), Vector3(0.23, 0.50, 0.08), blazer_navy, Vector3(-36.0, 0.0, -10.0))
-	_add_box(_office_sec_body, Vector3(0.26, 0.34, 0.025), Vector3(0.0, 0.46, 0.24), board_mat, Vector3(-28.0, 0.0, 0.0))
-	_add_box(_office_sec_body, Vector3(0.21, 0.27, 0.03), Vector3(0.0, 0.46, 0.248), blouse_white, Vector3(-28.0, 0.0, 0.0))
+	# Articulated Left Arm (holds wooden club schedule clipboard cleanly in front)
+	_office_sec_l_arm = Node3D.new()
+	_office_sec_l_arm.position = Vector3(-0.225, 0.65, 0.0)
+	_office_sec_body.add_child(_office_sec_l_arm)
+	_add_cyl(_office_sec_l_arm, 0.056, 0.048, 0.36, Vector3(0.0, -0.18, 0.04), blazer_navy, 8, Vector3(-24.0, 0.0, 6.0))
+	_add_sphere(_office_sec_l_arm, 0.048, Vector3(0.03, -0.34, 0.13), skin_mat, 8, 6)
+	# Schedule Clipboard & crisp white report sheet
+	_add_box(_office_sec_l_arm, Vector3(0.24, 0.32, 0.022), Vector3(0.12, -0.30, 0.20), board_mat, Vector3(-22.0, 14.0, 0.0))
+	_add_box(_office_sec_l_arm, Vector3(0.19, 0.25, 0.026), Vector3(0.12, -0.30, 0.208), blouse_white, Vector3(-22.0, 14.0, 0.0))
 
-	# Neck & animated Head with neat bobbed hair
-	_add_cyl(_office_sec_body, 0.055, 0.06, 0.10, Vector3(0.0, 0.79, 0.0), skin_mat, 8)
+	# Articulated Right Arm (swings naturally while walking, waves warmly on arrival!)
+	_office_sec_r_arm = Node3D.new()
+	_office_sec_r_arm.position = Vector3(0.225, 0.65, 0.0)
+	_office_sec_body.add_child(_office_sec_r_arm)
+	_add_cyl(_office_sec_r_arm, 0.056, 0.046, 0.40, Vector3(0.0, -0.20, 0.0), blazer_navy, 8, Vector3(0.0, 0.0, -6.0))
+	_add_sphere(_office_sec_r_arm, 0.048, Vector3(0.02, -0.41, 0.02), skin_mat, 8, 6)
+
+	# Neck & Expressive Sculpted Head (eyes, catchlights, blush, smile, neat 2002 bob hair!)
+	_add_cyl(_office_sec_body, 0.052, 0.058, 0.10, Vector3(0.0, 0.74, 0.0), skin_mat, 8)
 	_office_sec_head = Node3D.new()
-	_office_sec_head.position = Vector3(0.0, 0.94, 0.0)
+	_office_sec_head.position = Vector3(0.0, 0.90, 0.0)
 	_office_sec_body.add_child(_office_sec_head)
-	_add_sphere(_office_sec_head, 0.155, Vector3.ZERO, skin_mat, 12, 6)
-	_add_sphere(_office_sec_head, 0.168, Vector3(0.0, 0.04, -0.02), hair_brown, 12, 6, Vector3(1.04, 1.02, 1.06))
-	_add_box(_office_sec_head, Vector3(0.32, 0.18, 0.16), Vector3(0.0, -0.08, -0.06), hair_brown)
+
+	# Face skull & cheeks
+	_add_sphere(_office_sec_head, 0.16, Vector3.ZERO, skin_mat, 14, 8, Vector3(0.96, 1.04, 0.98))
+	# Expressive anime/Dreamcast eyes + white sparkle catchlights
+	for ex in [-0.056, 0.056]:
+		_add_sphere(_office_sec_head, 0.024, Vector3(ex, 0.015, 0.138), eye_dark, 8, 6, Vector3(0.85, 1.15, 0.55))
+		_add_sphere(_office_sec_head, 0.009, Vector3(ex - 0.007, 0.024, 0.152), eye_white, 6, 4)
+		_add_box(_office_sec_head, Vector3(0.048, 0.010, 0.015), Vector3(ex, 0.054, 0.140), hair_brown)
+		_add_sphere(_office_sec_head, 0.022, Vector3(ex * 1.45, -0.025, 0.125), blush_mat, 6, 4, Vector3(1.1, 0.6, 0.4))
+	# Friendly warm smile
+	_add_box(_office_sec_head, Vector3(0.056, 0.015, 0.018), Vector3(0.0, -0.058, 0.144), lip_mat)
+
+	# Chestnut bobbed hair crown, side locks, & front bangs
+	_add_sphere(_office_sec_head, 0.174, Vector3(0.0, 0.036, -0.026), hair_brown, 14, 8, Vector3(1.06, 1.02, 1.08))
+	_add_box(_office_sec_head, Vector3(0.34, 0.24, 0.17), Vector3(0.0, -0.08, -0.06), hair_brown)
+	_add_box(_office_sec_head, Vector3(0.065, 0.22, 0.12), Vector3(-0.145, -0.05, 0.045), hair_brown, Vector3(0.0, 0.0, -6.0))
+	_add_box(_office_sec_head, Vector3(0.065, 0.22, 0.12), Vector3(0.145, -0.05, 0.045), hair_brown, Vector3(0.0, 0.0, 6.0))
+	_add_box(_office_sec_head, Vector3(0.24, 0.055, 0.06), Vector3(0.0, 0.105, 0.128), hair_brown, Vector3(14.0, 0.0, 0.0))
+
+	_office_sec_walk_progress = 0.0
+	_office_sec_bow_timer = 0.0
+
+
+func trigger_office_secretary_walk_in() -> void:
+	_office_sec_walk_progress = 0.0
+	_office_sec_bow_timer = 0.0
+	if _office_secretary != null:
+		_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
+		_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
+	if _office_sec_body != null:
+		_office_sec_body.rotation = Vector3.ZERO
+	if _office_sec_l_leg != null:
+		_office_sec_l_leg.rotation = Vector3.ZERO
+	if _office_sec_r_leg != null:
+		_office_sec_r_leg.rotation = Vector3.ZERO
+	if _office_sec_r_arm != null:
+		_office_sec_r_arm.rotation = Vector3.ZERO
 
 
 func _build_parklands_and_clouds() -> void:
@@ -2293,11 +2206,70 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_world_time += dt
 
-	# Gentle animated 3D Secretary inside President's Office
+	# Live Articulated 3D Secretary walking out from the left oak doorway & greeting President!
 	if _office_secretary != null and _camera_mode == "office":
-		_office_sec_body.position.y = 0.66 + sin(_world_time * 2.1) * 0.012
-		_office_sec_head.rotation.y = sin(_world_time * 0.65) * 0.18
-		_office_sec_head.rotation.x = sin(_world_time * 0.95) * 0.05
+		if _office_sec_walk_progress < 1.0:
+			_office_sec_walk_progress = minf(1.0, _office_sec_walk_progress + dt * 0.68)
+			var p: float = _office_sec_walk_progress
+			var ease_p: float = 1.0 - pow(1.0 - p, 2.2)
+			var stride: float = sin(p * PI * 7.0)
+			var bob: float = absf(sin(p * PI * 7.0)) * 0.045
+			_office_secretary.position = Vector3(
+				lerpf(-2.65, -0.35, ease_p),
+				0.04 + bob,
+				lerpf(-0.25, 0.55, ease_p)
+			)
+			# Walk facing right out of doorway, then turn gracefully to face the President
+			var turn_t: float = clampf((p - 0.72) / 0.28, 0.0, 1.0)
+			var smooth_turn: float = turn_t * turn_t * (3.0 - 2.0 * turn_t)
+			_office_secretary.rotation_degrees.y = lerpf(76.0, 14.0, smooth_turn)
+			var swing_amp: float = 1.0 - smooth_turn * 0.85
+			if _office_sec_l_leg != null:
+				_office_sec_l_leg.rotation.x = stride * 0.48 * swing_amp
+			if _office_sec_r_leg != null:
+				_office_sec_r_leg.rotation.x = -stride * 0.48 * swing_amp
+			if _office_sec_r_arm != null:
+				_office_sec_r_arm.rotation.x = stride * 0.40 * swing_amp
+				_office_sec_r_arm.rotation.z = 0.0
+			if _office_sec_l_arm != null:
+				_office_sec_l_arm.rotation.x = -stride * 0.08 * swing_amp
+			_office_sec_body.position.y = 0.72 + bob * 0.4
+			_office_sec_body.rotation.x = 0.05 * swing_amp
+			_office_sec_head.rotation.y = lerpf(-0.18, 0.0, smooth_turn)
+			_office_sec_head.rotation.x = 0.0
+			if _office_sec_walk_progress >= 1.0:
+				_office_sec_bow_timer = 1.35
+		else:
+			# Arrived on Persian rug: settle stance, perform polite bow, then lively idle + gentle wave
+			_office_secretary.position.y = lerpf(_office_secretary.position.y, 0.04, clampf(dt * 8.0, 0.0, 1.0))
+			_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 14.0, clampf(dt * 6.0, 0.0, 1.0))
+			if _office_sec_l_leg != null:
+				_office_sec_l_leg.rotation.x = lerpf(_office_sec_l_leg.rotation.x, 0.0, clampf(dt * 8.0, 0.0, 1.0))
+			if _office_sec_r_leg != null:
+				_office_sec_r_leg.rotation.x = lerpf(_office_sec_r_leg.rotation.x, 0.0, clampf(dt * 8.0, 0.0, 1.0))
+			if _office_sec_bow_timer > 0.0:
+				_office_sec_bow_timer = maxf(0.0, _office_sec_bow_timer - dt)
+				var bow_phase: float = sin((_office_sec_bow_timer / 1.35) * PI)
+				_office_sec_body.rotation.x = bow_phase * 0.34
+				_office_sec_head.rotation.x = bow_phase * 0.16
+				_office_sec_head.rotation.y = 0.0
+				if _office_sec_r_arm != null:
+					_office_sec_r_arm.rotation.x = -bow_phase * 0.25
+					_office_sec_r_arm.rotation.z = 0.0
+			else:
+				_office_sec_body.position.y = 0.72 + sin(_world_time * 2.2) * 0.014
+				_office_sec_body.rotation.x = lerpf(_office_sec_body.rotation.x, 0.0, clampf(dt * 6.0, 0.0, 1.0))
+				_office_sec_head.rotation.y = sin(_world_time * 0.75) * 0.18
+				_office_sec_head.rotation.x = sin(_world_time * 1.1) * 0.055
+				if _office_sec_r_arm != null:
+					var wave_cycle: float = fmod(_world_time, 6.5)
+					if wave_cycle < 1.4:
+						var w_env: float = sin((wave_cycle / 1.4) * PI)
+						_office_sec_r_arm.rotation.x = -0.35 * w_env
+						_office_sec_r_arm.rotation.z = (0.55 + sin(_world_time * 10.0) * 0.22) * w_env
+					else:
+						_office_sec_r_arm.rotation.x = lerpf(_office_sec_r_arm.rotation.x, sin(_world_time * 1.5) * 0.04, clampf(dt * 5.0, 0.0, 1.0))
+						_office_sec_r_arm.rotation.z = lerpf(_office_sec_r_arm.rotation.z, 0.0, clampf(dt * 5.0, 0.0, 1.0))
 
 	# Ambient sky clouds & waving club flags
 	for i in range(_clouds.size()):
@@ -2947,11 +2919,11 @@ func _compute_camera_target() -> Array:
 	var lerp_spd: float = 3.8
 
 	if _camera_mode == "office":
-		lerp_spd = 3.0
-		var sw_x: float = sin(_world_time * 0.34) * 0.22
-		var sw_y: float = sin(_world_time * 0.48) * 0.06
-		desired_pos = OFFICE_CENTER + Vector3(0.45 + sw_x, 2.05 + sw_y, 3.35)
-		desired_look = OFFICE_CENTER + Vector3(-0.30, 1.35, -2.0)
+		lerp_spd = 3.2
+		var sw_x: float = sin(_world_time * 0.32) * 0.14
+		var sw_y: float = sin(_world_time * 0.44) * 0.04
+		desired_pos = OFFICE_CENTER + Vector3(sw_x, 1.38 + sw_y, 4.4)
+		desired_look = OFFICE_CENTER + Vector3(0.0, 1.38, -3.4)
 	elif _camera_mode == "prematch":
 		lerp_spd = 4.2
 		var sway_p: float = sin(_world_time * 0.45) * 0.9
