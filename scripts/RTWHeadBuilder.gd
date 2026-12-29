@@ -30,7 +30,7 @@ const HAIR_PALETTE: Array[Color] = [
 static var _head_mesh_hi: ArrayMesh = null
 static var _head_mesh_lo: ArrayMesh = null
 static var _pitch_hair_mesh: ArrayMesh = null
-static var _lock_mesh: SphereMesh = null
+static var _lock_mesh: CapsuleMesh = null
 static var _cap_mesh: SphereMesh = null
 static var _ear_mesh: SphereMesh = null
 static var _face_tex_cache: Dictionary = {}
@@ -178,10 +178,10 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 	if _pitch_hair_mesh != null:
 		return _pitch_hair_mesh
 
-	# 全包覆立體球員髮型網格：完整覆蓋後腦至後頸、兩側鬢角、飽滿頭頂與微斜瀏海，360 度絕無禿頭！
+	# 全包覆貼頭自然髮型網格：貼緊頭骨輪廓（唔似厚重頭盔），完整覆蓋後腦、兩側鬢角與柔順微斜瀏海
 	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.352
-	sm.height = 0.704
+	sm.radius = 0.331
+	sm.height = 0.662
 	sm.radial_segments = 18
 	sm.rings = 14
 
@@ -196,7 +196,7 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 	var out_uv: PackedVector2Array = PackedVector2Array()
 	var out_i: PackedInt32Array = PackedInt32Array()
 
-	# 每個頂點判斷是否屬於「頭髮覆蓋區」：後腦包覆到下緣 (y > -0.46)，兩側包至耳上，前額自然微斜瀏海線 (y > 0.30)
+	# 每個頂點判斷是否屬於「頭髮覆蓋區」：後腦包覆到下緣 (y > -0.48)，兩側包至耳上，前額自然微斜瀏海線 (y > 0.28)
 	var keep: PackedByteArray = PackedByteArray()
 	keep.resize(verts.size())
 	var sculpted: PackedVector3Array = PackedVector3Array()
@@ -205,21 +205,20 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 	for i: int in range(verts.size()):
 		var v: Vector3 = verts[i]
 		var n: Vector3 = v.normalized()
-		# 動態髮際線高度：後腦低 (-0.50)、兩側中 (-0.08)、前額自然微斜瀏海 (+0.28 + 微波浪)
+		# 動態髮際線高度：後腦低 (-0.48)、兩側中 (-0.06)、前額自然微斜瀏海 (+0.29 + 柔順髮絲波浪)
 		var front_t: float = clampf((n.z + 0.15) / 1.15, 0.0, 1.0)
-		var bang_wave: float = sin(n.x * 9.5 + 0.4) * 0.045 * front_t
-		var min_y: float = lerpf(-0.50, 0.30, front_t * front_t) + bang_wave
+		var bang_wave: float = sin(n.x * 11.0 + 0.5) * 0.042 * front_t
+		var min_y: float = lerpf(-0.48, 0.29, front_t * front_t) + bang_wave
 
-		# 緊貼 RTW 雕刻頭型外層並增加自然髮量蓬鬆度
-		var sx: float = 0.96
-		var sy: float = 1.07
-		var sz: float = 0.98
-		if n.y > 0.35:
-			sy *= 1.05
+		# 緊貼 RTW 雕刻頭型外層（薄身自然，絕不厚重浮腫）
+		var sx: float = 0.945
+		var sy: float = 1.075
+		var sz: float = 0.96
+		if n.y > 0.38:
+			sy *= 1.02
 		if n.z < -0.1:
-			# 後腦飽滿立體弧度
-			sz *= 1.04
-		var p: Vector3 = Vector3(v.x * sx, v.y * sy + 0.012, v.z * sz - 0.012)
+			sz *= 1.015
+		var p: Vector3 = Vector3(v.x * sx, v.y * sy + 0.008, v.z * sz - 0.006)
 		sculpted[i] = p
 		keep[i] = 1 if n.y >= min_y else 0
 
@@ -256,21 +255,21 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 
 static func _ensure_shared_hair_meshes() -> void:
 	if _lock_mesh == null:
-		_lock_mesh = SphereMesh.new()
-		_lock_mesh.radius = 0.12
+		_lock_mesh = CapsuleMesh.new()
+		_lock_mesh.radius = 0.068
 		_lock_mesh.height = 0.24
-		_lock_mesh.radial_segments = 14
-		_lock_mesh.rings = 10
+		_lock_mesh.radial_segments = 12
+		_lock_mesh.rings = 6
 	if _cap_mesh == null:
 		_cap_mesh = SphereMesh.new()
-		_cap_mesh.radius = 0.335
-		_cap_mesh.height = 0.67
+		_cap_mesh.radius = 0.326
+		_cap_mesh.height = 0.652
 		_cap_mesh.radial_segments = 20
 		_cap_mesh.rings = 14
 	if _ear_mesh == null:
 		_ear_mesh = SphereMesh.new()
-		_ear_mesh.radius = 0.068
-		_ear_mesh.height = 0.136
+		_ear_mesh.radius = 0.064
+		_ear_mesh.height = 0.128
 		_ear_mesh.radial_segments = 12
 		_ear_mesh.rings = 8
 
@@ -289,16 +288,39 @@ static func make_face_material(face_key: String, skin_tint: Color = Color.WHITE)
 	return m
 
 
+static func make_skin_material(face_key: String, skin_tint: Color = Color.WHITE, shade_mul: float = 1.0) -> StandardMaterial3D:
+	# 與面孔共用同一張 face_<key>.png 貼圖及同一條 GPU sRGB->Linear 採樣管線，鎖定取樣純膚色邊角 (0.02, 0.02)，確保臉、臉旁、耳、頸、四肢 100% 零色差！
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	var tex: Texture2D = get_face_texture(face_key)
+	var col_mul: Color = Color(
+		clampf(skin_tint.r * shade_mul, 0.0, 1.2),
+		clampf(skin_tint.g * shade_mul, 0.0, 1.2),
+		clampf(skin_tint.b * shade_mul, 0.0, 1.2),
+		1.0
+	)
+	if tex != null:
+		m.albedo_texture = tex
+		m.uv1_scale = Vector3(0.001, 0.001, 0.001)
+		m.uv1_offset = Vector3(0.02, 0.02, 0.0)
+		m.albedo_color = col_mul
+	else:
+		m.albedo_color = get_base_skin_color(face_key) * col_mul
+	m.roughness = 0.66
+	m.metallic = 0.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	return m
+
+
 static func make_hair_material(hair_col: Color) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	var htex: Texture2D = get_hair_strand_texture()
 	if htex != null:
 		m.albedo_texture = htex
-		m.albedo_color = hair_col.lightened(0.14)
+		m.albedo_color = hair_col.lightened(0.10)
 	else:
 		m.albedo_color = hair_col
-	m.roughness = 0.36
-	m.metallic = 0.06
+	m.roughness = 0.56
+	m.metallic = 0.02
 	return m
 
 
@@ -389,16 +411,14 @@ static func build_rtw_head_node(
 	head_mi.material_override = make_face_material(face_key, skin_tint)
 	head_root.add_child(head_mi)
 
-	# 2) 圓潤立體雙耳（完美吻合面孔膚色）
-	var m_ear: StandardMaterial3D = StandardMaterial3D.new()
-	m_ear.albedo_color = (get_base_skin_color(face_key) * skin_tint).darkened(0.06)
-	m_ear.roughness = 0.64
+	# 2) 圓潤立體雙耳（共用同源臉部貼圖 swatch，100% 與臉側無色差！）
+	var m_ear: StandardMaterial3D = make_skin_material(face_key, skin_tint, 0.97)
 	for side: float in [-1.0, 1.0]:
 		var ear_mi: MeshInstance3D = MeshInstance3D.new()
 		ear_mi.mesh = _ear_mesh
 		ear_mi.material_override = m_ear
-		ear_mi.position = Vector3(side * 0.295, -0.02, -0.02)
-		ear_mi.scale = Vector3(0.45, 1.05, 0.72)
+		ear_mi.position = Vector3(side * 0.292, -0.02, -0.02)
+		ear_mi.scale = Vector3(0.42, 1.02, 0.70)
 		head_root.add_child(ear_mi)
 
 	# 3) 柔順髮絲紋理多層 3D 髮束造型！
@@ -434,64 +454,63 @@ static func build_rtw_head_node(
 		buzz.scale = Vector3(0.97, 0.96, 0.97)
 		head_root.add_child(buzz)
 	else:
-		# 通用全包覆底層髮冠（後腦、雙側鬢角與頭頂零空隙）
+		# 通用貼頭全包覆底層髮冠（俐落不臃腫，後腦與兩側零禿點）
 		var cap: MeshInstance3D = MeshInstance3D.new()
 		cap.mesh = get_pitch_hair_mesh()
 		cap.material_override = m_hair
-		cap.scale = Vector3(1.01, 1.01, 1.01)
+		cap.scale = Vector3(1.00, 1.00, 1.00)
 		head_root.add_child(cap)
-		# 後腦層次加厚與鬢角自然銜接
-		_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.05, -0.23), Vector3(2.45, 1.75, 1.25))
-		_add_lock(head_root, m_hair_dark, Vector3(-0.29, 0.04, 0.02), Vector3(0.46, 1.18, 0.68), Vector3(0, 0, 8))
-		_add_lock(head_root, m_hair_dark, Vector3(0.29, 0.04, 0.02), Vector3(0.46, 1.18, 0.68), Vector3(0, 0, -8))
+		# 貼合細緻鬢角（纖瘦俐落，絕不似耳罩凸起！）
+		_add_lock(head_root, m_hair_dark, Vector3(-0.275, 0.03, 0.02), Vector3(0.26, 0.95, 0.52), Vector3(0, 0, 6))
+		_add_lock(head_root, m_hair_dark, Vector3(0.275, 0.03, 0.02), Vector3(0.26, 0.95, 0.52), Vector3(0, 0, -6))
 
 		match hair_style:
 			0:
 				# 經典日系斜掃帥氣瀏海
-				_add_lock(head_root, m_hair, Vector3(-0.11, 0.25, 0.19), Vector3(1.55, 0.82, 0.80), Vector3(-10, -10, 20))
-				_add_lock(head_root, m_hair, Vector3(0.15, 0.24, 0.18), Vector3(1.35, 0.78, 0.78), Vector3(-10, 12, -16))
-				_add_lock(head_root, m_hair, Vector3(0.02, 0.30, 0.12), Vector3(1.50, 0.72, 0.95), Vector3(-8, 0, 6))
+				_add_lock(head_root, m_hair, Vector3(-0.10, 0.25, 0.18), Vector3(1.38, 0.72, 0.72), Vector3(-10, -10, 18))
+				_add_lock(head_root, m_hair, Vector3(0.14, 0.24, 0.17), Vector3(1.22, 0.68, 0.70), Vector3(-10, 12, -16))
+				_add_lock(head_root, m_hair, Vector3(0.02, 0.30, 0.10), Vector3(1.36, 0.64, 0.85), Vector3(-8, 0, 5))
 			1:
 				# 2002 熱血刺蝟頭 / 動感豎髮
 				for s: int in range(-2, 3):
-					var sx_p: float = float(s) * 0.095
-					_add_lock(head_root, m_hair, Vector3(sx_p, 0.35 - absf(sx_p) * 0.28, 0.10 - absf(sx_p) * 0.18), Vector3(0.62, 1.15, 0.62), Vector3(-18, 0, -sx_p * 75.0))
-				_add_lock(head_root, m_hair, Vector3(0.0, 0.26, 0.20), Vector3(1.25, 0.58, 0.68), Vector3(-16, 0, 0))
+					var sx_p: float = float(s) * 0.088
+					_add_lock(head_root, m_hair, Vector3(sx_p, 0.34 - absf(sx_p) * 0.28, 0.09 - absf(sx_p) * 0.16), Vector3(0.55, 1.05, 0.55), Vector3(-16, 0, -sx_p * 65.0))
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.26, 0.19), Vector3(1.15, 0.52, 0.62), Vector3(-14, 0, 0))
 			2:
-				# 2002 經典中分男神長瀏海
-				_add_lock(head_root, m_hair, Vector3(-0.16, 0.23, 0.20), Vector3(1.25, 1.15, 0.78), Vector3(-12, -18, 28))
-				_add_lock(head_root, m_hair, Vector3(0.16, 0.23, 0.20), Vector3(1.25, 1.15, 0.78), Vector3(-12, 18, -28))
-				_add_lock(head_root, m_hair, Vector3(-0.27, 0.06, 0.10), Vector3(0.55, 1.35, 0.72), Vector3(0, -12, 10))
-				_add_lock(head_root, m_hair, Vector3(0.27, 0.06, 0.10), Vector3(0.55, 1.35, 0.72), Vector3(0, 12, -10))
+				# 2002 經典中分男神瀏海（貼臉修長，絕唔突兩團！）
+				_add_lock(head_root, m_hair, Vector3(-0.14, 0.24, 0.19), Vector3(1.08, 0.96, 0.66), Vector3(-12, -16, 24))
+				_add_lock(head_root, m_hair, Vector3(0.14, 0.24, 0.19), Vector3(1.08, 0.96, 0.66), Vector3(-12, 16, -24))
+				_add_lock(head_root, m_hair, Vector3(-0.25, 0.07, 0.09), Vector3(0.36, 1.05, 0.56), Vector3(0, -10, 8))
+				_add_lock(head_root, m_hair, Vector3(0.25, 0.07, 0.09), Vector3(0.36, 1.05, 0.56), Vector3(0, 10, -8))
 			3:
 				# 陽光清新短碎髮
-				_add_lock(head_root, m_hair, Vector3(0.0, 0.27, 0.17), Vector3(1.75, 0.62, 0.85), Vector3(-8, 0, 0))
-				_add_lock(head_root, m_hair, Vector3(-0.14, 0.25, 0.17), Vector3(0.95, 0.58, 0.72), Vector3(-6, -12, 14))
-				_add_lock(head_root, m_hair, Vector3(0.14, 0.25, 0.17), Vector3(0.95, 0.58, 0.72), Vector3(-6, 12, -14))
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.27, 0.16), Vector3(1.55, 0.54, 0.78), Vector3(-8, 0, 0))
+				_add_lock(head_root, m_hair, Vector3(-0.13, 0.25, 0.16), Vector3(0.85, 0.50, 0.65), Vector3(-6, -12, 14))
+				_add_lock(head_root, m_hair, Vector3(0.13, 0.25, 0.16), Vector3(0.85, 0.50, 0.65), Vector3(-6, 12, -14))
 			4:
 				# 穩重側分隊長波浪髮
-				_add_lock(head_root, m_hair, Vector3(0.08, 0.29, 0.16), Vector3(1.85, 0.76, 0.92), Vector3(-10, 8, -14))
-				_add_lock(head_root, m_hair, Vector3(-0.22, 0.21, 0.14), Vector3(0.85, 0.82, 0.74), Vector3(-6, -14, 18))
+				_add_lock(head_root, m_hair, Vector3(0.07, 0.29, 0.15), Vector3(1.62, 0.66, 0.82), Vector3(-10, 8, -12))
+				_add_lock(head_root, m_hair, Vector3(-0.19, 0.22, 0.13), Vector3(0.75, 0.68, 0.66), Vector3(-6, -14, 16))
 			5:
-				# 瀟灑飄逸長髮中場／球王馬尾感
-				_add_lock(head_root, m_hair, Vector3(-0.15, 0.23, 0.20), Vector3(1.20, 1.05, 0.78), Vector3(-10, -14, 24))
-				_add_lock(head_root, m_hair, Vector3(0.15, 0.23, 0.20), Vector3(1.20, 1.05, 0.78), Vector3(-10, 14, -24))
-				_add_lock(head_root, m_hair_dark, Vector3(-0.29, -0.06, -0.04), Vector3(0.75, 2.20, 0.95), Vector3(8, -10, 10))
-				_add_lock(head_root, m_hair_dark, Vector3(0.29, -0.06, -0.04), Vector3(0.75, 2.20, 0.95), Vector3(8, 10, -10))
-				_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.14, -0.25), Vector3(2.45, 2.25, 1.15), Vector3(14, 0, 0))
+				# 瀟灑飄逸長髮中場（俐落後披＋貼臉長鬢）
+				_add_lock(head_root, m_hair, Vector3(-0.13, 0.24, 0.19), Vector3(1.06, 0.90, 0.68), Vector3(-10, -14, 22))
+				_add_lock(head_root, m_hair, Vector3(0.13, 0.24, 0.19), Vector3(1.06, 0.90, 0.68), Vector3(-10, 14, -22))
+				_add_lock(head_root, m_hair_dark, Vector3(-0.27, -0.08, -0.06), Vector3(0.46, 1.90, 0.76), Vector3(8, -10, 8))
+				_add_lock(head_root, m_hair_dark, Vector3(0.27, -0.08, -0.06), Vector3(0.46, 1.90, 0.76), Vector3(8, 10, -8))
+				_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.14, -0.24), Vector3(2.15, 2.05, 1.00), Vector3(14, 0, 0))
 			6:
 				# 霸氣貝克漢姆 2002 雞冠莫霍克頭
-				_add_lock(head_root, m_hair, Vector3(0.0, 0.36, 0.08), Vector3(0.78, 1.35, 1.85), Vector3(-12, 0, 0))
-				_add_lock(head_root, m_hair, Vector3(0.0, 0.30, 0.20), Vector3(0.72, 0.88, 0.88), Vector3(-22, 0, 0))
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.35, 0.07), Vector3(0.68, 1.22, 1.65), Vector3(-12, 0, 0))
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.29, 0.19), Vector3(0.64, 0.78, 0.80), Vector3(-20, 0, 0))
 			7:
-				# 蓬鬆捲髮／自然微捲運動頭
+				# 自然微捲運動短髮（緊貼頭型不浮腫）
 				for k: int in range(7):
-					var ang: float = -1.25 + float(k) * 0.42
-					_add_lock(head_root, m_hair, Vector3(sin(ang) * 0.26, 0.26 + cos(ang) * 0.08, cos(ang) * 0.14), Vector3(0.95, 0.95, 0.95))
+					var ang: float = -1.15 + float(k) * 0.38
+					_add_lock(head_root, m_hair, Vector3(sin(ang) * 0.21, 0.27 + cos(ang) * 0.06, cos(ang) * 0.13), Vector3(0.76, 0.72, 0.74))
 			_:
 				# 8: 成熟領隊／名嘴精煉側分髮型
-				_add_lock(head_root, m_hair, Vector3(0.06, 0.27, 0.15), Vector3(1.85, 0.72, 0.96), Vector3(-6, 6, -10))
-				_add_lock(head_root, m_hair_dark, Vector3(-0.22, 0.19, 0.12), Vector3(0.82, 0.72, 0.78), Vector3(0, -10, 12))
+				_add_lock(head_root, m_hair, Vector3(0.05, 0.27, 0.14), Vector3(1.62, 0.62, 0.84), Vector3(-6, 6, -10))
+				_add_lock(head_root, m_hair_dark, Vector3(-0.19, 0.19, 0.11), Vector3(0.72, 0.64, 0.68), Vector3(0, -10, 10))
 
 	# 4) 選配運動頭帶
 	if has_headband and hair_style != 99:

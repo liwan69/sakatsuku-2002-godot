@@ -255,32 +255,32 @@ func _add_box(parent: Node3D, sz: Vector3, m: Material, pos: Vector3, rot_deg: V
 func _build_rtw_player_bust(
 	face_key: String,
 	skin_tint: Color,
-	skin_col: Color,
+	_skin_col: Color,
 	hair_style: int,
 	hair_col: Color,
 	has_headband: bool,
 	kit_col: Color,
 	trim_col: Color
 ) -> void:
-	var m_skin_shade: StandardMaterial3D = _mat(skin_col.darkened(0.08), 0.62, 0.0)
+	var m_skin_shade: StandardMaterial3D = RTWHeadBuilder.make_skin_material(face_key, skin_tint, 0.94)
 	var m_kit: StandardMaterial3D = _mat(kit_col, 0.48, 0.05)
 	var m_trim: StandardMaterial3D = _mat(trim_col, 0.34, 0.22)
 
-	# 俐落 RTW 2.5 頭身比例球衣肩膀與胸口
-	_add_sphere(_rig_root, 0.37, m_kit, Vector3(0.0, -0.44, -0.02), Vector3(1.16, 0.72, 0.62))
-	_add_cyl(_rig_root, 0.28, 0.31, 0.36, m_kit, Vector3(0.0, -0.58, -0.02))
-	_add_box(_rig_root, Vector3(0.20, 0.042, 0.12), m_trim, Vector3(-0.29, -0.29, 0.02), Vector3(0, 0, 22))
-	_add_box(_rig_root, Vector3(0.20, 0.042, 0.12), m_trim, Vector3(0.29, -0.29, 0.02), Vector3(0, 0, -22))
-	_add_cyl(_rig_root, 0.145, 0.165, 0.075, m_trim, Vector3(0.0, -0.25, 0.02))
-	_add_box(_rig_root, Vector3(0.078, 0.092, 0.028), _mat(trim_col.lightened(0.14), 0.28, 0.42), Vector3(0.14, -0.40, 0.22), Vector3(-12, 16, 0))
+	# 自然寫實運動員肩胸比例（流線飽滿雙肩＋自然頭身比，唔再係大頭公仔！）
+	_add_sphere(_rig_root, 0.43, m_kit, Vector3(0.0, -0.44, -0.02), Vector3(1.26, 0.72, 0.64))
+	_add_cyl(_rig_root, 0.33, 0.35, 0.38, m_kit, Vector3(0.0, -0.60, -0.02))
+	_add_sphere(_rig_root, 0.16, m_kit, Vector3(-0.42, -0.44, -0.01), Vector3(0.92, 1.05, 0.82))
+	_add_sphere(_rig_root, 0.16, m_kit, Vector3(0.42, -0.44, -0.01), Vector3(0.92, 1.05, 0.82))
+	_add_cyl(_rig_root, 0.138, 0.158, 0.072, m_trim, Vector3(0.0, -0.22, 0.02))
+	_add_box(_rig_root, Vector3(0.078, 0.092, 0.026), _mat(trim_col.lightened(0.14), 0.28, 0.42), Vector3(0.16, -0.40, 0.24), Vector3(-10, 14, 0))
 
-	# 頸部
-	_add_cyl(_rig_root, 0.105, 0.125, 0.20, m_skin_shade, Vector3(0.0, -0.16, 0.0))
+	# 頸部（同源臉部膚色貼圖，零色差！）
+	_add_cyl(_rig_root, 0.096, 0.114, 0.20, m_skin_shade, Vector3(0.0, -0.12, 0.0))
 
-	# RTW 大頭精緻頭雕
+	# 寫實自然比例頭雕（縮細至 0.90，視覺清爽協調！）
 	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0.0, 0.21, 0.0)
-	_head_pivot.scale = Vector3(1.12, 1.12, 1.12)
+	_head_pivot.position = Vector3(0.0, 0.20, 0.0)
+	_head_pivot.scale = Vector3(0.90, 0.90, 0.90)
 	_rig_root.add_child(_head_pivot)
 
 	var head_node: Node3D = RTWHeadBuilder.build_rtw_head_node(face_key, hair_style, hair_col, skin_tint, has_headband, trim_col, true)
@@ -291,29 +291,30 @@ func _build_rtw_player_bust(
 # 2) SEGA 新創造球會 RTW 秘書 (佐藤美咲) 專屬 3D 頭雕與炭灰西裝套裝！
 # ==============================================================================
 func _build_rtw_secretary_bust() -> void:
-	var skin_col: Color = RTWHeadBuilder.get_base_skin_color("face_secretary")
-	var m_skin_shade: StandardMaterial3D = _mat(skin_col.darkened(0.06), 0.60, 0.0)
+	var m_skin_shade: StandardMaterial3D = RTWHeadBuilder.make_skin_material("face_secretary", Color.WHITE, 0.95)
 	var m_blazer: StandardMaterial3D = _mat(Color(0.24, 0.25, 0.28), 0.50, 0.05) # 參考圖質感炭灰西裝外套！
 	var m_blazer_lapel: StandardMaterial3D = _mat(Color(0.18, 0.19, 0.22), 0.46, 0.08)
 	var m_blouse: StandardMaterial3D = _mat(Color(0.97, 0.94, 0.87), 0.44, 0.02) # 溫柔米白色內搭上衣
 
-	# 纖細可愛 RTW 秘書西裝肩身
-	_add_sphere(_rig_root, 0.32, m_blazer, Vector3(0.0, -0.45, -0.02), Vector3(1.12, 0.72, 0.58))
-	_add_cyl(_rig_root, 0.22, 0.25, 0.36, m_blazer, Vector3(0.0, -0.58, -0.02))
+	# 優雅真人比例秘書西裝肩身
+	_add_sphere(_rig_root, 0.37, m_blazer, Vector3(0.0, -0.45, -0.02), Vector3(1.20, 0.72, 0.60))
+	_add_cyl(_rig_root, 0.27, 0.29, 0.38, m_blazer, Vector3(0.0, -0.60, -0.02))
+	_add_sphere(_rig_root, 0.13, m_blazer, Vector3(-0.36, -0.45, -0.01), Vector3(0.90, 1.02, 0.78))
+	_add_sphere(_rig_root, 0.13, m_blazer, Vector3(0.36, -0.45, -0.01), Vector3(0.90, 1.02, 0.78))
 	# 米白內搭 V 領＋西裝翻領
-	_add_box(_rig_root, Vector3(0.16, 0.28, 0.14), m_blouse, Vector3(0.0, -0.39, 0.11))
-	_add_box(_rig_root, Vector3(0.075, 0.24, 0.06), m_blazer_lapel, Vector3(-0.088, -0.37, 0.175), Vector3(0, 12, -16))
-	_add_box(_rig_root, Vector3(0.075, 0.24, 0.06), m_blazer_lapel, Vector3(0.088, -0.37, 0.175), Vector3(0, -12, 16))
+	_add_cyl(_rig_root, 0.11, 0.075, 0.28, m_blouse, Vector3(0.0, -0.39, 0.12))
+	_add_box(_rig_root, Vector3(0.068, 0.24, 0.05), m_blazer_lapel, Vector3(-0.088, -0.38, 0.185), Vector3(0, 12, -16))
+	_add_box(_rig_root, Vector3(0.068, 0.24, 0.05), m_blazer_lapel, Vector3(0.088, -0.38, 0.185), Vector3(0, -12, 16))
 	# 金色小胸針
-	_add_sphere(_rig_root, 0.022, _mat(Color(0.98, 0.82, 0.28), 0.22, 0.72), Vector3(0.14, -0.36, 0.20))
+	_add_sphere(_rig_root, 0.022, _mat(Color(0.98, 0.82, 0.28), 0.22, 0.72), Vector3(0.15, -0.37, 0.22))
 
 	# 纖細頸部
-	_add_cyl(_rig_root, 0.086, 0.100, 0.20, m_skin_shade, Vector3(0.0, -0.17, 0.0))
+	_add_cyl(_rig_root, 0.080, 0.094, 0.20, m_skin_shade, Vector3(0.0, -0.14, 0.0))
 
-	# RTW 可愛大頭秘書頭雕＋暖栗棕斜分波波頭！
+	# 自然寫實比例秘書頭雕（縮細至 0.92，頭肩比例更自然耐看！）
 	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0.0, 0.21, 0.0)
-	_head_pivot.scale = Vector3(1.16, 1.16, 1.16)
+	_head_pivot.position = Vector3(0.0, 0.20, 0.0)
+	_head_pivot.scale = Vector3(0.92, 0.92, 0.92)
 	_rig_root.add_child(_head_pivot)
 
 	var sec_hair_col: Color = Color(0.36, 0.23, 0.20) # 參考圖柔暖栗棕髮色！
@@ -325,21 +326,20 @@ func _build_rtw_secretary_bust() -> void:
 # 3) 3D 球會領隊 / 監督 (RTW 風格威嚴名帥)
 # ==============================================================================
 func _build_rtw_coach_bust() -> void:
-	var skin_col: Color = RTWHeadBuilder.get_base_skin_color("face_coach")
-	var m_skin_shade: StandardMaterial3D = _mat(skin_col.darkened(0.08), 0.62, 0.0)
+	var m_skin_shade: StandardMaterial3D = RTWHeadBuilder.make_skin_material("face_coach", Color.WHITE, 0.94)
 	var m_suit: StandardMaterial3D = _mat(Color(0.11, 0.16, 0.26), 0.46, 0.08)
 	var m_shirt: StandardMaterial3D = _mat(Color(0.95, 0.96, 0.98), 0.42, 0.0)
 	var m_tie: StandardMaterial3D = _mat(Color(0.76, 0.16, 0.22), 0.34, 0.12)
 
-	_add_sphere(_rig_root, 0.38, m_suit, Vector3(0.0, -0.45, -0.02), Vector3(1.18, 0.72, 0.64))
-	_add_cyl(_rig_root, 0.29, 0.32, 0.36, m_suit, Vector3(0.0, -0.59, -0.02))
-	_add_box(_rig_root, Vector3(0.15, 0.28, 0.14), m_shirt, Vector3(0.0, -0.40, 0.12))
-	_add_box(_rig_root, Vector3(0.055, 0.24, 0.05), m_tie, Vector3(0.0, -0.42, 0.19))
-	_add_cyl(_rig_root, 0.11, 0.128, 0.20, m_skin_shade, Vector3(0.0, -0.17, 0.0))
+	_add_sphere(_rig_root, 0.43, m_suit, Vector3(0.0, -0.45, -0.02), Vector3(1.26, 0.72, 0.64))
+	_add_cyl(_rig_root, 0.33, 0.35, 0.38, m_suit, Vector3(0.0, -0.60, -0.02))
+	_add_cyl(_rig_root, 0.10, 0.08, 0.28, m_shirt, Vector3(0.0, -0.40, 0.13))
+	_add_box(_rig_root, Vector3(0.052, 0.24, 0.045), m_tie, Vector3(0.0, -0.42, 0.21))
+	_add_cyl(_rig_root, 0.102, 0.118, 0.20, m_skin_shade, Vector3(0.0, -0.14, 0.0))
 
 	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0.0, 0.20, 0.0)
-	_head_pivot.scale = Vector3(1.12, 1.12, 1.12)
+	_head_pivot.position = Vector3(0.0, 0.19, 0.0)
+	_head_pivot.scale = Vector3(0.90, 0.90, 0.90)
 	_rig_root.add_child(_head_pivot)
 
 	var head_node: Node3D = RTWHeadBuilder.build_rtw_head_node("face_coach", 8, Color(0.28, 0.28, 0.32), Color.WHITE, false, Color.WHITE, true)
@@ -361,23 +361,23 @@ func _build_rtw_commentators_duo() -> void:
 		var holder: Node3D = Node3D.new()
 		holder.position = Vector3(float(cfg["x"]), -0.02, 0.0)
 		holder.rotation_degrees.y = float(cfg["yaw"])
-		holder.scale = Vector3(0.84, 0.84, 0.84)
+		holder.scale = Vector3(0.86, 0.86, 0.86)
 		_rig_root.add_child(holder)
 
 		var fk: String = String(cfg["face"])
-		var m_sk: StandardMaterial3D = _mat(RTWHeadBuilder.get_base_skin_color(fk).darkened(0.08), 0.62, 0.0)
+		var m_sk: StandardMaterial3D = RTWHeadBuilder.make_skin_material(fk, Color.WHITE, 0.94)
 		var m_st: StandardMaterial3D = _mat(cfg["suit"] as Color, 0.48, 0.06)
 		var m_sh: StandardMaterial3D = _mat(Color(0.96, 0.97, 0.99), 0.45, 0.0)
 		var m_ti: StandardMaterial3D = _mat(cfg["tie"] as Color, 0.35, 0.12)
 
-		_add_sphere(holder, 0.36, m_st, Vector3(0.0, -0.44, -0.02), Vector3(1.12, 0.72, 0.60))
-		_add_box(holder, Vector3(0.14, 0.26, 0.14), m_sh, Vector3(0.0, -0.39, 0.11))
-		_add_box(holder, Vector3(0.05, 0.22, 0.045), m_ti, Vector3(0.0, -0.41, 0.185))
-		_add_cyl(holder, 0.105, 0.12, 0.20, m_sk, Vector3(0.0, -0.17, 0.0))
+		_add_sphere(holder, 0.40, m_st, Vector3(0.0, -0.44, -0.02), Vector3(1.18, 0.72, 0.62))
+		_add_cyl(holder, 0.095, 0.075, 0.26, m_sh, Vector3(0.0, -0.39, 0.12))
+		_add_box(holder, Vector3(0.048, 0.22, 0.042), m_ti, Vector3(0.0, -0.41, 0.20))
+		_add_cyl(holder, 0.096, 0.112, 0.20, m_sk, Vector3(0.0, -0.14, 0.0))
 
 		var hp: Node3D = Node3D.new()
-		hp.position = Vector3(0.0, 0.20, 0.0)
-		hp.scale = Vector3(1.12, 1.12, 1.12)
+		hp.position = Vector3(0.0, 0.19, 0.0)
+		hp.scale = Vector3(0.90, 0.90, 0.90)
 		holder.add_child(hp)
 		var hn: Node3D = RTWHeadBuilder.build_rtw_head_node(fk, int(cfg["style"]), cfg["hair"] as Color, Color.WHITE, false, Color.WHITE, true)
 		hp.add_child(hn)

@@ -18,21 +18,24 @@ const HAIR_PALETTE: Array[Color] = [
 static var _shared_ready: bool = false
 static var _shared_font: Font = null
 static var _mesh_shadow: CylinderMesh
-static var _mesh_torso: BoxMesh
-static var _mesh_stripe_horiz: BoxMesh
-static var _mesh_stripe_vert: BoxMesh
-static var _mesh_collar: BoxMesh
-static var _mesh_shorts: BoxMesh
+static var _mesh_torso: CylinderMesh
+static var _mesh_shoulder: SphereMesh
+static var _mesh_stripe_horiz: CylinderMesh
+static var _mesh_stripe_vert: CapsuleMesh
+static var _mesh_collar: TorusMesh
+static var _mesh_shorts: CylinderMesh
+static var _mesh_short_leg: CylinderMesh
 static var _mesh_neck: CylinderMesh
 static var _mesh_head: SphereMesh
 static var _mesh_hair: SphereMesh
-static var _mesh_sleeve: BoxMesh
-static var _mesh_forearm: BoxMesh
-static var _mesh_glove: BoxMesh
-static var _mesh_thigh: BoxMesh
-static var _mesh_sock_cuff: BoxMesh
-static var _mesh_sock: BoxMesh
-static var _mesh_boot: BoxMesh
+static var _mesh_sleeve: CapsuleMesh
+static var _mesh_forearm: CapsuleMesh
+static var _mesh_hand: SphereMesh
+static var _mesh_glove: SphereMesh
+static var _mesh_thigh: CylinderMesh
+static var _mesh_sock_cuff: CylinderMesh
+static var _mesh_sock: CylinderMesh
+static var _mesh_boot: CapsuleMesh
 static var _mesh_select_ring: TorusMesh
 static var _mesh_hikari_ring: TorusMesh
 static var _mesh_spark: BoxMesh
@@ -130,61 +133,115 @@ static func _ensure_shared_resources() -> void:
 	_mesh_shadow.height = 0.018
 	_mesh_shadow.radial_segments = 14
 
-	# Athletic Sakatsuku 2002 footballer proportions (~1.82m)
-	_mesh_torso = BoxMesh.new()
-	_mesh_torso.size = Vector3(0.46, 0.52, 0.25)
+	# ★ Realistic Anatomical Human Footballer Meshes (~1.82m, ZERO BoxMesh!)
+	_mesh_torso = CylinderMesh.new()
+	_mesh_torso.top_radius = 0.215
+	_mesh_torso.bottom_radius = 0.158
+	_mesh_torso.height = 0.50
+	_mesh_torso.radial_segments = 16
 
-	_mesh_stripe_horiz = BoxMesh.new()
-	_mesh_stripe_horiz.size = Vector3(0.48, 0.12, 0.27)
+	_mesh_shoulder = SphereMesh.new()
+	_mesh_shoulder.radius = 0.095
+	_mesh_shoulder.height = 0.19
+	_mesh_shoulder.radial_segments = 12
+	_mesh_shoulder.rings = 8
 
-	_mesh_stripe_vert = BoxMesh.new()
-	_mesh_stripe_vert.size = Vector3(0.11, 0.525, 0.268)
+	_mesh_stripe_horiz = CylinderMesh.new()
+	_mesh_stripe_horiz.top_radius = 0.205
+	_mesh_stripe_horiz.bottom_radius = 0.192
+	_mesh_stripe_horiz.height = 0.12
+	_mesh_stripe_horiz.radial_segments = 16
 
-	_mesh_collar = BoxMesh.new()
-	_mesh_collar.size = Vector3(0.22, 0.075, 0.20)
+	_mesh_stripe_vert = CapsuleMesh.new()
+	_mesh_stripe_vert.radius = 0.045
+	_mesh_stripe_vert.height = 0.50
+	_mesh_stripe_vert.radial_segments = 8
+	_mesh_stripe_vert.rings = 4
 
-	_mesh_shorts = BoxMesh.new()
-	_mesh_shorts.size = Vector3(0.44, 0.27, 0.25)
+	_mesh_collar = TorusMesh.new()
+	_mesh_collar.inner_radius = 0.068
+	_mesh_collar.outer_radius = 0.105
+	_mesh_collar.rings = 14
+	_mesh_collar.ring_segments = 8
+
+	_mesh_shorts = CylinderMesh.new()
+	_mesh_shorts.top_radius = 0.165
+	_mesh_shorts.bottom_radius = 0.192
+	_mesh_shorts.height = 0.22
+	_mesh_shorts.radial_segments = 14
+
+	_mesh_short_leg = CylinderMesh.new()
+	_mesh_short_leg.top_radius = 0.098
+	_mesh_short_leg.bottom_radius = 0.090
+	_mesh_short_leg.height = 0.20
+	_mesh_short_leg.radial_segments = 12
 
 	_mesh_neck = CylinderMesh.new()
-	_mesh_neck.top_radius = 0.07
-	_mesh_neck.bottom_radius = 0.08
-	_mesh_neck.height = 0.12
-	_mesh_neck.radial_segments = 8
+	_mesh_neck.top_radius = 0.056
+	_mesh_neck.bottom_radius = 0.066
+	_mesh_neck.height = 0.13
+	_mesh_neck.radial_segments = 12
 
 	_mesh_head = SphereMesh.new()
-	_mesh_head.radius = 0.175
-	_mesh_head.height = 0.35
+	_mesh_head.radius = 0.15
+	_mesh_head.height = 0.30
 	_mesh_head.radial_segments = 12
 	_mesh_head.rings = 6
 
 	_mesh_hair = SphereMesh.new()
-	_mesh_hair.radius = 0.184
-	_mesh_hair.height = 0.22
+	_mesh_hair.radius = 0.155
+	_mesh_hair.height = 0.19
 	_mesh_hair.radial_segments = 12
 	_mesh_hair.rings = 5
 
-	_mesh_sleeve = BoxMesh.new()
-	_mesh_sleeve.size = Vector3(0.14, 0.23, 0.14)
+	_mesh_sleeve = CapsuleMesh.new()
+	_mesh_sleeve.radius = 0.064
+	_mesh_sleeve.height = 0.25
+	_mesh_sleeve.radial_segments = 10
+	_mesh_sleeve.rings = 6
 
-	_mesh_forearm = BoxMesh.new()
-	_mesh_forearm.size = Vector3(0.105, 0.28, 0.105)
+	_mesh_forearm = CapsuleMesh.new()
+	_mesh_forearm.radius = 0.046
+	_mesh_forearm.height = 0.29
+	_mesh_forearm.radial_segments = 10
+	_mesh_forearm.rings = 6
 
-	_mesh_glove = BoxMesh.new()
-	_mesh_glove.size = Vector3(0.13, 0.12, 0.14)
+	_mesh_hand = SphereMesh.new()
+	_mesh_hand.radius = 0.044
+	_mesh_hand.height = 0.088
+	_mesh_hand.radial_segments = 10
+	_mesh_hand.rings = 6
 
-	# Longer athletic legs (hip at y=0.72 -> boots cleanly at y=0.0)
-	_mesh_thigh = BoxMesh.new()
-	_mesh_thigh.size = Vector3(0.155, 0.25, 0.155)
+	_mesh_glove = SphereMesh.new()
+	_mesh_glove.radius = 0.062
+	_mesh_glove.height = 0.13
+	_mesh_glove.radial_segments = 10
+	_mesh_glove.rings = 6
 
-	_mesh_sock_cuff = BoxMesh.new()
-	_mesh_sock_cuff.size = Vector3(0.148, 0.07, 0.148)
+	# Tapered athletic human legs (quads -> knee -> calf -> ankle -> sleek football boot)
+	_mesh_thigh = CylinderMesh.new()
+	_mesh_thigh.top_radius = 0.082
+	_mesh_thigh.bottom_radius = 0.062
+	_mesh_thigh.height = 0.28
+	_mesh_thigh.radial_segments = 12
 
-	_mesh_sock = BoxMesh.new()
-	_mesh_sock.size = Vector3(0.135, 0.33, 0.135)
+	_mesh_sock_cuff = CylinderMesh.new()
+	_mesh_sock_cuff.top_radius = 0.066
+	_mesh_sock_cuff.bottom_radius = 0.064
+	_mesh_sock_cuff.height = 0.065
+	_mesh_sock_cuff.radial_segments = 12
 
-	_mesh_boot = BoxMesh.new()
-	_mesh_boot.size = Vector3(0.145, 0.10, 0.24)
+	_mesh_sock = CylinderMesh.new()
+	_mesh_sock.top_radius = 0.065
+	_mesh_sock.bottom_radius = 0.044
+	_mesh_sock.height = 0.34
+	_mesh_sock.radial_segments = 12
+
+	_mesh_boot = CapsuleMesh.new()
+	_mesh_boot.radius = 0.052
+	_mesh_boot.height = 0.24
+	_mesh_boot.radial_segments = 10
+	_mesh_boot.rings = 6
 
 	_mesh_select_ring = TorusMesh.new()
 	_mesh_select_ring.inner_radius = 0.56
@@ -331,34 +388,46 @@ func _ensure_built() -> void:
 	_l_leg = _build_leg("LeftLeg", -0.125)
 	_r_leg = _build_leg("RightLeg", 0.125)
 
-	# --- SHORTS ---
+	# --- SHORTS (anatomical rounded hip-pelvis block, ZERO square corners!) ---
 	_shorts_mi = MeshInstance3D.new()
 	_shorts_mi.name = "Shorts"
 	_shorts_mi.mesh = _mesh_shorts
 	_shorts_mi.material_override = _mat_shorts
-	_shorts_mi.position = Vector3(0.0, 0.85, 0.0)
+	_shorts_mi.position = Vector3(0.0, 0.87, 0.0)
+	_shorts_mi.scale = Vector3(1.0, 1.0, 0.72)
 	_body_root.add_child(_shorts_mi)
 
-	# --- JERSEY TORSO + HORIZONTAL/VERTICAL STRIPE OPTIONS + WHITE COLLAR ---
+	# --- JERSEY TORSO (athletic V-taper chest-to-waist + rounded deltoid shoulders + knit torus collar) ---
 	_torso_mi = MeshInstance3D.new()
 	_torso_mi.name = "Torso"
 	_torso_mi.mesh = _mesh_torso
 	_torso_mi.material_override = _mat_jersey
-	_torso_mi.position = Vector3(0.0, 1.24, 0.0)
+	_torso_mi.position = Vector3(0.0, 1.23, 0.0)
+	_torso_mi.scale = Vector3(1.0, 1.0, 0.68)
 	_body_root.add_child(_torso_mi)
+
+	for s_side: float in [-1.0, 1.0]:
+		var sh_mi: MeshInstance3D = MeshInstance3D.new()
+		sh_mi.mesh = _mesh_shoulder
+		sh_mi.material_override = _mat_jersey
+		sh_mi.position = Vector3(s_side * 0.215, 1.43, 0.0)
+		sh_mi.scale = Vector3(1.0, 0.92, 0.88)
+		_body_root.add_child(sh_mi)
 
 	_stripe_horiz_mi = MeshInstance3D.new()
 	_stripe_horiz_mi.name = "ChestStripe"
 	_stripe_horiz_mi.mesh = _mesh_stripe_horiz
 	_stripe_horiz_mi.material_override = _mat_stripe
-	_stripe_horiz_mi.position = Vector3(0.0, 1.27, 0.0)
+	_stripe_horiz_mi.position = Vector3(0.0, 1.26, 0.0)
+	_stripe_horiz_mi.scale = Vector3(1.01, 1.0, 0.70)
 	_body_root.add_child(_stripe_horiz_mi)
 
 	_stripe_vert_l_mi = MeshInstance3D.new()
 	_stripe_vert_l_mi.name = "VertStripeL"
 	_stripe_vert_l_mi.mesh = _mesh_stripe_vert
 	_stripe_vert_l_mi.material_override = _mat_stripe
-	_stripe_vert_l_mi.position = Vector3(-0.11, 1.24, 0.0)
+	_stripe_vert_l_mi.position = Vector3(-0.095, 1.23, 0.0)
+	_stripe_vert_l_mi.scale = Vector3(1.0, 1.0, 2.95)
 	_stripe_vert_l_mi.visible = false
 	_body_root.add_child(_stripe_vert_l_mi)
 
@@ -366,7 +435,8 @@ func _ensure_built() -> void:
 	_stripe_vert_r_mi.name = "VertStripeR"
 	_stripe_vert_r_mi.mesh = _mesh_stripe_vert
 	_stripe_vert_r_mi.material_override = _mat_stripe
-	_stripe_vert_r_mi.position = Vector3(0.11, 1.24, 0.0)
+	_stripe_vert_r_mi.position = Vector3(0.095, 1.23, 0.0)
+	_stripe_vert_r_mi.scale = Vector3(1.0, 1.0, 2.95)
 	_stripe_vert_r_mi.visible = false
 	_body_root.add_child(_stripe_vert_r_mi)
 
@@ -374,37 +444,38 @@ func _ensure_built() -> void:
 	collar_mi.name = "WhiteCollar"
 	collar_mi.mesh = _mesh_collar
 	collar_mi.material_override = _mat_white_shared
-	collar_mi.position = Vector3(0.0, 1.51, 0.0)
+	collar_mi.position = Vector3(0.0, 1.48, 0.0)
+	collar_mi.scale = Vector3(1.0, 0.85, 0.92)
 	_body_root.add_child(collar_mi)
 
 	# --- ARMS (natural athletic shoulder pivot y = 1.43) ---
-	_l_arm = _build_arm("LeftArm", -0.30, true)
-	_r_arm = _build_arm("RightArm", 0.30, false)
+	_l_arm = _build_arm("LeftArm", -0.245, true)
+	_r_arm = _build_arm("RightArm", 0.245, false)
 
-	# --- NECK + SCULPTED SEGA SAKATSUKU RTW 3D HEAD + FULL-COVERAGE SILKY HAIR ---
+	# --- NECK + REALISTIC HUMAN-PROPORTION 3D HEAD (scale 0.50, ~1:6.5 athletic ratio!) + SLIM SILKY HAIR ---
 	var neck_mi: MeshInstance3D = MeshInstance3D.new()
 	neck_mi.name = "Neck"
 	neck_mi.mesh = _mesh_neck
 	neck_mi.material_override = _mat_skin
-	neck_mi.position = Vector3(0.0, 1.54, 0.0)
+	neck_mi.position = Vector3(0.0, 1.53, 0.0)
 	_body_root.add_child(neck_mi)
 
 	_head_node = Node3D.new()
 	_head_node.name = "HeadNode"
-	_head_node.position = Vector3(0.0, 1.72, 0.0)
+	_head_node.position = Vector3(0.0, 1.66, 0.0)
 	_body_root.add_child(_head_node)
 
 	_head_mi = MeshInstance3D.new()
 	_head_mi.name = "HeadMesh"
 	_head_mi.mesh = RTWHeadBuilder.get_sculpted_head_mesh(false)
-	_head_mi.scale = Vector3(0.68, 0.68, 0.68)
+	_head_mi.scale = Vector3(0.50, 0.50, 0.50)
 	_head_mi.material_override = _mat_face
 	_head_node.add_child(_head_mi)
 
 	_hair_mi = MeshInstance3D.new()
 	_hair_mi.name = "HairCap"
 	_hair_mi.mesh = RTWHeadBuilder.get_pitch_hair_mesh()
-	_hair_mi.scale = Vector3(0.68, 0.68, 0.68)
+	_hair_mi.scale = Vector3(0.50, 0.50, 0.50)
 	_hair_mi.material_override = _mat_hair
 	_hair_mi.position = Vector3.ZERO
 	_head_node.add_child(_hair_mi)
@@ -528,13 +599,21 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	var forearm_mi: MeshInstance3D = MeshInstance3D.new()
 	forearm_mi.mesh = _mesh_forearm
 	forearm_mi.material_override = _mat_skin
-	forearm_mi.position = Vector3(0.0, -0.34, 0.0)
+	forearm_mi.position = Vector3(0.0, -0.33, 0.01)
 	arm_pivot.add_child(forearm_mi)
+
+	var hand_mi: MeshInstance3D = MeshInstance3D.new()
+	hand_mi.mesh = _mesh_hand
+	hand_mi.material_override = _mat_skin
+	hand_mi.position = Vector3(0.0, -0.49, 0.02)
+	hand_mi.scale = Vector3(0.90, 1.12, 0.85)
+	arm_pivot.add_child(hand_mi)
 
 	var glove_mi: MeshInstance3D = MeshInstance3D.new()
 	glove_mi.mesh = _mesh_glove
 	glove_mi.material_override = _mat_glove_shared
-	glove_mi.position = Vector3(0.0, -0.49, 0.01)
+	glove_mi.position = Vector3(0.0, -0.49, 0.02)
+	glove_mi.scale = Vector3(1.0, 1.05, 1.15)
 	glove_mi.visible = false
 	arm_pivot.add_child(glove_mi)
 
@@ -554,17 +633,24 @@ func _build_leg(leg_name: String, x_offset: float) -> Node3D:
 	leg_pivot.position = Vector3(x_offset, 0.72, 0.0)
 	_body_root.add_child(leg_pivot)
 
+	# Separated athletic short leg wrapping upper thigh cleanly
+	var short_leg_mi: MeshInstance3D = MeshInstance3D.new()
+	short_leg_mi.mesh = _mesh_short_leg
+	short_leg_mi.material_override = _mat_shorts
+	short_leg_mi.position = Vector3(0.0, 0.02, 0.0)
+	leg_pivot.add_child(short_leg_mi)
+
 	var thigh_mi: MeshInstance3D = MeshInstance3D.new()
 	thigh_mi.mesh = _mesh_thigh
 	thigh_mi.material_override = _mat_skin
-	thigh_mi.position = Vector3(0.0, -0.125, 0.0)
+	thigh_mi.position = Vector3(0.0, -0.14, 0.0)
 	leg_pivot.add_child(thigh_mi)
 
 	# Club-colored sock top trim cuff (Sakatsuku football sock detail)
 	var cuff_mi: MeshInstance3D = MeshInstance3D.new()
 	cuff_mi.mesh = _mesh_sock_cuff
 	cuff_mi.material_override = _mat_jersey
-	cuff_mi.position = Vector3(0.0, -0.275, 0.0)
+	cuff_mi.position = Vector3(0.0, -0.285, 0.0)
 	leg_pivot.add_child(cuff_mi)
 	if x_offset < 0.0:
 		_l_sock_cuff_mi = cuff_mi
@@ -574,13 +660,15 @@ func _build_leg(leg_name: String, x_offset: float) -> Node3D:
 	var sock_mi: MeshInstance3D = MeshInstance3D.new()
 	sock_mi.mesh = _mesh_sock
 	sock_mi.material_override = _mat_white_shared
-	sock_mi.position = Vector3(0.0, -0.465, 0.0)
+	sock_mi.position = Vector3(0.0, -0.475, 0.0)
 	leg_pivot.add_child(sock_mi)
 
 	var boot_mi: MeshInstance3D = MeshInstance3D.new()
 	boot_mi.mesh = _mesh_boot
 	boot_mi.material_override = _mat_boot_shared
-	boot_mi.position = Vector3(0.0, -0.67, 0.04)
+	boot_mi.position = Vector3(0.0, -0.665, 0.05)
+	boot_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	boot_mi.scale = Vector3(1.12, 1.0, 0.85)
 	leg_pivot.add_child(boot_mi)
 
 	return leg_pivot
@@ -657,7 +745,13 @@ func configure(
 			_mat_face.albedo_texture = f_tex
 			_mat_face.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 		if _mat_skin != null:
-			_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color(fkey)
+			if f_tex != null:
+				_mat_skin.albedo_texture = f_tex
+				_mat_skin.uv1_scale = Vector3(0.001, 0.001, 0.001)
+				_mat_skin.uv1_offset = Vector3(0.02, 0.02, 0.0)
+				_mat_skin.albedo_color = Color(0.97, 0.97, 0.97, 1.0)
+			else:
+				_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color(fkey)
 
 	set_label_text(p_name, show_label and not p_name.is_empty())
 

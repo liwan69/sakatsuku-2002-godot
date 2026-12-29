@@ -821,59 +821,65 @@ func _build_office_secretary() -> void:
 	var skirt_charcoal: StandardMaterial3D = _make_std_mat(Color(0.19, 0.20, 0.23, 1.0), 0.56)
 	var blouse_cream: StandardMaterial3D = _make_std_mat(Color(0.97, 0.94, 0.87, 1.0), 0.46)
 	var gold_btn: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.30, 1.0), 0.24)
-	var skin_col: Color = RTWHeadBuilder.get_base_skin_color("face_secretary")
-	var skin_mat: StandardMaterial3D = _make_std_mat(skin_col, 0.58)
+	var skin_mat: StandardMaterial3D = RTWHeadBuilder.make_skin_material("face_secretary", Color.WHITE, 0.96)
 	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.16, 1.0), 0.36)
 	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.46, 0.28, 0.16, 1.0), 0.58)
 
 	# Grounded contact floor shadow oval on the Persian rug
 	_add_cyl(_office_secretary, 0.38, 0.38, 0.014, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 14)
 
-	# Articulated Left & Right Legs (RTW cute slender proportions, pivoted at hip Y=0.72)
+	# Articulated Left & Right Legs (slender tapered legs + sleek curved pumps, ZERO boxes!)
 	_office_sec_l_leg = Node3D.new()
-	_office_sec_l_leg.position = Vector3(-0.085, 0.72, 0.0)
+	_office_sec_l_leg.position = Vector3(-0.080, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_l_leg)
-	_add_cyl(_office_sec_l_leg, 0.056, 0.040, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
-	_add_box(_office_sec_l_leg, Vector3(0.092, 0.075, 0.19), Vector3(0.0, -0.68, 0.03), shoe_mat)
+	_add_cyl(_office_sec_l_leg, 0.058, 0.044, 0.34, Vector3(0.0, -0.18, 0.0), skin_mat, 12)
+	_add_cyl(_office_sec_l_leg, 0.046, 0.030, 0.32, Vector3(0.0, -0.50, 0.0), skin_mat, 12)
+	_add_sphere(_office_sec_l_leg, 0.044, Vector3(0.0, -0.68, 0.03), shoe_mat, 10, 6, Vector3(0.95, 0.72, 2.05))
 
 	_office_sec_r_leg = Node3D.new()
-	_office_sec_r_leg.position = Vector3(0.085, 0.72, 0.0)
+	_office_sec_r_leg.position = Vector3(0.080, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_r_leg)
-	_add_cyl(_office_sec_r_leg, 0.056, 0.040, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
-	_add_box(_office_sec_r_leg, Vector3(0.092, 0.075, 0.19), Vector3(0.0, -0.68, 0.03), shoe_mat)
+	_add_cyl(_office_sec_r_leg, 0.058, 0.044, 0.34, Vector3(0.0, -0.18, 0.0), skin_mat, 12)
+	_add_cyl(_office_sec_r_leg, 0.046, 0.030, 0.32, Vector3(0.0, -0.50, 0.0), skin_mat, 12)
+	_add_sphere(_office_sec_r_leg, 0.044, Vector3(0.0, -0.68, 0.03), shoe_mat, 10, 6, Vector3(0.95, 0.72, 2.05))
 
-	# Upper body pivot at waist (Y=0.72) — SEGA 新創造球會 RTW 質感炭灰西裝＋米白內搭！
+	# Upper body pivot at waist (Y=0.72) — 流線修身真人比例炭灰西裝外套＋A字窄裙（零正方塊！）
 	_office_sec_body = Node3D.new()
 	_office_sec_body.position = Vector3(0.0, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_body)
 
-	_add_cyl(_office_sec_body, 0.16, 0.195, 0.38, Vector3(0.0, 0.08, 0.0), skirt_charcoal, 12)
-	_add_box(_office_sec_body, Vector3(0.34, 0.42, 0.20), Vector3(0.0, 0.45, 0.0), blazer_charcoal)
-	_add_box(_office_sec_body, Vector3(0.135, 0.24, 0.212), Vector3(0.0, 0.54, 0.01), blouse_cream)
-	_add_sphere(_office_sec_body, 0.020, Vector3(-0.06, 0.36, 0.105), gold_btn, 8, 5)
-	_add_sphere(_office_sec_body, 0.020, Vector3(0.06, 0.36, 0.105), gold_btn, 8, 5)
+	# Flared tailored charcoal skirt + sculpted waist-to-bust blazer + rounded shoulders
+	_add_cyl(_office_sec_body, 0.145, 0.188, 0.39, Vector3(0.0, 0.07, 0.0), skirt_charcoal, 16, Vector3.ZERO)
+	_add_cyl(_office_sec_body, 0.168, 0.125, 0.40, Vector3(0.0, 0.44, 0.0), blazer_charcoal, 16, Vector3.ZERO)
+	_add_sphere(_office_sec_body, 0.155, Vector3(0.0, 0.56, 0.01), blazer_charcoal, 14, 10, Vector3(1.12, 0.62, 0.68))
+	_add_sphere(_office_sec_body, 0.068, Vector3(-0.185, 0.58, 0.0), blazer_charcoal, 10, 8)
+	_add_sphere(_office_sec_body, 0.068, Vector3(0.185, 0.58, 0.0), blazer_charcoal, 10, 8)
+	# Soft cream V-neck blouse insert + subtle golden blazer buttons
+	_add_cyl(_office_sec_body, 0.088, 0.052, 0.24, Vector3(0.0, 0.52, 0.085), blouse_cream, 12)
+	_add_sphere(_office_sec_body, 0.016, Vector3(-0.048, 0.35, 0.122), gold_btn, 8, 5)
+	_add_sphere(_office_sec_body, 0.016, Vector3(0.048, 0.35, 0.122), gold_btn, 8, 5)
 
-	# Articulated Left Arm (holds wooden club schedule clipboard cleanly in front)
+	# Articulated Left Arm (smooth tapered sleeves holding clipboard)
 	_office_sec_l_arm = Node3D.new()
-	_office_sec_l_arm.position = Vector3(-0.205, 0.61, 0.0)
+	_office_sec_l_arm.position = Vector3(-0.195, 0.58, 0.0)
 	_office_sec_body.add_child(_office_sec_l_arm)
-	_add_cyl(_office_sec_l_arm, 0.050, 0.042, 0.34, Vector3(0.0, -0.17, 0.04), blazer_charcoal, 8, Vector3(-24.0, 0.0, 8.0))
-	_add_sphere(_office_sec_l_arm, 0.044, Vector3(0.03, -0.32, 0.12), skin_mat, 8, 6)
-	_add_box(_office_sec_l_arm, Vector3(0.22, 0.30, 0.020), Vector3(0.11, -0.28, 0.18), board_mat, Vector3(-22.0, 14.0, 0.0))
-	_add_box(_office_sec_l_arm, Vector3(0.17, 0.23, 0.024), Vector3(0.11, -0.28, 0.188), blouse_cream, Vector3(-22.0, 14.0, 0.0))
+	_add_cyl(_office_sec_l_arm, 0.046, 0.036, 0.35, Vector3(0.0, -0.17, 0.04), blazer_charcoal, 10, Vector3(-24.0, 0.0, 8.0))
+	_add_sphere(_office_sec_l_arm, 0.038, Vector3(0.03, -0.32, 0.12), skin_mat, 10, 6)
+	_add_box(_office_sec_l_arm, Vector3(0.22, 0.30, 0.018), Vector3(0.11, -0.28, 0.18), board_mat, Vector3(-22.0, 14.0, 0.0))
+	_add_box(_office_sec_l_arm, Vector3(0.17, 0.23, 0.022), Vector3(0.11, -0.28, 0.188), blouse_cream, Vector3(-22.0, 14.0, 0.0))
 
-	# Articulated Right Arm (swings naturally while walking, waves warmly on arrival!)
+	# Articulated Right Arm (slender smooth sleeve + hand)
 	_office_sec_r_arm = Node3D.new()
-	_office_sec_r_arm.position = Vector3(0.205, 0.61, 0.0)
+	_office_sec_r_arm.position = Vector3(0.195, 0.58, 0.0)
 	_office_sec_body.add_child(_office_sec_r_arm)
-	_add_cyl(_office_sec_r_arm, 0.050, 0.042, 0.36, Vector3(0.0, -0.18, 0.0), blazer_charcoal, 8, Vector3(0.0, 0.0, -8.0))
-	_add_sphere(_office_sec_r_arm, 0.044, Vector3(0.02, -0.37, 0.02), skin_mat, 8, 6)
+	_add_cyl(_office_sec_r_arm, 0.046, 0.036, 0.36, Vector3(0.0, -0.18, 0.0), blazer_charcoal, 10, Vector3(0.0, 0.0, -8.0))
+	_add_sphere(_office_sec_r_arm, 0.038, Vector3(0.02, -0.37, 0.02), skin_mat, 10, 6)
 
-	# Neck & SEGA 新創造球會 RTW 2.5頭身 3D 雕刻秘書頭雕＋柔順斜分波波頭！
-	_add_cyl(_office_sec_body, 0.048, 0.054, 0.10, Vector3(0.0, 0.69, 0.0), skin_mat, 8)
+	# Slender Neck & Realistic Proportioned 3D Secretary Head (scale 0.54 instead of oversized 0.76!)
+	_add_cyl(_office_sec_body, 0.042, 0.048, 0.11, Vector3(0.0, 0.67, 0.0), skin_mat, 12)
 	_office_sec_head = Node3D.new()
-	_office_sec_head.position = Vector3(0.0, 0.94, 0.0)
-	_office_sec_head.scale = Vector3(0.76, 0.76, 0.76)
+	_office_sec_head.position = Vector3(0.0, 0.86, 0.0)
+	_office_sec_head.scale = Vector3(0.54, 0.54, 0.54)
 	_office_sec_body.add_child(_office_sec_head)
 
 	var sec_rtw_head: Node3D = RTWHeadBuilder.build_rtw_head_node(
@@ -927,13 +933,14 @@ func _build_parklands_and_clouds() -> void:
 	_add_box(land_root, Vector3(24.0, 0.12, 3.6), Vector3(-6.0, -0.07, 24.5), path_mat)
 	_add_box(land_root, Vector3(26.0, 0.14, 18.0), Vector3(-23.5, -0.06, 24.5), curb_mat)
 
-	# ★ Real Photographic 360° Japanese Stadium Horizon Panorama (Mt Fuji, Tokyo/Yokohama Skyline, Park Trees & Clouds!)
+	# ★ Clean Eye-Level 360° Japanese Park, Tokyo/Yokohama Skyline & Mt Fuji Horizon Panorama
+	# Encloses both Stadium & Clubhouse/Training Ground seamlessly with sky-fade top & treeline base (NO weird flat walls!)
 	if _tex_stadium_skyline != null:
 		var sky_cyl: CylinderMesh = CylinderMesh.new()
-		sky_cyl.top_radius = 78.0
-		sky_cyl.bottom_radius = 78.0
-		sky_cyl.height = 46.0
-		sky_cyl.radial_segments = 40
+		sky_cyl.top_radius = 96.0
+		sky_cyl.bottom_radius = 96.0
+		sky_cyl.height = 38.0
+		sky_cyl.radial_segments = 48
 		sky_cyl.cap_top = false
 		sky_cyl.cap_bottom = false
 		var sky_mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -945,45 +952,8 @@ func _build_parklands_and_clouds() -> void:
 		sky_mi.name = "StadiumSkylinePanorama360"
 		sky_mi.mesh = sky_cyl
 		sky_mi.material_override = sky_mat
-		sky_mi.position = Vector3(0.0, 16.5, 4.0)
+		sky_mi.position = Vector3(0.0, 16.0, 10.0)
 		land_root.add_child(sky_mi)
-
-	# ★ Real Photographic Club & Training Campus Scenic Backdrop Wall behind Clubhouse & Practice Pitch
-	if _tex_training_campus != null:
-		var campus_mat: StandardMaterial3D = StandardMaterial3D.new()
-		campus_mat.albedo_texture = _tex_training_campus
-		campus_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		campus_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		# South-West & South-East lush sunlit campus backdrop behind Clubhouse + Training Pitch
-		var q_south: QuadMesh = QuadMesh.new()
-		q_south.size = Vector2(92.0, 24.0)
-		var mi_south: MeshInstance3D = MeshInstance3D.new()
-		mi_south.name = "CampusBackdropSouth"
-		mi_south.mesh = q_south
-		mi_south.material_override = campus_mat
-		mi_south.position = Vector3(-4.0, 11.2, 52.0)
-		mi_south.rotation_degrees = Vector3(0.0, 180.0, 0.0)
-		land_root.add_child(mi_south)
-
-		var q_east: QuadMesh = QuadMesh.new()
-		q_east.size = Vector2(68.0, 22.0)
-		var mi_east: MeshInstance3D = MeshInstance3D.new()
-		mi_east.name = "CampusBackdropEast"
-		mi_east.mesh = q_east
-		mi_east.material_override = campus_mat
-		mi_east.position = Vector3(42.0, 10.2, 26.0)
-		mi_east.rotation_degrees = Vector3(0.0, -90.0, 0.0)
-		land_root.add_child(mi_east)
-
-		var q_west: QuadMesh = QuadMesh.new()
-		q_west.size = Vector2(68.0, 22.0)
-		var mi_west: MeshInstance3D = MeshInstance3D.new()
-		mi_west.name = "CampusBackdropWest"
-		mi_west.mesh = q_west
-		mi_west.material_override = campus_mat
-		mi_west.position = Vector3(-50.0, 10.2, 26.0)
-		mi_west.rotation_degrees = Vector3(0.0, 90.0, 0.0)
-		land_root.add_child(mi_west)
 
 	# Soft floating 3D foreground clouds drifting gently across the upper sky
 	var cloud_mat: StandardMaterial3D = _make_std_mat(Color(0.98, 0.99, 1.0, 1.0), 0.95, true)
@@ -4303,6 +4273,7 @@ func _compute_camera_target() -> Array:
 	var desired_look: Vector3
 	var lerp_spd: float = 3.8
 
+	var desired_fov: float = 46.0
 	if _camera_mode == "office":
 		lerp_spd = 3.2
 		var sw_x: float = sin(_world_time * 0.32) * 0.14
@@ -4315,44 +4286,49 @@ func _compute_camera_target() -> Array:
 		desired_pos = Vector3(sway_p, 2.8, 9.8)
 		desired_look = Vector3(0.0, 3.4, -5.0)
 	elif _camera_mode == "match":
-		lerp_spd = 5.4
+		lerp_spd = 6.2
 		if _hikari_timer > 0.25:
-			# Console-grade heroic front close-up swoop around the glowing star player!
-			lerp_spd = 7.2
-			var ox: float = sin(_hikari_orbit_phase) * 2.2
-			var oz: float = cos(_hikari_orbit_phase) * 1.1
+			# 必殺技光プレイ：超低角貼身特寫環繞發光主角！
+			lerp_spd = 7.8
+			desired_fov = 34.0
+			var ox: float = sin(_hikari_orbit_phase) * 1.8
+			var oz: float = cos(_hikari_orbit_phase) * 0.9
 			desired_pos = Vector3(
-				clampf(_hikari_focus_pos.x + 2.4 + ox, -14.5, 14.5),
-				2.35,
-				clampf(_hikari_focus_pos.z + 4.4 + oz, 1.5, 14.0)
+				clampf(_hikari_focus_pos.x + 1.8 + ox, -14.8, 14.8),
+				1.95,
+				clampf(_hikari_focus_pos.z + 3.9 + oz, 1.0, 13.5)
 			)
-			desired_look = Vector3(_hikari_focus_pos.x, 1.15, _hikari_focus_pos.z)
+			desired_look = Vector3(_hikari_focus_pos.x, 1.18, _hikari_focus_pos.z)
 		elif _goal_zoom_timer > 0.0:
-			# Low dramatic goal celebration sweep framing scorer + packed stands + fireworks!
-			lerp_spd = 5.6
-			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 1.8) * 2.4
+			# 入波慶祝：超低角度近距離推進聚焦入球功臣＋背景熱血看台！
+			lerp_spd = 6.4
+			desired_fov = 35.0
+			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 2.0) * 1.9
 			desired_pos = Vector3(
-				clampf(_goal_focus_pos.x * 0.78 + sweep_x, -13.5, 13.5),
-				3.4,
-				clampf(_goal_focus_pos.z + 6.4, 2.5, 15.0)
+				clampf(_goal_focus_pos.x * 0.92 + sweep_x, -14.2, 14.2),
+				2.15,
+				clampf(_goal_focus_pos.z + 4.8, 1.5, 13.8)
 			)
-			desired_look = Vector3(_goal_focus_pos.x, 1.25, _goal_focus_pos.z)
+			desired_look = Vector3(_goal_focus_pos.x, 1.22, _goal_focus_pos.z)
 		elif _hl_mode == "fast_forward":
-			# 快進比賽進程時使用高角度電視轉播鳥瞰鏡頭，切換精彩鏡頭時即時俯衝拉近！
-			lerp_spd = 4.0
-			desired_pos = Vector3(clampf(_ball_pos.x * 0.45, -7.0, 7.0), 10.6, 17.6)
-			desired_look = Vector3(clampf(_ball_pos.x * 0.50, -8.0, 8.0), 0.7, 0.0)
+			# 快進過渡期間保持中低角度場邊跟拍（絕不飛到高空鳥瞰），切入精彩鏡頭即無縫推進特寫！
+			lerp_spd = 4.6
+			desired_fov = 42.0
+			desired_pos = Vector3(clampf(_ball_pos.x * 0.65, -9.5, 9.5), 6.2, 12.2)
+			desired_look = Vector3(clampf(_ball_pos.x * 0.72, -10.5, 10.5), 0.95, clampf(_ball_pos.z * 0.45, -4.5, 4.5))
 		else:
-			# Original low-angle Sakatsuku 2002 live TV follow camera (photo-1.png & photo-4.jpg)!
-			var pan_x: float = clampf(_ball_pos.x * 0.82, -13.0, 13.0)
-			var atk_zoom: float = clampf(absf(_ball_pos.x) * 0.11, 0.0, 1.8)
-			var pan_z: float = 13.8 - atk_zoom + clampf(_ball_pos.z * 0.28, -2.0, 2.2)
-			var cam_y: float = 6.9 - atk_zoom * 0.65
-			desired_pos = Vector3(pan_x, cam_y, pan_z)
+			# ★ 精彩鏡頭實時低角度長焦近拍：緊貼控球球員（高 2.2~2.9m、距 6~7.5m、38°長焦），清楚睇到 3D 球員面孔、盤扭同對抗！
+			lerp_spd = 6.6
+			desired_fov = 38.0
+			var near_box: float = clampf((absf(_ball_pos.x) - 6.0) / 10.0, 0.0, 1.0)
+			var lead_x: float = clampf(_ball_pos.x * 0.94 - signf(_ball_pos.x) * (1.2 + near_box * 0.8), -15.2, 15.2)
+			var cam_y: float = lerpf(2.95, 2.20, near_box)
+			var cam_z: float = clampf(_ball_pos.z + lerpf(7.4, 5.9, near_box), -1.0, 13.6)
+			desired_pos = Vector3(lead_x, cam_y, cam_z)
 			desired_look = Vector3(
-				clampf(_ball_pos.x * 0.90, -14.5, 14.5),
-				0.85,
-				clampf(_ball_pos.z * 0.52, -5.8, 5.8)
+				clampf(_ball_pos.x + signf(_ball_pos.x) * 0.9, -16.2, 16.2),
+				1.18,
+				clampf(_ball_pos.z * 0.88, -8.2, 8.2)
 			)
 	elif _camera_mode == "formation":
 		# Original photo-2.png symmetric 45-degree tactical pitch behind our goal looking toward attack!
@@ -4379,7 +4355,7 @@ func _compute_camera_target() -> Array:
 		desired_pos = Vector3(-5.5 + bx, 22.0 + by, 48.0 + bz)
 		desired_look = Vector3(-4.0, 2.0, 14.0)
 
-	return [desired_pos, desired_look, lerp_spd]
+	return [desired_pos, desired_look, lerp_spd, desired_fov]
 
 
 func _update_camera(dt: float) -> void:
@@ -4389,9 +4365,11 @@ func _update_camera(dt: float) -> void:
 	var desired_pos: Vector3 = target_data[0] as Vector3
 	var desired_look: Vector3 = target_data[1] as Vector3
 	var lerp_spd: float = float(target_data[2])
+	var desired_fov: float = float(target_data[3]) if target_data.size() >= 4 else 46.0
 
 	var t_pos: float = clampf(dt * lerp_spd, 0.0, 1.0)
-	var t_look: float = clampf(dt * (lerp_spd + 1.8), 0.0, 1.0)
+	var t_look: float = clampf(dt * (lerp_spd + 2.0), 0.0, 1.0)
 	_cam.position = _cam.position.lerp(desired_pos, t_pos)
+	_cam.fov = lerpf(_cam.fov, desired_fov, clampf(dt * 4.5, 0.0, 1.0))
 	_cam_look_target = _cam_look_target.lerp(desired_look, t_look)
 	_safe_camera_look_at()
