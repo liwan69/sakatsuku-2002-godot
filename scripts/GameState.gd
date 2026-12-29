@@ -580,6 +580,15 @@ var month_expense: int = 0
 var month_fan_delta: int = 0
 var _incident_cd: int = 1
 
+# v7.0 深度經營系統：青訓營、開年贊助與續約、同區宿敵打吡、亞冠盃資格與名宿光環
+var youth_pool: Array[Dictionary] = []
+var pending_sponsor_pick: bool = false
+var pending_renewals: Array[Dictionary] = []
+var rival_club_id: String = ""
+var rival_club_name: String = ""
+var acl_qualified: bool = false
+var legend_coach_bonus: float = 0.0
+
 
 func get_region_def(p_rid: String = "") -> Dictionary:
 	var target: String = p_rid if p_rid != "" else region_id
@@ -686,6 +695,7 @@ func init_new_game(
 
 	_build_season_schedule()
 	refresh_scout_list(false)
+	refresh_youth_pool()
 	_record_ledger("球會創立資本金 (%s・經濟%s)" % [String(reg["name"]), String(reg["econ_rank"])], funds)
 	month_w = 0
 	month_d = 0
@@ -696,7 +706,11 @@ func init_new_game(
 	month_expense = 0
 	month_fan_delta = 0
 	_incident_cd = 1
-	secretary_msg = "歡迎喺【%s (%s)】成立 %s！1 月係冬訓黃金期，快啲到練習場安排六角特訓同個別強化！" % [
+	pending_sponsor_pick = true
+	pending_renewals.clear()
+	acl_qualified = false
+	legend_coach_bonus = 0.0
+	secretary_msg = "歡迎喺【%s (%s)】成立 %s！開季第一件事請先揀選年度主贊助商，再展開 1 月冬訓！" % [
 		String(reg["name"]), String(reg["style_tag"]), club_name
 	]
 
@@ -2052,6 +2066,8 @@ func apply_match_result(
 	fix["opp_goals"] = opp_goals
 
 	var is_cup: bool = bool(target_fix.get("is_cup", false))
+	var is_acl: bool = bool(target_fix.get("is_acl", false))
+	var is_derby: bool = bool(target_fix.get("is_derby", false))
 	var is_home: bool = bool(target_fix.get("is_home", true))
 	var result_str: String = "draw"
 	if my_goals > opp_goals:
@@ -2065,49 +2081,60 @@ func apply_match_result(
 	month_gf += my_goals
 	month_ga += opp_goals
 
-	# 門票收益與獎金結算 (萬円 — 受成立地區經濟加成影響！)
+	# 門票收益與獎金結算 (萬円 — 受地區經濟、宿敵打吡爆場與亞冠盃加成！)
 	var reg: Dictionary = get_region_def()
 	var reg_ticket_m: float = float(reg.get("ticket_mult", 1.0))
 	var reg_sponsor_m: float = float(reg.get("sponsor_mult", 1.0))
 	var reg_fan_m: float = float(reg.get("fan_mult", 1.0))
-	var reg_growth_b: float = float(reg.get("growth_bonus", 0.0))
+	var reg_growth_b: float = float(reg.get("growth_bonus", 0.0)) + legend_coach_bonus
 
+	var eff_att: int = mini(get_stadium_capacity(), int(round(float(attendance) * (1.40 if (is_derby or is_acl) else 1.0))))
 	var gate_rev: int = 0
 	if is_home or is_cup:
-		var share: float = 0.60 if is_cup else 1.0
-		gate_rev = int(round(float(attendance) * float(ticket_price) * share * reg_ticket_m / 10000.0))
-	var win_bonus: int = int(round(float(int(sponsor.get("win_bonus", 350))) * reg_sponsor_m)) if result_str == "win" else 0
+		var share: float = 0.65 if is_cup else 1.0
+		gate_rev = int(round(float(eff_att) * float(ticket_price) * share * reg_ticket_m / 10000.0))
+	var win_bonus: int = int(round(float(int(sponsor.get("win_bonus", 350))) * reg_sponsor_m * (2.0 if is_derby else 1.0))) if result_str == "win" else 0
 	var cup_prize: int = 0
 	var trophy_won: String = ""
 
 	if is_cup:
-		if result_str == "win":
-			cup_prize = 12000
-			trophy_won = "第%d年 J聯賽盃冠軍" % year
-			if not trophies.has(trophy_won):
-				trophies.append(trophy_won)
-		elif result_str == "draw":
-			cup_prize = 4000
+		if is_acl:
+			if result_str == "win":
+				cup_prize = 30000
+				trophy_won = "第%d年 亞洲冠軍聯賽(ACL)總冠軍" % year
+				if not trophies.has(trophy_won):
+					trophies.append(trophy_won)
+			elif result_str == "draw":
+				cup_prize = 9000
+		else:
+			if result_str == "win":
+				cup_prize = 12000
+				trophy_won = "第%d年 J聯賽盃冠軍" % year
+				if not trophies.has(trophy_won):
+					trophies.append(trophy_won)
+			elif result_str == "draw":
+				cup_prize = 4000
 
 	var total_income: int = gate_rev + win_bonus + cup_prize
 	if total_income > 0:
 		funds += total_income
 	if gate_rev > 0:
-		_record_ledger("主場門票收入 (%d人)" % attendance, gate_rev)
+		_record_ledger("%s門票收入 (%d人)" % ["打吡主場" if is_derby else "主場", eff_att], gate_rev)
 	if win_bonus > 0:
-		_record_ledger("贊助商勝場獎金", win_bonus)
+		_record_ledger("%s勝場獎金" % ("宿敵打吡雙倍" if is_derby else "贊助商"), win_bonus)
 	if cup_prize > 0:
-		_record_ledger("J聯賽盃獎金", cup_prize)
+		_record_ledger("亞洲冠軍聯賽獎金" if is_acl else "J聯賽盃獎金", cup_prize)
 
-	# 球迷增減 (受地區狂熱度影響！)
+	# 球迷增減 (打吡大戰／亞冠盃人氣爆升！)
 	var club_lv: int = int(facilities.get("clubhouse", 0))
 	var fan_delta: int = 0
 	if result_str == "win":
-		fan_delta = int(round(float(180 + club_lv * 70 + (350 if is_cup else 0)) * reg_fan_m))
+		var extra_f: int = (650 if is_acl else (350 if is_cup else 0)) + (420 if is_derby else 0)
+		fan_delta = int(round(float(180 + club_lv * 70 + extra_f) * reg_fan_m))
 	elif result_str == "draw":
-		fan_delta = int(round(float(45 + club_lv * 15) * reg_fan_m))
+		fan_delta = int(round(float(45 + club_lv * 15 + (80 if is_derby else 0)) * reg_fan_m))
 	else:
-		fan_delta = -maxi(0, 85 - club_lv * 20)
+		fan_delta = -maxi(0, (120 if is_derby else 85) - club_lv * 20)
 	fans = maxi(1000, fans + fan_delta)
 	month_fan_delta += fan_delta
 
@@ -2116,7 +2143,7 @@ func apply_match_result(
 	if used_ids.is_empty():
 		for i: int in range(mini(11, squad.size())):
 			var sp: Dictionary = squad[i]
-			if int(sp["study_left"]) == 0 and int(sp["injured_left"]) == 0:
+			if int(sp.get("study_left", 0)) == 0 and int(sp.get("loan_left", 0)) == 0 and int(sp.get("injured_left", 0)) == 0:
 				used_ids.append(int(sp["id"]))
 	var scorer_ids: Array[int] = _extract_player_ids(goal_scorers)
 	var assist_ids: Array[int] = _extract_player_ids(assisters)
@@ -2130,7 +2157,7 @@ func apply_match_result(
 		if not ap.is_empty():
 			ap["assists"] = int(ap["assists"]) + 1
 
-	# 試合成長、疲勞、傷病判定
+	# 試合成長、輪換疲勞累積、傷病判定
 	var growth_notes: Array[String] = []
 	var injury_notes: Array[String] = []
 	var turf_lv: int = int(facilities.get("turf", 0))
@@ -2143,21 +2170,22 @@ func apply_match_result(
 			continue
 		p["apps"] = int(p["apps"]) + 1
 
-		# 疲勞累積
-		var fat_gain: int = randi_range(12, 18) - med_lv * 2 - turf_lv
+		# 真實輪換疲勞壓力 (J1 密集賽程 / 打吡 / 盃賽耗力更大，鼓勵合理輪換！)
+		var base_fat_hi: int = 21 if (division == "J1" or is_derby or is_cup) else 18
+		var fat_gain: int = randi_range(14, base_fat_hi) - med_lv * 2 - turf_lv
 		if press == "high":
-			fat_gain += 4
+			fat_gain += 5
 		elif press == "low":
 			fat_gain -= 2
-		p["fatigue"] = clampi(int(p["fatigue"]) + maxi(5, fat_gain), 0, 100)
+		p["fatigue"] = clampi(int(p["fatigue"]) + maxi(6, fat_gain), 0, 100)
 
 		# 狀態變化
 		if result_str == "win":
-			p["cond"] = clampi(int(p["cond"]) + randi_range(2, 6), 0, 100)
+			p["cond"] = clampi(int(p["cond"]) + randi_range(3, 7), 0, 100)
 		elif result_str == "loss":
-			p["cond"] = clampi(int(p["cond"]) - randi_range(1, 5), 0, 100)
+			p["cond"] = clampi(int(p["cond"]) - randi_range(2, 6), 0, 100)
 
-		# 試合成長 (依成長型、年齡、青訓等級、地區育成、勝負加成)
+		# 試合成長 (依成長型、年齡、青訓等級、地區育成、名宿光環與勝負加成)
 		var g_rate: float = _calc_growth_chance(p, youth_lv) + reg_growth_b
 		if result_str == "win":
 			g_rate += 0.12
@@ -2244,6 +2272,11 @@ func apply_match_result(
 func advance_half_month() -> Dictionary:
 	var toasts: Array[String] = []
 
+	# 若玩家跳過開年續約直接推進超過 1 月第 1 週，自動照價續約避免合約卡死
+	if month == 1 and week >= 2 and not pending_renewals.is_empty():
+		finish_pending_renewals_auto()
+		toasts.append("已自動完成餘下到期球員續約手續。")
+
 	# 若當期有未進行的賽事，自動快速模擬以免賽程停滯
 	var cur_fix: Dictionary = get_current_fixture()
 	if not cur_fix.is_empty():
@@ -2279,6 +2312,25 @@ func advance_half_month() -> Dictionary:
 				p["cond"] = clampi(int(p["cond"]) + 15, 0, 100)
 				p["fatigue"] = 10
 				toasts.append("★ %s 結束 %s 留學凱旋歸隊！能力大幅覺醒！" % [String(p["name"]), dest_done])
+				for an: String in check_skill_awakenings(p):
+					toasts.append(an)
+			continue
+
+		# 外借練級倒數 (歸隊時大漲實戰能力！)
+		if int(p.get("loan_left", 0)) > 0:
+			p["loan_left"] = int(p.get("loan_left", 0)) - 1
+			if int(p["loan_left"]) <= 0:
+				var st_l: Array = p["stats"] as Array
+				var cp_l: Array = p["cap"] as Array
+				var p_ax: int = _pick_weighted_stat_for_pos(String(p["pos"]))
+				for k: int in range(6):
+					var inc_l: int = randi_range(3, 5) if (k == p_ax or k == 3) else randi_range(1, 3)
+					st_l[k] = mini(int(cp_l[k]), int(st_l[k]) + inc_l)
+				var lc_name: String = String(p.get("loan_club", "友會"))
+				p["loan_club"] = ""
+				p["cond"] = clampi(int(p["cond"]) + 12, 0, 100)
+				p["fatigue"] = 12
+				toasts.append("★ %s 完成外借【%s】歸隊！正選實戰磨練後能力全面飆升！" % [String(p["name"]), lc_name])
 				for an: String in check_skill_awakenings(p):
 					toasts.append(an)
 			continue
@@ -2878,6 +2930,7 @@ func _process_year_end() -> Dictionary:
 		if final_rank == 1:
 			champion = true
 			prize = 40000
+			acl_qualified = true
 			var tr1: String = "第%d年 J1聯賽冠軍" % finished_year
 			if not trophies.has(tr1):
 				trophies.append(tr1)
@@ -2888,6 +2941,7 @@ func _process_year_end() -> Dictionary:
 		elif final_rank >= 15:
 			relegated = true
 			division = "J2"
+			acl_qualified = false
 			prize = 3000
 			if String(sponsor.get("min_div", "J2")) == "J1":
 				sponsor = (SPONSORS_DEF[0] as Dictionary).duplicate(true)
@@ -2914,15 +2968,29 @@ func _process_year_end() -> Dictionary:
 			top_goals = g
 			top_name = "%s (%d球)" % [String(sp["name"]), g]
 
-	# 球員增長一歲、合約倒數與自動續約、老將衰退/退役
+	# 球員增長一歲、超晚成上限突破、老將掛靴退役、收集開年到期續約名單！
 	var renewal_cost: int = 0
 	var retired: Array[String] = []
+	var breakthrough_notes: Array[String] = []
+	pending_renewals.clear()
+
 	for i: int in range(squad.size() - 1, -1, -1):
 		var p: Dictionary = squad[i]
+		var s_goals: int = int(p.get("goals", 0))
+		var s_apps: int = int(p.get("apps", 0))
 		p["age"] = int(p["age"]) + 1
 		p["goals"] = 0
 		p["assists"] = 0
 		p["apps"] = 0
+
+		# 超晚成「大器晚成・潛力突破」(25..28歲突然突破上限！)
+		if String(p.get("growth", "普通")) == "超晚成" and int(p["age"]) >= 25 and int(p["age"]) <= 28 and randf() < 0.38:
+			var cp_u: Array = p["cap"] as Array
+			var a1: int = _pick_weighted_stat_for_pos(String(p["pos"]))
+			var a2: int = (a1 + 3) % 6
+			cp_u[a1] = mini(99, int(cp_u[a1]) + randi_range(3, 4))
+			cp_u[a2] = mini(99, int(cp_u[a2]) + randi_range(2, 4))
+			breakthrough_notes.append("★ 超晚成覺醒：%s 潛力上限突破！" % String(p["name"]))
 
 		# 高齡衰退
 		var decline_age: int = 36 if String(p["growth"]) == "超晚成" else 33
@@ -2932,10 +3000,12 @@ func _process_year_end() -> Dictionary:
 				if randf() < 0.45:
 					st[k] = maxi(20, int(st[k]) - randi_range(1, 2))
 
-		# 38 歲以上有機率退役 (保持陣容不少於 MIN_SQUAD_SIZE)
-		if int(p["age"]) >= 38 and squad.size() > MIN_SQUAD_SIZE and not bool(p.get("is_edit", false)):
-			if randf() < 0.55:
+		# 36 歲以上有機率光榮掛靴退役 (保持陣容不少於 MIN_SQUAD_SIZE)
+		if int(p["age"]) >= 36 and squad.size() > MIN_SQUAD_SIZE and not bool(p.get("is_edit", false)):
+			if randf() < (0.55 if int(p["age"]) >= 38 else 0.28):
 				retired.append(String(p["name"]))
+				legend_coach_bonus = minf(0.15, legend_coach_bonus + 0.03)
+				fans += 450
 				var rem_id: String = str(int(p["id"]))
 				squad.remove_at(i)
 				for op: Dictionary in squad:
@@ -2946,13 +3016,41 @@ func _process_year_end() -> Dictionary:
 
 		p["contract_years"] = int(p["contract_years"]) - 1
 		if int(p["contract_years"]) <= 0:
-			var auto_sal: int = int(p["salary"])
-			p["contract_years"] = 1
-			renewal_cost += auto_sal
+			p["contract_years"] = 0
+			var ask_sal: int = calc_renewal_ask(p, s_goals, s_apps)
+			pending_renewals.append({
+				"id": int(p["id"]),
+				"name": String(p["name"]),
+				"pos": String(p["pos"]),
+				"age": int(p["age"]),
+				"ovr": calc_overall(p),
+				"old_salary": int(p["salary"]),
+				"ask_salary": ask_sal,
+				"goals": s_goals,
+				"apps": s_apps,
+			})
 
-	if renewal_cost > 0:
-		funds -= renewal_cost
-		_record_ledger("到期球員自動續約支出", -renewal_cost)
+	# 若首年尾冇人啱啱到期，挑選 3 名合約僅餘 1 年嘅主力提早進入開年續約談判，保證每年都有真實續約體驗！
+	if pending_renewals.is_empty():
+		var cands: Array[Dictionary] = []
+		for sp_c: Dictionary in squad:
+			if int(sp_c.get("contract_years", 2)) <= 1:
+				cands.append(sp_c)
+		cands.shuffle()
+		for k_i: int in range(mini(3, cands.size())):
+			var cp_r: Dictionary = cands[k_i]
+			cp_r["contract_years"] = 0
+			pending_renewals.append({
+				"id": int(cp_r["id"]),
+				"name": String(cp_r["name"]),
+				"pos": String(cp_r["pos"]),
+				"age": int(cp_r["age"]),
+				"ovr": calc_overall(cp_r),
+				"old_salary": int(cp_r["salary"]),
+				"ask_salary": calc_renewal_ask(cp_r, 0, 10),
+				"goals": 0,
+				"apps": 10,
+			})
 
 	year += 1
 	month = 1
@@ -2960,8 +3058,10 @@ func _process_year_end() -> Dictionary:
 	half = 0
 	weekly_ap = MAX_WEEKLY_AP
 	camp_done_month = 0
+	pending_sponsor_pick = true
 	_build_season_schedule()
 	refresh_scout_list(false)
+	refresh_youth_pool()
 
 	return {
 		"year": finished_year,
@@ -2971,10 +3071,13 @@ func _process_year_end() -> Dictionary:
 		"promoted": promoted,
 		"relegated": relegated,
 		"champion": champion,
+		"acl_qualified": acl_qualified,
 		"prize": prize,
 		"sponsor_income": sponsor_income,
 		"renewal_cost": renewal_cost,
+		"pending_renewals_count": pending_renewals.size(),
 		"retired": retired,
+		"notes": breakthrough_notes,
 		"top_scorer": top_name,
 	}
 
@@ -3017,8 +3120,14 @@ func _build_season_schedule() -> void:
 		league_table.append(row)
 		rivals.append(row)
 
+	# 選定同組別宿敵打吡對手 (Rival Derby：入場爆棚＋雙倍勝場獎金！)
+	if not rivals.is_empty():
+		var rv_pick: Dictionary = rivals[absi(region_id.hash() + year) % rivals.size()]
+		rival_club_id = String(rv_pick["id"])
+		rival_club_name = String(rv_pick["name"])
+
 	# 真實雙循環主客場制：同級每支球隊均對賽主場及作客各一次！
-	# J2 (11 支對手 -> 22 輪雙循環)；J1 (15 支對手 -> 30 輪雙循環)，9月第4週預留予 J聯賽盃決賽
+	# J2 (11 支對手 -> 22 輪雙循環)；J1 (15 支對手 -> 30 輪雙循環)，9月W4 預留 J聯賽盃、11月W2 預留亞冠盃！
 	var league_slots: Array = []
 	if division == "J1":
 		league_slots = [
@@ -3051,6 +3160,8 @@ func _build_season_schedule() -> void:
 		var opp: Dictionary = shuffled[r_idx]
 		var first_leg_home: bool = (r_idx % 2 == 0)
 		var is_home_match: bool = (not first_leg_home) if is_second_leg else first_leg_home
+		var oid: String = String(opp["id"])
+		var is_derby: bool = (oid == rival_club_id)
 		fixtures.append({
 			"id": _next_fixture_id,
 			"month": m_s,
@@ -3058,12 +3169,14 @@ func _build_season_schedule() -> void:
 			"half": 0 if w_s <= 2 else 1,
 			"round_no": i + 1,
 			"leg": 2 if is_second_leg else 1,
-			"opp_id": String(opp["id"]),
+			"opp_id": oid,
 			"opp_name": String(opp["name"]),
-			"opp_power": int(opp["power"]),
+			"opp_power": int(opp["power"]) + (2 if is_derby else 0),
 			"is_home": is_home_match,
-			"comp": comp_label,
+			"comp": ("%s【宿敵打吡】" % comp_label) if is_derby else comp_label,
 			"is_cup": false,
+			"is_acl": false,
+			"is_derby": is_derby,
 			"played": false,
 			"my_goals": 0,
 			"opp_goals": 0,
@@ -3085,17 +3198,278 @@ func _build_season_schedule() -> void:
 		"is_home": true,
 		"comp": "J聯賽盃",
 		"is_cup": true,
+		"is_acl": false,
+		"is_derby": false,
 		"played": false,
 		"my_goals": 0,
 		"opp_goals": 0,
 	})
 	_next_fixture_id += 1
 
+	# 若已奪得 J1 聯賽冠軍：11 月第2週解鎖【亞洲冠軍聯賽 (ACL) 決戰】！
+	if acl_qualified:
+		var acl_bosses: Array = [
+			{"id": "acl_hilal", "name": "利雅得新月", "power": 84},
+			{"id": "acl_jeonbuk", "name": "全北現代", "power": 80},
+			{"id": "acl_ulsan", "name": "蔚山HD", "power": 81},
+			{"id": "acl_shanghai", "name": "上海海港", "power": 79},
+		]
+		var ab: Dictionary = acl_bosses[randi() % acl_bosses.size()] as Dictionary
+		fixtures.append({
+			"id": _next_fixture_id,
+			"month": 11,
+			"week": 2,
+			"half": 0,
+			"round_no": 0,
+			"leg": 1,
+			"opp_id": String(ab["id"]),
+			"opp_name": String(ab["name"]),
+			"opp_power": int(ab["power"]),
+			"is_home": true,
+			"comp": "亞洲冠軍聯賽(ACL)",
+			"is_cup": true,
+			"is_acl": true,
+			"is_derby": false,
+			"played": false,
+			"my_goals": 0,
+			"opp_goals": 0,
+		})
+		_next_fixture_id += 1
+
 	fixtures.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var ta: int = int(a["month"]) * 4 + int(a.get("week", 2))
 		var tb: int = int(b["month"]) * 4 + int(b.get("week", 2))
 		return ta < tb
 	)
+
+
+# ==============================================================================
+# v7.0 青訓營選拔、主動賣人、外借練級、開年贊助商簽約與到期續約談判系統
+# ==============================================================================
+func refresh_youth_pool() -> void:
+	youth_pool.clear()
+	var y_lv: int = int(facilities.get("youth", 0))
+	var cnt: int = 3 + mini(2, y_lv)
+	var fam: Array[String] = ["陳", "林", "黃", "張", "李", "梁", "何", "高橋", "佐藤", "田中", "鈴木", "小林"]
+	var giv: Array[String] = ["俊熙", "梓軒", "天朗", "浩賢", "柏豪", "翔太", "大樹", "悠斗", "蓮", "翼", "陽翔", "凱文"]
+	var pos_arr: Array[String] = ["FW", "MF", "DF", "GK"]
+	var grow_arr: Array[String] = ["早熟", "普通", "晚成", "超晚成"]
+	var styles_map: Dictionary = {
+		"FW": "禁區靈狐", "MF": "青訓組織核", "DF": "鐵血青年中堅", "GK": "反應型門神",
+	}
+	for i: int in range(cnt):
+		var p_pos: String = pos_arr[i % pos_arr.size()]
+		var pname: String = fam[randi() % fam.size()] + giv[randi() % giv.size()]
+		var age_v: int = randi_range(16, 18)
+		var g_str: String = grow_arr[randi() % grow_arr.size()]
+		if y_lv >= 2 and randf() < 0.35:
+			g_str = "超晚成" if randf() < 0.55 else "早熟"
+		var base_b: int = 44 + y_lv * 5 + randi_range(0, 6)
+		var cap_b: int = 74 + y_lv * 6 + randi_range(0, 10)
+		var st: Array = [base_b, base_b - 6, base_b + 2, base_b, base_b + 3, base_b - 2]
+		var cp: Array = [cap_b, cap_b - 6, cap_b, cap_b + 2, cap_b + 3, cap_b]
+		if p_pos == "FW":
+			st[0] += 8; st[1] -= 14; cp[0] = mini(97, cp[0] + 9)
+		elif p_pos == "DF":
+			st[1] += 8; st[0] -= 12; cp[1] = mini(96, cp[1] + 9)
+		elif p_pos == "GK":
+			st[1] += 10; st[0] -= 22; cp[1] = mini(96, cp[1] + 10)
+		else:
+			st[3] += 7; st[5] += 5; cp[3] = mini(97, cp[3] + 8)
+		var yp: Dictionary = _create_player_dict(
+			pname, p_pos, "香港" if randf() < 0.5 else "日本", age_v, g_str,
+			"努力" if randf() < 0.6 else "天才", String(styles_map[p_pos]),
+			st, cp, 380 + y_lv * 80, 3, false, 0, 1 + mini(2, y_lv)
+		)
+		youth_pool.append(yp)
+
+
+func promote_youth_player(youth_id: int) -> Dictionary:
+	if squad.size() >= MAX_SQUAD_SIZE:
+		return {"ok": false, "msg": "一隊名單已滿 (%d人)，請先賣出或放行球員！" % MAX_SQUAD_SIZE}
+	for i: int in range(youth_pool.size()):
+		var yp: Dictionary = youth_pool[i]
+		if int(yp["id"]) == youth_id:
+			squad.append(yp)
+			youth_pool.remove_at(i)
+			_init_player_chemistry_for_new(yp)
+			var msg: String = "★ 青訓提拔成功！%d歲新星【%s (%s・%s)】正式升上一隊！" % [
+				int(yp["age"]), String(yp["name"]), String(yp["pos"]), String(yp["growth"])
+			]
+			secretary_msg = msg
+			return {"ok": true, "msg": msg, "player": yp}
+	return {"ok": false, "msg": "找不到該名青訓幼苗。"}
+
+
+func calc_market_value(p: Dictionary) -> int:
+	var ovr: int = calc_overall(p)
+	var age_v: int = int(p.get("age", 24))
+	var age_mult: float = 1.25 if age_v <= 23 else (1.0 if age_v <= 29 else 0.62)
+	return maxi(600, int(round(float(ovr * ovr) * 1.15 * age_mult)))
+
+
+func sell_player(player_id: int) -> Dictionary:
+	if squad.size() <= MIN_SQUAD_SIZE:
+		return {"ok": false, "msg": "陣容不可少於 %d 人，無法再出售球員！" % MIN_SQUAD_SIZE}
+	var idx: int = _find_squad_index(player_id)
+	if idx == -1:
+		return {"ok": false, "msg": "找不到該名球員。"}
+	var p: Dictionary = squad[idx]
+	if bool(p.get("is_edit", false)):
+		return {"ok": false, "msg": "自創球會象徵王牌為非賣品，無法出售！"}
+	var fee: int = calc_market_value(p)
+	var pname: String = String(p["name"])
+	var rem_id: String = str(int(p["id"]))
+	squad.remove_at(idx)
+	for op: Dictionary in squad:
+		var och: Dictionary = op.get("chem", {}) as Dictionary
+		if och.has(rem_id):
+			och.erase(rem_id)
+	funds += fee
+	_record_ledger("球員轉會出售：%s" % pname, fee)
+	var msg: String = "已將【%s】掛牌出售，進帳轉會費 +%s！" % [pname, format_yen(fee)]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg, "fee": fee}
+
+
+func loan_out_player(player_id: int) -> Dictionary:
+	var idx: int = _find_squad_index(player_id)
+	if idx == -1:
+		return {"ok": false, "msg": "找不到該名球員。"}
+	var p: Dictionary = squad[idx]
+	if int(p.get("age", 25)) > 24:
+		return {"ok": false, "msg": "只有 24 歲或以下年輕球員先適合外借練級！"}
+	if int(p.get("study_left", 0)) > 0 or int(p.get("loan_left", 0)) > 0 or int(p.get("injured_left", 0)) > 0:
+		return {"ok": false, "msg": "該球員目前不在可外借狀態。"}
+	# Ensure at least 11 available players remain
+	var avail: int = 0
+	for sp: Dictionary in squad:
+		if int(sp.get("study_left", 0)) == 0 and int(sp.get("loan_left", 0)) == 0 and int(sp.get("injured_left", 0)) == 0:
+			avail += 1
+	if avail <= 11:
+		return {"ok": false, "msg": "一隊可用人數只剩 11 人，暫時唔可以外借！"}
+	var partner_clubs: Array[String] = ["橫濱FC", "札幌岡薩多", "大分三神", "長崎成功丸", "阿姆斯特丹青訓合作隊"]
+	var target_club: String = partner_clubs[randi() % partner_clubs.size()]
+	p["loan_left"] = 12
+	p["loan_club"] = target_club
+	var loan_fee: int = 800
+	funds += loan_fee
+	_record_ledger("外借球員租借費：%s → %s" % [String(p["name"]), target_club], loan_fee)
+	# Move out of starting 11 if needed
+	if idx < 11:
+		for bi: int in range(11, squad.size()):
+			var bp: Dictionary = squad[bi]
+			if int(bp.get("study_left", 0)) == 0 and int(bp.get("loan_left", 0)) == 0 and int(bp.get("injured_left", 0)) == 0:
+				swap_squad(idx, bi)
+				break
+	var msg: String = "已將【%s】外借至 %s 練級 3 個月（12週），收穫租借費 +%s！" % [String(p["name"]), target_club, format_yen(loan_fee)]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func get_available_new_year_sponsors() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for s: Variant in SPONSORS_DEF:
+		var sd: Dictionary = (s as Dictionary).duplicate(true)
+		if String(sd.get("min_div", "J2")) == "J1" and division != "J1":
+			continue
+		out.append(sd)
+	# ACL 亞洲冠軍聯賽專屬頂級跨國贊助商
+	if acl_qualified:
+		out.append({
+			"id": "asia_airways",
+			"name": "泛亞航空 (ACL 頂級贊助)",
+			"min_div": "J1",
+			"annual": 68000,
+			"win_bonus": 1800,
+			"desc": "亞冠參賽球會限定！超巨額年度贊助＋高額勝場獎金！",
+		})
+	return out
+
+
+func choose_new_year_sponsor(sp_id: String) -> Dictionary:
+	var pool: Array[Dictionary] = get_available_new_year_sponsors()
+	var picked: Dictionary = {}
+	for sd: Dictionary in pool:
+		if String(sd["id"]) == sp_id:
+			picked = sd
+			break
+	if picked.is_empty():
+		return {"ok": false, "msg": "無法選擇此贊助商。"}
+	sponsor = picked.duplicate(true)
+	pending_sponsor_pick = false
+	var reg_s: Dictionary = get_region_def()
+	var advance_pay: int = int(round(float(int(sponsor.get("annual", 14000))) * 0.30 * float(reg_s.get("sponsor_mult", 1.0))))
+	funds += advance_pay
+	_record_ledger("開年贊助商簽約首期款：%s" % String(sponsor["name"]), advance_pay)
+	var msg: String = "★ 已正式與「%s」簽訂第 %d 年主贊助合約！首期簽約金 +%s 已入帳！" % [
+		String(sponsor["name"]), year, format_yen(advance_pay)
+	]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg, "advance": advance_pay}
+
+
+func calc_renewal_ask(p: Dictionary, season_goals: int = 0, season_apps: int = 0) -> int:
+	var old_s: int = int(p.get("salary", 700))
+	var ovr: int = calc_overall(p)
+	var mult: float = 1.0 + clampf(float(ovr - 58) * 0.012 + float(season_goals) * 0.025 + float(season_apps) * 0.004, -0.10, 0.45)
+	if int(p.get("age", 25)) >= 32:
+		mult -= 0.12
+	return maxi(400, int(round(float(old_s) * clampf(mult, 0.85, 1.50) / 50.0)) * 50)
+
+
+func negotiate_renewal(player_id: int, mode: String) -> Dictionary:
+	var item_idx: int = -1
+	var req: Dictionary = {}
+	for i: int in range(pending_renewals.size()):
+		if int((pending_renewals[i] as Dictionary)["id"]) == player_id:
+			item_idx = i
+			req = pending_renewals[i] as Dictionary
+			break
+	var p: Dictionary = get_player_by_id(player_id)
+	if p.is_empty():
+		if item_idx != -1:
+			pending_renewals.remove_at(item_idx)
+		return {"ok": false, "msg": "找不到該名球員。"}
+
+	var ask_sal: int = int(req.get("ask_salary", calc_renewal_ask(p)))
+	var pname: String = String(p["name"])
+
+	if mode == "release":
+		if squad.size() <= MIN_SQUAD_SIZE:
+			return {"ok": false, "msg": "陣容不可少於 %d 人，必須至少留隊續約！" % MIN_SQUAD_SIZE}
+		if bool(p.get("is_edit", false)):
+			return {"ok": false, "msg": "自創王牌唔可以自由解約！"}
+		var s_idx: int = _find_squad_index(player_id)
+		if s_idx != -1:
+			squad.remove_at(s_idx)
+		if item_idx != -1:
+			pending_renewals.remove_at(item_idx)
+		return {"ok": true, "done": true, "msg": "已與【%s】和平約滿離隊，騰出薪金與陣容空間。" % pname}
+
+	var pay_sal: int = ask_sal
+	if mode == "bargain":
+		pay_sal = maxi(350, int(round(float(ask_sal) * 0.85 / 50.0)) * 50)
+		if randf() > 0.65:
+			# Failed bargain -> raises ask by 8%
+			if item_idx != -1:
+				pending_renewals[item_idx]["ask_salary"] = int(round(float(ask_sal) * 1.08 / 50.0)) * 50
+			return {"ok": false, "done": false, "msg": "%s 唔接受壓價！經理人堅持要求新報價 %s！" % [pname, format_yen(int(pending_renewals[item_idx]["ask_salary"]))]}
+
+	p["salary"] = pay_sal
+	p["contract_years"] = 2
+	p["cond"] = clampi(int(p["cond"]) + 8, 20, 100)
+	funds -= pay_sal
+	_record_ledger("開年續約年薪：%s (2年)" % pname, -pay_sal)
+	if item_idx != -1:
+		pending_renewals.remove_at(item_idx)
+	return {"ok": true, "done": true, "msg": "★ 【%s】以年薪 %s 續約 2 年成功！士氣大振！" % [pname, format_yen(pay_sal)]}
+
+
+func finish_pending_renewals_auto() -> void:
+	while not pending_renewals.is_empty():
+		var req: Dictionary = pending_renewals[0] as Dictionary
+		negotiate_renewal(int(req["id"]), "accept")
 
 
 func _update_table_row(team_id: String, gf_add: int, ga_add: int) -> void:
@@ -3312,6 +3686,13 @@ func save_to_disk() -> bool:
 		"facilities": facilities,
 		"squad": squad,
 		"scout_list": scout_list,
+		"youth_pool": youth_pool,
+		"pending_sponsor_pick": pending_sponsor_pick,
+		"pending_renewals": pending_renewals,
+		"rival_club_id": rival_club_id,
+		"rival_club_name": rival_club_name,
+		"acl_qualified": acl_qualified,
+		"legend_coach_bonus": legend_coach_bonus,
 		"league_table": league_table,
 		"fixtures": fixtures,
 		"trophies": trophies,
@@ -3370,6 +3751,11 @@ func load_from_disk() -> bool:
 	secretary_msg = String(data.get("secretary_msg", ""))
 	_next_player_id = int(data.get("_next_player_id", 500))
 	_next_fixture_id = int(data.get("_next_fixture_id", 100))
+	pending_sponsor_pick = bool(data.get("pending_sponsor_pick", false))
+	rival_club_id = String(data.get("rival_club_id", ""))
+	rival_club_name = String(data.get("rival_club_name", ""))
+	acl_qualified = bool(data.get("acl_qualified", false))
+	legend_coach_bonus = float(data.get("legend_coach_bonus", 0.0))
 
 	var sp_raw: Variant = data.get("sponsor", {})
 	if sp_raw is Dictionary and not (sp_raw as Dictionary).is_empty():
@@ -3393,6 +3779,25 @@ func load_from_disk() -> bool:
 
 	squad = _sanitize_players_array(data.get("squad", []))
 	scout_list = _sanitize_players_array(data.get("scout_list", []))
+	youth_pool = _sanitize_players_array(data.get("youth_pool", []))
+	if youth_pool.is_empty():
+		refresh_youth_pool()
+
+	pending_renewals.clear()
+	var pr_raw: Variant = data.get("pending_renewals", [])
+	if pr_raw is Array:
+		for item: Variant in (pr_raw as Array):
+			if item is Dictionary:
+				var rd: Dictionary = item as Dictionary
+				pending_renewals.append({
+					"id": int(rd.get("id", 0)),
+					"name": String(rd.get("name", "球員")),
+					"pos": String(rd.get("pos", "MF")),
+					"age": int(rd.get("age", 24)),
+					"ovr": int(rd.get("ovr", 55)),
+					"old_salary": int(rd.get("old_salary", 700)),
+					"ask_salary": int(rd.get("ask_salary", 800)),
+				})
 
 	league_table.clear()
 	var lt_raw: Variant = data.get("league_table", [])
@@ -3432,6 +3837,8 @@ func load_from_disk() -> bool:
 					"is_home": bool(fx.get("is_home", true)),
 					"comp": String(fx.get("comp", "J2聯賽")),
 					"is_cup": bool(fx.get("is_cup", false)),
+					"is_acl": bool(fx.get("is_acl", false)),
+					"is_derby": bool(fx.get("is_derby", false)),
 					"played": bool(fx.get("played", false)),
 					"my_goals": int(fx.get("my_goals", 0)),
 					"opp_goals": int(fx.get("opp_goals", 0)),
@@ -3505,6 +3912,8 @@ func _sanitize_players_array(raw_val: Variant) -> Array[Dictionary]:
 			"study_left": int(d.get("study_left", 0)),
 			"study_dest": String(d.get("study_dest", "")),
 			"study_bonus": sb_arr,
+			"loan_left": int(d.get("loan_left", 0)),
+			"loan_club": String(d.get("loan_club", "")),
 			"injured_left": int(d.get("injured_left", 0)),
 			"is_edit": bool(d.get("is_edit", false)),
 			"chem": chem_clean,

@@ -21,6 +21,8 @@ signal match_finished(summary: Dictionary)
 signal carrier_changed(pos_code: String, jersey_num: int, player_name: String, is_mine: bool)
 signal highlight_state_changed(active: bool, pattern_name: String, detail_text: String)
 signal match_hud_updated(carrier_info: Dictionary, marker_info: Dictionary, card_summary: Dictionary)
+signal halftime_talk_requested(my_goals: int, opp_goals: int)
+signal penalty_shootout_requested(my_goals: int, opp_goals: int, comp_name: String)
 
 # 15 種立體 3D 精彩鏡頭套路 (12 種多段組織進攻/入波方式 + 3 種防守關鍵化解；依真實賽事權重抽樣，減少罰球泛濫！)
 const ATTACK_PATTERNS: Array = [
@@ -580,6 +582,10 @@ var _turf_burst: CPUParticles3D = null
 var _ball_trail_nodes: Array[MeshInstance3D] = []
 var _ball_trail_pos: Array[Vector3] = []
 var _match_weather: String = "sunny"
+var _awaiting_halftime_talk: bool = false
+var _awaiting_penalties: bool = false
+var _halftime_atk_bonus: float = 0.0
+var _halftime_def_bonus: float = 0.0
 
 
 func _ready() -> void:
@@ -2785,6 +2791,10 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 	_last_emitted_min = -1
 	_last_emitted_carrier_idx = -2
 	_halftime_done = false
+	_awaiting_halftime_talk = false
+	_awaiting_penalties = false
+	_halftime_atk_bonus = 0.0
+	_halftime_def_bonus = 0.0
 	_phase_pause = 0.55
 	_decision_cd = 0.25
 	_commentary_cd = 2.0
@@ -3149,6 +3159,8 @@ func is_match_finished() -> bool:
 func skip_to_fulltime() -> void:
 	if _finished or not _running:
 		return
+	_awaiting_halftime_talk = false
+	_awaiting_penalties = false
 	var guard: int = 0
 	while not _finished and guard < 2400:
 		guard += 1
@@ -3157,9 +3169,89 @@ func skip_to_fulltime() -> void:
 		_finish_match()
 
 
+func apply_halftime_talk(talk_id: String) -> void:
+	_awaiting_halftime_talk = false
+	if talk_id == "attack":
+		_halftime_atk_bonus = 7.5
+		_halftime_def_bonus = -1.5
+		_mentality = "attack"
+		for i: int in range(11):
+			var ag: Dictionary = _agents[i] as Dictionary
+			if not bool(ag.get("sent_off", false)):
+				ag["stamina"] = minf(100.0, float(ag.get("stamina", 80.0)) + 10.0)
+		commentary_posted.emit("半場", "領隊更衣室激情喊話！全隊士氣爆燈，下半場全力進攻反撲！")
+	elif talk_id == "defend":
+		_halftime_atk_bonus = -1.0
+		_halftime_def_bonus = 8.0
+		_mentality = "defend"
+		for i: int in range(11):
+			var ag: Dictionary = _agents[i] as Dictionary
+			if not bool(ag.get("sent_off", false)):
+				ag["stamina"] = minf(100.0, float(ag.get("stamina", 80.0)) + 12.0)
+		commentary_posted.emit("半場", "領隊半場部署鐵桶聯防！全隊集中專注穩守防反！")
+	else:
+		_halftime_atk_bonus = 3.0
+		_halftime_def_bonus = 3.0
+		_mentality = "balanced"
+		for i: int in range(11):
+			var ag: Dictionary = _agents[i] as Dictionary
+			if not bool(ag.get("sent_off", false)):
+				ag["stamina"] = minf(100.0, float(ag.get("stamina", 80.0)) + 24.0)
+		commentary_posted.emit("半場", "領隊半場微調控球節奏，全隊體力迅速回勇，下半場開波！")
+	sfx_requested.emit("whistle")
+	_phase_pause = 0.45
+
+
+func trigger_penalty_kick_visual(is_my_kick: bool, scored: bool, dir_idx: int) -> void:
+	var target_x: float = GOAL_X if is_my_kick else -GOAL_X
+	var spot_x: float = target_x - (4.8 if is_my_kick else -4.8)
+	var target_z: float = -2.2 if dir_idx == 0 else (2.2 if dir_idx == 2 else 0.0)
+	_ball_owner_idx = -1
+	_ball_pos = Vector3(spot_x, 0.26, 0.0)
+	_ball_vel = Vector3((target_x - spot_x) * 3.8, 2.2 if scored else 3.2, target_z * 2.6)
+	_ball_is_shot = true
+	_goal_focus_pos = Vector3(target_x * 0.85, 1.0, 0.0)
+	_goal_zoom_timer = 1.15
+	var gk_idx: int = 11 if is_my_kick else 0
+	if gk_idx < _agents.size():
+		var gk_a: Dictionary = _agents[gk_idx] as Dictionary
+		var dive_d: float = 1.0 if (dir_idx == 2 if not scored else dir_idx == 0) else -1.0
+		(gk_a["actor"] as Player3DActor).trigger_dive(dive_d)
+	sfx_requested.emit("kick")
+	if scored:
+		if is_my_kick:
+			_net_ripple_right = 1.0
+		else:
+			_net_ripple_left = 1.0
+		sfx_requested.emit("goal")
+	else:
+		sfx_requested.emit("crowd_roar")
+
+
+func finish_penalty_shootout(my_pens: int, opp_pens: int) -> void:
+	_awaiting_penalties = false
+	if my_pens > opp_pens:
+		_my_goals += 1
+		_my_scorers_display.append("十二碼勝 (%d-%d)" % [my_pens, opp_pens])
+		if _fireworks_east != null and _fireworks_east.is_inside_tree():
+			_fireworks_east.restart()
+			_fireworks_east.emitting = true
+	else:
+		_opp_goals += 1
+		_opp_scorers_display.append("十二碼勝 (%d-%d)" % [opp_pens, my_pens])
+	score_changed.emit(_my_goals, _opp_goals, _my_scorers_display.duplicate(), _opp_scorers_display.duplicate())
+	if _stadium_jumbotron_label != null:
+		_stadium_jumbotron_label.text = "%s  %d - %d  %s" % [_club_name, _my_goals, _opp_goals, _opp_name]
+	_finish_match()
+
+
 func stop_match() -> void:
 	_running = false
 	_finished = false
+	_awaiting_halftime_talk = false
+	_awaiting_penalties = false
+	_halftime_atk_bonus = 0.0
+	_halftime_def_bonus = 0.0
 	_hikari_timer = 0.0
 	_goal_zoom_timer = 0.0
 	_net_ripple_left = 0.0
@@ -3587,7 +3679,18 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 			_halftime_done = true
 		_drain_match_stamina(maxf(0.0, 90.0 - _minute))
 		_minute = 90.0
+		if bool(_fix_ref.get("is_cup", false)) and _my_goals == _opp_goals:
+			if _rng.randf() < 0.54:
+				_my_goals += 1
+				_my_scorers_display.append("十二碼險勝 (5-4)")
+			else:
+				_opp_goals += 1
+				_opp_scorers_display.append("十二碼險勝 (5-4)")
+			score_changed.emit(_my_goals, _opp_goals, _my_scorers_display.duplicate(), _opp_scorers_display.duplicate())
 		_finish_match()
+		return
+
+	if _awaiting_halftime_talk or _awaiting_penalties:
 		return
 
 	var spd_mult: float = 1.0 if _speed == 1 else (1.55 if _speed == 2 else 2.45)
@@ -3617,9 +3720,13 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 			clock_changed.emit(45, "下半場")
 			highlight_state_changed.emit(false, "半場休息", "上半場 %s %d - %d %s" % [_club_name, _my_goals, _opp_goals, _opp_name])
 			sfx_requested.emit("whistle")
-			commentary_posted.emit("半場", "上半場完！比數 %s %d - %d %s，下半場即將開波！" % [_club_name, _my_goals, _opp_goals, _opp_name])
+			commentary_posted.emit("半場", "上半場完！比數 %s %d - %d %s，進入更衣室半場部署！" % [_club_name, _my_goals, _opp_goals, _opp_name])
 			_reset_kickoff(1)
-			_phase_pause = 0.85
+			if _match_view_mode != "instant" and halftime_talk_requested.get_connections().size() > 0:
+				_awaiting_halftime_talk = true
+				halftime_talk_requested.emit(_my_goals, _opp_goals)
+			else:
+				_phase_pause = 0.85
 			return
 
 		if _hl_index < _hl_schedule.size() and _minute >= _hl_schedule[_hl_index]:
@@ -3634,6 +3741,12 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 
 		if _minute >= 90.0:
 			_minute = 90.0
+			if bool(_fix_ref.get("is_cup", false)) and _my_goals == _opp_goals and penalty_shootout_requested.get_connections().size() > 0:
+				_awaiting_penalties = true
+				sfx_requested.emit("whistle")
+				commentary_posted.emit("十二碼", "90 分鐘激戰打成平手！立即進入生死 3D 十二碼大戰！")
+				penalty_shootout_requested.emit(_my_goals, _opp_goals, String(_fix_ref.get("comp", "盃賽")))
+				return
 			_finish_match()
 			return
 
