@@ -110,6 +110,7 @@ var _camera_mode: String = "office"
 var _tex_pitch: Texture2D = null
 var _tex_crowd: Texture2D = null
 var _tex_city_window: Texture2D = null
+var _tex_ad_boards: Texture2D = null
 
 # Shared World Materials
 var _mat_club_accent: StandardMaterial3D
@@ -295,6 +296,10 @@ func _load_tex_safe(path: String) -> Texture2D:
 		var res: Resource = ResourceLoader.load(path)
 		if res is Texture2D:
 			return res as Texture2D
+	var img: Image = Image.new()
+	var abs_p: String = ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path) and img.load(abs_p) == OK:
+		return ImageTexture.create_from_image(img)
 	return null
 
 
@@ -303,6 +308,7 @@ func _load_textures() -> void:
 	_tex_crowd = _load_tex_safe("res://assets/textures/crowd_stands.jpg")
 	_tex_city_window = _load_tex_safe("res://assets/textures/city_window.jpg")
 	_office_bg_tex = _load_tex_safe("res://assets/textures/office_room_bg.jpg")
+	_tex_ad_boards = _load_tex_safe("res://assets/textures/ad_boards.jpg")
 
 
 func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> StandardMaterial3D:
@@ -739,22 +745,22 @@ func _build_stadium_complex() -> void:
 	_stadium_root.name = "StadiumComplex"
 	add_child(_stadium_root)
 
-	# Outer stadium athletics track apron
+	# Outer stadium perimeter apron (clean dark asphalt/track surround)
 	var track_mesh: PlaneMesh = PlaneMesh.new()
-	track_mesh.size = Vector2(64.0, 44.0)
+	track_mesh.size = Vector2(68.0, 48.0)
 	var track_mi: MeshInstance3D = MeshInstance3D.new()
 	track_mi.mesh = track_mesh
 	track_mi.position = Vector3(0.0, -0.07, 0.0)
-	track_mi.material_override = _make_std_mat(Color(0.58, 0.25, 0.18, 1.0), 0.92)
+	track_mi.material_override = _make_std_mat(Color(0.28, 0.30, 0.34, 1.0), 0.94)
 	_stadium_root.add_child(track_mi)
 
-	# Lush grass apron surrounding main pitch
+	# Wide lush grass apron reaching cleanly to perimeter ad boards & retaining walls
 	var apron_mesh: PlaneMesh = PlaneMesh.new()
-	apron_mesh.size = Vector2(40.0, 27.0)
+	apron_mesh.size = Vector2(44.0, 29.0)
 	var apron_mi: MeshInstance3D = MeshInstance3D.new()
 	apron_mi.mesh = apron_mesh
 	apron_mi.position = Vector3(0.0, -0.03, 0.0)
-	apron_mi.material_override = _make_std_mat(Color(0.12, 0.42, 0.16, 1.0), 0.90)
+	apron_mi.material_override = _make_std_mat(Color(0.16, 0.46, 0.18, 1.0), 0.90)
 	_stadium_root.add_child(apron_mi)
 
 	# Main 34x22 3D Pitch textured with res://assets/textures/pitch_grass.png
@@ -770,15 +776,15 @@ func _build_stadium_complex() -> void:
 	_build_goal(_stadium_root, Vector3(-GOAL_X, 0.0, 0.0), -1.0, GOAL_HALF_W, GOAL_H, GOAL_DEPTH)
 	_build_goal(_stadium_root, Vector3(GOAL_X, 0.0, 0.0), 1.0, GOAL_HALF_W, GOAL_H, GOAL_DEPTH)
 
-	# Perimeter ad boards + Colorful behind-goal supporter banners + Low South barrier
+	# Crisp J-League sponsor ad boards + Concrete lower parapet wall & handrail + Low South barrier
 	_build_stadium_ad_boards(_stadium_root)
 	_build_supporter_banners(_stadium_root)
-	_add_box(_stadium_root, Vector3(38.0, 0.55, 0.35), Vector3(0.0, 0.28, 12.1), _mat_club_dark)
+	_add_box(_stadium_root, Vector3(40.0, 0.55, 0.35), Vector3(0.0, 0.28, 12.2), _mat_club_dark)
 
 	# 4 Tall Corner Floodlight Towers visible across all stadium tiers
 	_build_floodlight_towers(_stadium_root)
 
-	# 4 Toggleable 3D Stadium Upgrade Tiers (Lv 0..3) using realistic crowd_stands.jpg!
+	# 4 Toggleable 3D Stadium Upgrade Tiers (Lv 0..3) using dead-level straight-on crowd_stands.jpg!
 	_stadium_tiers.clear()
 	for lv in range(4):
 		var t_node: Node3D = Node3D.new()
@@ -799,22 +805,16 @@ func _build_stadium_complex() -> void:
 
 
 func _build_supporter_banners(parent: Node3D) -> void:
-	var banner_cols: Array[Color] = [
-		Color(0.96, 0.78, 0.12, 1.0),
-		Color(0.88, 0.16, 0.22, 1.0),
-		Color(0.10, 0.44, 0.90, 1.0),
-		Color(0.96, 0.97, 0.99, 1.0),
-		Color(0.14, 0.68, 0.34, 1.0),
-	]
+	# Clean concrete lower retaining parapet + silver safety handrail separating pitch from stands!
+	var wall_dark: StandardMaterial3D = _make_std_mat(Color(0.32, 0.36, 0.42, 1.0), 0.85)
+	var rail_silver: StandardMaterial3D = _make_std_mat(Color(0.84, 0.88, 0.92, 1.0), 0.35)
+	# North lower retaining wall & handrail (flush with stand front Z = -13.1)
+	_add_box(parent, Vector3(44.0, 1.05, 0.45), Vector3(0.0, 0.525, -13.1), wall_dark)
+	_add_box(parent, Vector3(44.0, 0.08, 0.08), Vector3(0.0, 1.24, -12.92), rail_silver)
+	# West & East lower retaining walls & handrails (flush with stand fronts X = +-19.4)
 	for side_sign in [-1.0, 1.0]:
-		for i in range(5):
-			var bz: float = -9.2 + float(i) * 4.6
-			var bm: StandardMaterial3D = _make_std_mat(banner_cols[(i + (2 if side_sign > 0.0 else 0)) % banner_cols.size()], 0.52)
-			_add_box(parent, Vector3(0.14, 1.05, 4.1), Vector3(side_sign * 19.35, 1.38, bz), bm)
-	for i in range(8):
-		var bx: float = -15.4 + float(i) * 4.4
-		var bm_n: StandardMaterial3D = _make_std_mat(banner_cols[i % banner_cols.size()], 0.52)
-		_add_box(parent, Vector3(3.9, 0.98, 0.14), Vector3(bx, 1.34, -13.05), bm_n)
+		_add_box(parent, Vector3(0.45, 1.05, 26.6), Vector3(side_sign * 19.4, 0.525, 0.0), wall_dark)
+		_add_box(parent, Vector3(0.08, 0.08, 26.6), Vector3(side_sign * 19.22, 1.24, 0.0), rail_silver)
 
 
 func _build_floodlight_towers(parent: Node3D) -> void:
@@ -897,111 +897,125 @@ func _build_goal(parent: Node3D, g_pos: Vector3, outward_sign: float, half_w: fl
 
 
 func _build_stadium_ad_boards(parent: Node3D) -> void:
-	var ad_colors: Array[Color] = [
-		Color(0.06, 0.38, 0.88, 1.0),
-		Color(0.96, 0.80, 0.14, 1.0),
-		Color(0.88, 0.16, 0.22, 1.0),
-		Color(0.96, 0.97, 0.99, 1.0),
-		Color(0.10, 0.66, 0.34, 1.0),
-		Color(0.08, 0.22, 0.52, 1.0),
-	]
-	var ad_mats: Array[StandardMaterial3D] = []
-	for c in ad_colors:
-		ad_mats.append(_make_std_mat(c, 0.48))
+	# Authentic J-League 2002 sponsor advertising boards (SEGA / J.LEAGUE / SAKATSUKU / DREAMCAST)
+	var back_mat: StandardMaterial3D = _make_std_mat(Color(0.16, 0.20, 0.26, 1.0), 0.72)
+	var mat_n: StandardMaterial3D = StandardMaterial3D.new()
+	mat_n.roughness = 0.50
+	if _tex_ad_boards != null:
+		mat_n.albedo_texture = _tex_ad_boards
+		mat_n.uv1_scale = Vector3(3.0, 1.0, 1.0)
+	else:
+		mat_n.albedo_color = Color(0.08, 0.34, 0.76, 1.0)
 
-	var n_count: int = 8
-	var seg_w: float = 34.4 / float(n_count)
-	for i in range(n_count):
-		var x_pos: float = -17.2 + seg_w * (float(i) + 0.5)
-		_add_box(parent, Vector3(seg_w - 0.12, 0.82, 0.18), Vector3(x_pos, 0.41, -11.9), ad_mats[i % ad_mats.size()])
+	var mat_e: StandardMaterial3D = StandardMaterial3D.new()
+	mat_e.roughness = 0.50
+	if _tex_ad_boards != null:
+		mat_e.albedo_texture = _tex_ad_boards
+		mat_e.uv1_scale = Vector3(2.0, 1.0, 1.0)
+	else:
+		mat_e.albedo_color = Color(0.08, 0.34, 0.76, 1.0)
 
-	var e_count: int = 5
-	var seg_d: float = 22.0 / float(e_count)
-	for i in range(e_count):
-		var z_pos: float = -11.0 + seg_d * (float(i) + 0.5)
-		_add_box(parent, Vector3(0.18, 0.82, seg_d - 0.12), Vector3(-18.2, 0.41, z_pos), ad_mats[(i + 1) % ad_mats.size()])
-		_add_box(parent, Vector3(0.18, 0.82, seg_d - 0.12), Vector3(18.2, 0.41, z_pos), ad_mats[(i + 2) % ad_mats.size()])
+	# North touchline sponsor wall (36.4m wide, 0.92m tall, cleanly facing South +Z)
+	_add_box(parent, Vector3(36.4, 0.92, 0.16), Vector3(0.0, 0.46, -11.98), back_mat)
+	var q_n: QuadMesh = QuadMesh.new()
+	q_n.size = Vector2(36.4, 0.92)
+	var mi_n: MeshInstance3D = MeshInstance3D.new()
+	mi_n.mesh = q_n
+	mi_n.material_override = mat_n
+	mi_n.position = Vector3(0.0, 0.46, -11.88)
+	parent.add_child(mi_n)
+
+	# West & East goal-end sponsor walls (23.6m wide, cleanly facing inward)
+	for side_sign in [-1.0, 1.0]:
+		_add_box(parent, Vector3(0.16, 0.92, 23.6), Vector3(side_sign * 18.25, 0.46, 0.0), back_mat)
+		var q_s: QuadMesh = QuadMesh.new()
+		q_s.size = Vector2(23.6, 0.92)
+		var mi_s: MeshInstance3D = MeshInstance3D.new()
+		mi_s.mesh = q_s
+		mi_s.material_override = mat_e
+		mi_s.position = Vector3(side_sign * 18.14, 0.46, 0.0)
+		mi_s.rotation_degrees = Vector3(0.0, -90.0 if side_sign > 0.0 else 90.0, 0.0)
+		parent.add_child(mi_s)
 
 
-# Stadium Lv 0 (1萬人): Realistic crowd_stands.jpg main stand + grassy side embankments
+# Stadium Lv 0 (1萬人 地方標準競技場): Solid dead-level North Main Stand + Roof + End Stands + Sealed Corners
 func _build_stadium_tier0(parent: Node3D) -> void:
-	var grass_bank: StandardMaterial3D = _make_std_mat(Color(0.18, 0.50, 0.22, 1.0), 0.92)
+	# North Main Stand: flush with Z=-13.1 parapet, rises 30 deg to Z=-20.38, Y=5.25
+	_add_crowd_slope(parent, 44.0, 8.4, Vector3(0.0, 3.15, -16.74), Vector3(30.0, 0.0, 0.0), Vector3(4.0, 1.0, 1.0))
+	_add_box(parent, Vector3(44.8, 5.8, 0.7), Vector3(0.0, 2.9, -20.55), _mat_concrete)
+	# Full-width clean white + club-accent stadium canopy roof + steel columns
+	_add_box(parent, Vector3(45.2, 0.36, 7.6), Vector3(0.0, 6.75, -17.3), _mat_white, Vector3(6.0, 0.0, 0.0))
+	_add_box(parent, Vector3(45.4, 0.38, 1.25), Vector3(0.0, 6.32, -13.6), _mat_club_accent, Vector3(6.0, 0.0, 0.0))
+	for px_val in [-20.0, -10.0, 0.0, 10.0, 20.0]:
+		_add_box(parent, Vector3(0.32, 6.9, 0.32), Vector3(px_val, 3.45, -20.1), _mat_steel)
 
-	# North Main Stand concrete base + realistic tiled crowd_stands.jpg slope
-	_add_box(parent, Vector3(38.0, 1.0, 0.5), Vector3(0.0, 0.50, -13.2), _mat_concrete)
-	_add_crowd_slope(parent, 38.0, 5.4, Vector3(0.0, 2.45, -15.6), Vector3(32.0, 0.0, 0.0), Vector3(3.6, 0.72, 1.0))
-	_add_box(parent, Vector3(38.4, 4.1, 0.6), Vector3(0.0, 2.05, -18.0), _mat_concrete)
-
-	# Central club canopy over VIP section
-	_add_box(parent, Vector3(16.0, 0.30, 5.4), Vector3(0.0, 5.6, -16.0), _mat_club_accent, Vector3(6.0, 0.0, 0.0))
-	for px_val in [-7.4, 0.0, 7.4]:
-		_add_box(parent, Vector3(0.28, 5.6, 0.28), Vector3(px_val, 2.8, -17.8), _mat_steel)
-
-	# Sloped grassy embankments + lower crowd strips on West & East ends
+	# West & East Behind-Goal Stands: flush with X=+-19.4 parapet, rises 30 deg outward + concrete back wall
 	for side_sign in [-1.0, 1.0]:
-		_add_box(parent, Vector3(0.5, 0.9, 24.4), Vector3(side_sign * 19.4, 0.45, 0.0), _mat_concrete)
 		_add_crowd_slope(
 			parent,
-			24.4,
-			4.6,
-			Vector3(side_sign * 21.5, 2.0, 0.0),
-			Vector3(28.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
-			Vector3(2.4, 0.65, 1.0)
+			26.6,
+			6.6,
+			Vector3(side_sign * 22.26, 2.70, 0.0),
+			Vector3(30.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
+			Vector3(2.0, 1.0, 1.0)
 		)
-		_add_box(parent, Vector3(1.6, 2.8, 24.4), Vector3(side_sign * 23.8, 1.4, 0.0), grass_bank)
+		_add_box(parent, Vector3(0.7, 4.7, 27.2), Vector3(side_sign * 25.3, 2.35, 0.0), _mat_concrete)
+		# Clean corner architectural connector walls sealing NW & NE stadium corners
+		_add_box(parent, Vector3(6.4, 5.2, 7.6), Vector3(side_sign * 22.4, 2.6, -16.8), _mat_concrete)
 
 
-# Stadium Lv 1 (2.2萬人): Full 4-sided realistic crowd_stands.jpg concrete bowl
+# Stadium Lv 1 (2.2萬人): Expanded taller full-bowl straight-on stands + higher roofs
 func _build_stadium_tier1(parent: Node3D) -> void:
-	# North Main Stand (wide packed realistic crowd slope)
-	_add_box(parent, Vector3(44.0, 1.15, 0.6), Vector3(0.0, 0.58, -13.2), _mat_club_dark)
-	_add_crowd_slope(parent, 44.0, 9.2, Vector3(0.0, 3.65, -17.2), Vector3(34.0, 0.0, 0.0), Vector3(4.2, 1.25, 1.0))
-	_add_box(parent, Vector3(44.4, 6.8, 0.7), Vector3(0.0, 3.4, -21.2), _mat_club_dark)
+	# Taller North Main Stand (flush with Z=-13.1 parapet, rises 33 deg to Z=-21.48, Y=6.48)
+	_add_crowd_slope(parent, 44.4, 10.0, Vector3(0.0, 3.77, -17.29), Vector3(33.0, 0.0, 0.0), Vector3(4.0, 1.0, 1.0))
+	_add_box(parent, Vector3(45.2, 7.0, 0.75), Vector3(0.0, 3.5, -21.7), _mat_club_dark)
+	_add_box(parent, Vector3(45.8, 0.42, 9.2), Vector3(0.0, 8.2, -17.8), _mat_white, Vector3(6.0, 0.0, 0.0))
+	_add_box(parent, Vector3(46.0, 0.44, 1.5), Vector3(0.0, 7.7, -13.4), _mat_club_accent, Vector3(6.0, 0.0, 0.0))
 
-	# West & East Behind-Goal Stands (packed realistic crowd slopes)
+	# West & East Behind-Goal Stands (packed full height)
 	for side_sign in [-1.0, 1.0]:
-		_add_box(parent, Vector3(0.6, 1.15, 26.0), Vector3(side_sign * 19.6, 0.58, 0.0), _mat_club_dark)
 		_add_crowd_slope(
 			parent,
-			26.0,
-			8.0,
-			Vector3(side_sign * 23.0, 3.25, 0.0),
+			26.6,
+			8.4,
+			Vector3(side_sign * 22.92, 3.34, 0.0),
 			Vector3(33.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
-			Vector3(2.8, 1.1, 1.0)
+			Vector3(2.0, 1.0, 1.0)
 		)
-		_add_box(parent, Vector3(0.7, 5.8, 26.4), Vector3(side_sign * 26.4, 2.9, 0.0), _mat_club_dark)
+		_add_box(parent, Vector3(0.75, 6.2, 27.4), Vector3(side_sign * 26.6, 3.1, 0.0), _mat_club_dark)
+		_add_box(parent, Vector3(7.2, 6.2, 8.8), Vector3(side_sign * 23.0, 3.1, -17.3), _mat_club_dark)
 
 	# Low South Sideline Crowd Terrace (below camera line!)
-	_add_crowd_slope(parent, 38.0, 3.2, Vector3(0.0, 1.25, 13.8), Vector3(26.0, 180.0, 0.0), Vector3(3.6, 0.45, 1.0))
+	_add_crowd_slope(parent, 38.0, 3.6, Vector3(0.0, 1.35, 14.0), Vector3(26.0, 180.0, 0.0), Vector3(3.0, 0.5, 1.0))
 
 
-# Stadium Lv 2 (3.8萬人): Upper double-tier crowd_stands.jpg decks + cantilevered roofs + scoreboard
+# Stadium Lv 2 (3.8萬人): Upper double-tier decks + cantilevered roofs + glowing scoreboard
 func _build_stadium_tier2(parent: Node3D) -> void:
-	# Upper North Deck with realistic crowd_stands.jpg
-	_add_box(parent, Vector3(44.8, 0.85, 0.6), Vector3(0.0, 6.7, -21.0), _mat_concrete)
-	_add_crowd_slope(parent, 44.8, 6.2, Vector3(0.0, 8.75, -23.6), Vector3(36.0, 0.0, 0.0), Vector3(4.4, 0.88, 1.0))
-	_add_box(parent, Vector3(45.2, 11.2, 0.75), Vector3(0.0, 5.6, -26.2), _mat_club_dark)
+	# Upper North Deck with dead-level straight-on crowd_stands.jpg
+	_add_box(parent, Vector3(45.0, 0.85, 0.65), Vector3(0.0, 7.1, -21.5), _mat_concrete)
+	_add_crowd_slope(parent, 45.0, 6.8, Vector3(0.0, 9.40, -24.28), Vector3(35.0, 0.0, 0.0), Vector3(4.0, 1.0, 1.0))
+	_add_box(parent, Vector3(45.6, 12.0, 0.8), Vector3(0.0, 6.0, -27.2), _mat_club_dark)
 
 	# Cantilevered White + Club-Color Roof Canopy over North Stand
-	_add_box(parent, Vector3(46.0, 0.48, 11.4), Vector3(0.0, 12.1, -20.6), _mat_white, Vector3(7.0, 0.0, 0.0))
-	_add_box(parent, Vector3(46.2, 0.52, 1.9), Vector3(0.0, 11.35, -15.0), _mat_club_accent, Vector3(7.0, 0.0, 0.0))
+	_add_box(parent, Vector3(46.6, 0.48, 12.0), Vector3(0.0, 12.8, -21.2), _mat_white, Vector3(7.0, 0.0, 0.0))
+	_add_box(parent, Vector3(46.8, 0.52, 1.9), Vector3(0.0, 12.05, -15.3), _mat_club_accent, Vector3(7.0, 0.0, 0.0))
 	for px_val in [-20.5, -6.8, 6.8, 20.5]:
-		_add_box(parent, Vector3(0.48, 11.8, 0.48), Vector3(px_val, 5.9, -25.4), _mat_steel)
+		_add_box(parent, Vector3(0.48, 12.5, 0.48), Vector3(px_val, 6.25, -26.4), _mat_steel)
 
 	# Upper West & East Decks + Roof Canopies
 	for side_sign in [-1.0, 1.0]:
-		_add_box(parent, Vector3(0.55, 0.75, 26.8), Vector3(side_sign * 26.2, 5.9, 0.0), _mat_concrete)
+		_add_box(parent, Vector3(0.6, 0.75, 27.0), Vector3(side_sign * 26.5, 6.3, 0.0), _mat_concrete)
 		_add_crowd_slope(
 			parent,
-			26.8,
-			5.0,
-			Vector3(side_sign * 28.4, 7.55, 0.0),
+			27.0,
+			5.4,
+			Vector3(side_sign * 28.72, 8.20, 0.0),
 			Vector3(35.0, -90.0 if side_sign > 0.0 else 90.0, 0.0),
-			Vector3(2.9, 0.72, 1.0)
+			Vector3(2.0, 1.0, 1.0)
 		)
-		_add_box(parent, Vector3(0.70, 9.8, 27.4), Vector3(side_sign * 30.6, 4.9, 0.0), _mat_club_dark)
-		_add_box(parent, Vector3(9.4, 0.44, 28.0), Vector3(side_sign * 25.4, 10.3, 0.0), _mat_white, Vector3(0.0, 0.0, -side_sign * 7.5))
-		_add_box(parent, Vector3(1.5, 0.48, 28.2), Vector3(side_sign * 20.8, 9.65, 0.0), _mat_club_accent, Vector3(0.0, 0.0, -side_sign * 7.5))
+		_add_box(parent, Vector3(0.75, 10.4, 27.6), Vector3(side_sign * 31.1, 5.2, 0.0), _mat_club_dark)
+		_add_box(parent, Vector3(9.6, 0.44, 28.2), Vector3(side_sign * 25.8, 11.0, 0.0), _mat_white, Vector3(0.0, 0.0, -side_sign * 7.5))
+		_add_box(parent, Vector3(1.5, 0.48, 28.4), Vector3(side_sign * 21.1, 10.35, 0.0), _mat_club_accent, Vector3(0.0, 0.0, -side_sign * 7.5))
 
 	# Glowing 3D Stadium Scoreboard Monolith on North-East Corner
 	var sb_root: Node3D = Node3D.new()
@@ -2173,6 +2187,10 @@ func get_subs_left() -> int:
 	return _subs_left
 
 
+func is_match_finished() -> bool:
+	return _finished
+
+
 func skip_to_fulltime() -> void:
 	if _finished or not _running:
 		return
@@ -2186,6 +2204,7 @@ func skip_to_fulltime() -> void:
 
 func stop_match() -> void:
 	_running = false
+	_finished = false
 	_hikari_timer = 0.0
 	_goal_zoom_timer = 0.0
 	if _ball_sparks != null:

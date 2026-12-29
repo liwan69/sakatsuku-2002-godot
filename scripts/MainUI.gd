@@ -238,6 +238,7 @@ var _lbl_hikari_sub: Label
 var _hikari_timer: float = 0.0
 var _m_speed_btns: Dictionary = {}
 var _btn_m_subs: Button
+var _btn_m_skip: Button
 var _subs_panel: PanelContainer
 var _subs_body: VBoxContainer
 var _sub_pick_starter_slot: int = -1
@@ -2723,15 +2724,19 @@ func _build_match_layer() -> void:
 	_btn_m_subs.pressed.connect(_toggle_subs_panel)
 	act_hb.add_child(_btn_m_subs)
 
-	var btn_skip: Button = Button.new()
-	btn_skip.text = "結果へ"
-	_style_link_button(btn_skip, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 13)
-	btn_skip.pressed.connect(func() -> void:
+	_btn_m_skip = Button.new()
+	_btn_m_skip.text = "結果へ"
+	_style_link_button(_btn_m_skip, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 13)
+	_btn_m_skip.pressed.connect(func() -> void:
+		if not _in_match or (world_3d != null and world_3d.is_match_finished()):
+			_play_sfx("click")
+			_return_from_match_to_office()
+			return
 		_play_sfx("whistle")
 		if world_3d != null:
 			world_3d.skip_to_fulltime()
 	)
-	act_hb.add_child(btn_skip)
+	act_hb.add_child(_btn_m_skip)
 
 	_subs_panel = PanelContainer.new()
 	_subs_panel.anchor_left = 0.56
@@ -2762,6 +2767,10 @@ func _launch_live_match_from_prematch() -> void:
 	_subs_panel.visible = false
 	_goal_banner.visible = false
 	_hikari_banner.visible = false
+	if _hikari_vignette != null:
+		_hikari_vignette.visible = false
+	if _btn_m_skip != null:
+		_btn_m_skip.text = "結果へ"
 
 	_hide_all_layers()
 	_match_layer.visible = true
@@ -2786,6 +2795,7 @@ func _launch_live_match_from_prematch() -> void:
 
 	_update_match_speed_buttons(1)
 	if world_3d != null:
+		world_3d.set_speed(1)
 		world_3d.start_match(state, _current_fixture)
 
 
@@ -2811,6 +2821,10 @@ func _update_match_speed_buttons(spd: int) -> void:
 
 
 func _toggle_subs_panel() -> void:
+	if not _in_match or (world_3d != null and world_3d.is_match_finished()):
+		_subs_panel.visible = false
+		_return_from_match_to_office()
+		return
 	_play_sfx("click")
 	_subs_panel.visible = not _subs_panel.visible
 	if _subs_panel.visible:
@@ -2824,7 +2838,20 @@ func _rebuild_subs_panel() -> void:
 		return
 	var left_cnt: int = world_3d.get_subs_left()
 	_btn_m_subs.text = "交代(%d)" % left_cnt
-	_subs_body.add_child(_make_label("選手交代 (餘 %d 名額)" % left_cnt, 14, COL_GOLD))
+	var sh_hb: HBoxContainer = HBoxContainer.new()
+	sh_hb.add_theme_constant_override("separation", 6)
+	_subs_body.add_child(sh_hb)
+	var sh_l: Label = _make_label("選手交代 (餘 %d 名額)" % left_cnt, 14, COL_GOLD)
+	sh_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sh_hb.add_child(sh_l)
+	var b_cls: Button = Button.new()
+	b_cls.text = "關閉"
+	_style_link_button(b_cls, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 12)
+	b_cls.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_subs_panel.visible = false
+	)
+	sh_hb.add_child(b_cls)
 	if left_cnt <= 0:
 		_subs_body.add_child(_make_label("換人名額已用完。", 13, Color.WHITE))
 		return
@@ -2932,6 +2959,11 @@ func _on_match_finished(summary: Dictionary) -> void:
 	_in_match = false
 	_subs_panel.visible = false
 	_goal_banner.visible = false
+	_hikari_banner.visible = false
+	if _hikari_vignette != null:
+		_hikari_vignette.visible = false
+	if _btn_m_skip != null:
+		_btn_m_skip.text = "返回社長室"
 	var my_g: int = int(summary.get("my_goals", 0))
 	var op_g: int = int(summary.get("opp_goals", 0))
 	var att: int = int(summary.get("attendance", mini(state.get_stadium_capacity(), state.fans)))
@@ -2945,6 +2977,14 @@ func _on_match_finished(summary: Dictionary) -> void:
 		summary.get("starters_used", []) as Array
 	)
 	_open_post_match_modal(my_g, op_g, att, res)
+
+
+func _return_from_match_to_office() -> void:
+	_in_match = false
+	_close_modal()
+	if world_3d != null:
+		world_3d.stop_match()
+	_enter_office_screen()
 
 
 # ==============================================================================
@@ -3172,7 +3212,14 @@ func _open_study_picker_modal(dest_id: String, dest_name: String) -> void:
 
 
 func _open_post_match_modal(my_g: int, op_g: int, att: int, res: Dictionary) -> void:
-	var vb: VBoxContainer = _open_modal("★ 試合結果 — %s" % String(res.get("verdict", "完場")), 540, 410)
+	var vb: VBoxContainer = _open_modal(
+		"★ 試合結果 — %s" % String(res.get("verdict", "完場")),
+		580.0,
+		430.0,
+		_return_from_match_to_office,
+		"★ 返回球會社長室 (Office)",
+		_return_from_match_to_office
+	)
 	vb.add_child(_make_label("%s  %d - %d  %s" % [state.club_name, my_g, op_g, String(_current_fixture.get("opp_name", "對手"))], 26, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3))
 	var lines: Array[String] = [
 		"入場觀眾：%d 人" % att,
@@ -3185,22 +3232,9 @@ func _open_post_match_modal(my_g: int, op_g: int, att: int, res: Dictionary) -> 
 		lines.append("▲ 成長：" + String(gn))
 	for inote: Variant in res.get("injury_notes", []) as Array:
 		lines.append("▼ 傷情：" + String(inote))
-	var l: Label = _make_label("\n".join(lines), 14, Color.WHITE)
+	var l: Label = _make_label("\n".join(lines), 15, Color.WHITE)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(l)
-
-	var btn_ok: Button = Button.new()
-	btn_ok.text = "返回球會社長室 (Office)"
-	btn_ok.custom_minimum_size = Vector2(0, 44)
-	_style_link_button(btn_ok, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15)
-	btn_ok.pressed.connect(func() -> void:
-		_play_sfx("click")
-		_close_modal()
-		if world_3d != null:
-			world_3d.stop_match()
-		_enter_office_screen()
-	)
-	vb.add_child(btn_ok)
 
 
 func _open_year_end_modal(summary: Dictionary) -> void:
@@ -3308,7 +3342,14 @@ func _build_modal_and_toast() -> void:
 	_toast_panel.add_child(_toast_label)
 
 
-func _open_modal(title_text: String, w: float = 540.0, h: float = 410.0) -> VBoxContainer:
+func _open_modal(
+	title_text: String,
+	w: float = 540.0,
+	h: float = 410.0,
+	on_close_cb: Callable = Callable(),
+	footer_btn_text: String = "",
+	footer_cb: Callable = Callable()
+) -> VBoxContainer:
 	_clear_container(_modal_layer)
 	_modal_layer.visible = true
 	var mw: float = minf(w, 840.0)
@@ -3345,7 +3386,10 @@ func _open_modal(title_text: String, w: float = 540.0, h: float = 410.0) -> VBox
 	_style_link_button(bx, COL_OFFICE_DARK, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 12)
 	bx.pressed.connect(func() -> void:
 		_play_sfx("click")
-		_close_modal()
+		if on_close_cb.is_valid():
+			on_close_cb.call()
+		else:
+			_close_modal()
 	)
 	hhb.add_child(bx)
 
@@ -3365,6 +3409,27 @@ func _open_modal(title_text: String, w: float = 540.0, h: float = 410.0) -> VBox
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
 	pad.add_child(body)
+
+	if footer_btn_text != "":
+		var fpad: MarginContainer = MarginContainer.new()
+		fpad.add_theme_constant_override("margin_left", 14)
+		fpad.add_theme_constant_override("margin_right", 14)
+		fpad.add_theme_constant_override("margin_top", 6)
+		fpad.add_theme_constant_override("margin_bottom", 12)
+		ovb.add_child(fpad)
+		var fbtn: Button = Button.new()
+		fbtn.text = footer_btn_text
+		fbtn.custom_minimum_size = Vector2(0, 48)
+		_style_tex_button(fbtn, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 16)
+		fbtn.pressed.connect(func() -> void:
+			_play_sfx("click")
+			if footer_cb.is_valid():
+				footer_cb.call()
+			else:
+				_close_modal()
+		)
+		fpad.add_child(fbtn)
+
 	SegaUIAnim.fade_slide_control(win, 0.0, 0.90, 0.22)
 	return body
 
