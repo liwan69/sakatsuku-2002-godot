@@ -21,16 +21,19 @@ signal match_finished(summary: Dictionary)
 signal carrier_changed(pos_code: String, jersey_num: int, player_name: String, is_mine: bool)
 signal highlight_state_changed(active: bool, pattern_name: String, detail_text: String)
 
-# 12 種立體 3D 進攻與入波套路 (節錄精彩鏡頭專用)
+# 15 種立體 3D 精彩鏡頭套路 (12 種多段組織進攻/入波方式 + 3 種防守關鍵化解；依真實賽事權重抽樣，減少罰球泛濫！)
 const ATTACK_PATTERNS: Array = [
 	{
 		"id": "through_ball",
 		"name": "直塞單刀推射",
 		"tag": "直塞單刀",
-		"setup_txt": "%s 中路觀察隊友走位，突然送出致命直塞撕開防線！",
-		"shot_txt": "%s 反越位單刀直入禁區，冷靜推射遠柱！！",
+		"weight": 12,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 接應中場組織後觀察跑位，送出致命直線劏穿防線！",
+		"shot_txt": "%s 反越位單刀殺入禁區，推射遠柱！！",
 		"goal_txt": "冷靜致命！%s 單刀推射死角入網！！",
-		"bonus": 5.0,
+		"bonus": 2.0,
 		"shot_spd": 19.5,
 		"loft": 1.4,
 		"curve_z": 0.0,
@@ -39,132 +42,210 @@ const ATTACK_PATTERNS: Array = [
 		"id": "wing_cross_header",
 		"name": "邊路下底傳中頭槌",
 		"tag": "邊路傳中",
-		"setup_txt": "%s 沿邊路高速爆破落底，右腳起高波傳入禁區！",
-		"shot_txt": "%s 禁區內高高躍起，泰山壓頂式頭槌攻門！！",
-		"goal_txt": "霸王頭槌！%s 門前力壓後衛頂入網頂！！",
-		"bonus": 4.0,
+		"weight": 12,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 接應分邊沿右路高速推進落底，起腳傳中斬入小禁區！",
+		"shot_txt": "%s 禁區內高高躍起，泰山壓頂頭槌攻門！！",
+		"goal_txt": "霸王頭槌！%s 門前力壓中堅頂入網頂！！",
+		"bonus": 1.5,
 		"shot_spd": 17.8,
 		"loft": 2.4,
 		"curve_z": 1.6,
 	},
 	{
-		"id": "long_range_screamer",
-		"name": "禁區外重砲遠射",
-		"tag": "禁區重砲",
-		"setup_txt": "%s 於禁區頂接應回敲，面前空出起腳空間！",
-		"shot_txt": "%s 30 碼外拉弓勁射！皮球似出膛砲彈直飛上角！！",
-		"goal_txt": "世界波！！%s 禁區外超遠重砲轟破十指關！！",
-		"bonus": 3.0,
-		"shot_spd": 24.5,
-		"loft": 4.4,
-		"curve_z": -1.4,
-	},
-	{
-		"id": "free_kick_curve",
-		"name": "弧線罰球彎入死角",
-		"tag": "黃金罰球",
-		"setup_txt": "禁區前沿獲得絕佳罰球！對方排出三人人牆，%s 深呼吸助跑…",
-		"shot_txt": "%s 內腳背兜出一記美妙香蕉弧線，繞過人牆急墜龍門！！",
-		"goal_txt": "完美圓月彎刀！%s 罰球直掛死角，門將毫無反應！！",
-		"bonus": 6.5,
-		"shot_spd": 18.8,
-		"loft": 4.9,
-		"curve_z": 5.8,
-	},
-	{
-		"id": "corner_header",
-		"name": "角球前柱衝頂",
-		"tag": "角球攻勢",
-		"setup_txt": "右路角球機會！%s 舉手示意戰術暗號，開出強烈內旋高球！",
-		"shot_txt": "%s 如箭在弦衝搶前柱，狠狠甩頭攻門！！",
-		"goal_txt": "精準角球戰術！%s 前柱衝頂破網，全場沸騰！！",
-		"bonus": 4.5,
-		"shot_spd": 17.5,
-		"loft": 2.1,
-		"curve_z": 2.2,
-	},
-	{
-		"id": "counter_attack",
-		"name": "高速防反長傳突擊",
-		"tag": "閃電防反",
-		"setup_txt": "%s 後場斷波即刻大腳長傳打身後，閃電反擊正式啟動！",
-		"shot_txt": "%s 全速狂奔甩開回防中堅，禁區角迎球怒射！！",
-		"goal_txt": "教科書式反擊！%s 高速推進一箭穿心！！",
-		"bonus": 5.5,
-		"shot_spd": 21.0,
-		"loft": 2.6,
-		"curve_z": 0.6,
-	},
-	{
-		"id": "dribble_chip",
-		"name": "禁區內連過兩人挑射",
-		"tag": "連過挑射",
-		"setup_txt": "%s 連續插花假動作扭過兩名防守球員殺入禁區！！",
-		"shot_txt": "門將衝出封位！%s 腳尖靈巧挑出一記彩虹吊射！！",
-		"goal_txt": "藝術級入球！%s 輕巧挑射笠過門將緩緩墜入網窩！！",
-		"bonus": 5.0,
-		"shot_spd": 13.8,
-		"loft": 6.6,
-		"curve_z": 0.4,
-	},
-	{
 		"id": "one_two_tiki_taka",
 		"name": "撞牆二過一滲透",
 		"tag": "二過一滲透",
-		"setup_txt": "%s 同隊友打出流暢撞牆二過一，輕鬆滲透對手腹地！",
+		"weight": 11,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 同前場拍檔連續撞牆二過一，層層推進撕開禁區防線！",
 		"shot_txt": "%s 接應回撞不停球第一時間推射近柱！！",
 		"goal_txt": "行雲流水！%s 二過一默契配合敲開大門！！",
-		"bonus": 6.0,
+		"bonus": 2.5,
 		"shot_spd": 19.2,
 		"loft": 1.6,
 		"curve_z": -0.8,
 	},
 	{
-		"id": "bicycle_volley",
-		"name": "側身倒掛金鉤",
-		"tag": "倒掛金鉤",
-		"setup_txt": "%s 挑傳禁區中央，高空球落點恰到好處！",
-		"shot_txt": "%s 背對龍門騰空躍起！驚天側身倒掛金鉤凌空抽射！！",
-		"goal_txt": "年度最佳入球誕生！！%s 倒掛金鉤飛入網窩！！",
-		"bonus": 4.5,
-		"shot_spd": 22.0,
-		"loft": 3.5,
-		"curve_z": 1.2,
-	},
-	{
 		"id": "cutback_finish",
 		"name": "底線倒三角回傳推射",
 		"tag": "倒三角回敲",
-		"setup_txt": "%s 殺到底線吸引兩名守衛，冷靜倒三角回傳十二碼點！",
-		"shot_txt": "%s 後上無人看管，迎球勁射龍門右下角！！",
+		"weight": 10,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 配合推進殺到底線吸引兩名守衛，冷靜倒三角回傳十二碼點！",
+		"shot_txt": "%s 後上無人看管，迎球勁射龍門下角！！",
 		"goal_txt": "經典倒三角配合！%s 輕鬆推射建功！！",
-		"bonus": 6.0,
-		"shot_spd": 20.2,
+		"bonus": 2.5,
+		"shot_spd": 20.0,
 		"loft": 1.5,
 		"curve_z": -0.5,
 	},
 	{
-		"id": "penalty_kick",
-		"name": "十二碼極刑操刀",
-		"tag": "十二碼極刑",
-		"setup_txt": "球證直指十二碼點！禁區內被踢跌博得極刑，%s 親自操刀！",
-		"shot_txt": "%s 騙過門將重心，大力轟向龍門死角！！",
-		"goal_txt": "十二碼一蹴而就！%s 頂住壓力穩穩射入！！",
-		"bonus": 11.5,
-		"shot_spd": 22.5,
-		"loft": 2.2,
-		"curve_z": 0.0,
+		"id": "counter_attack",
+		"name": "高速防反長傳突擊",
+		"tag": "閃電防反",
+		"weight": 10,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 後場搶斷後迅速斜長傳策動反擊，前線三箭頭全速推進！",
+		"shot_txt": "%s 甩開回防中堅殺到禁區角，迎球抽射！！",
+		"goal_txt": "教科書式反擊！%s 高速推進一箭穿心！！",
+		"bonus": 2.0,
+		"shot_spd": 20.8,
+		"loft": 2.4,
+		"curve_z": 0.6,
+	},
+	{
+		"id": "long_range_screamer",
+		"name": "禁區外重砲遠射",
+		"tag": "禁區重砲",
+		"weight": 8,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 接應中場橫敲調整步點，於禁區弧頂空出起腳角度！",
+		"shot_txt": "%s 30 碼外拉弓勁射！皮球似出膛砲彈直飛上角！！",
+		"goal_txt": "世界波！！%s 禁區外超遠重砲轟破十指關！！",
+		"bonus": -1.5,
+		"shot_spd": 24.0,
+		"loft": 4.2,
+		"curve_z": -1.4,
+	},
+	{
+		"id": "dribble_chip",
+		"name": "禁區內連過兩人挑射",
+		"tag": "連過挑射",
+		"weight": 6,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 接球後連續假動作變向，連過兩名守衛強行殺入禁區！",
+		"shot_txt": "門將衝出封位！%s 腳尖靈巧挑出一記彩虹吊射！！",
+		"goal_txt": "藝術級入球！%s 輕巧挑射笠過門將緩緩墜入網窩！！",
+		"bonus": 1.5,
+		"shot_spd": 13.8,
+		"loft": 6.4,
+		"curve_z": 0.4,
 	},
 	{
 		"id": "rebound_tap_in",
 		"name": "門前補射撿漏",
 		"tag": "門前補射",
-		"setup_txt": "%s 禁區邊勁射被門將撲出不遠，皮球喺門前彈出！！",
-		"shot_txt": "%s 門前嗅覺靈敏，快步衝前飛鏟補射空門！！",
+		"weight": 6,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 接應配合禁區邊重砲轟門，門將單手撲出不遠！",
+		"shot_txt": "%s 門前嗅覺靈敏，搶點衝前補射！！",
 		"goal_txt": "門前殺手本色！%s 機警補射將皮球送入網底！！",
-		"bonus": 7.5,
+		"bonus": 3.0,
 		"shot_spd": 18.0,
 		"loft": 1.1,
+		"curve_z": 0.0,
+	},
+	{
+		"id": "bicycle_volley",
+		"name": "側身倒掛金鉤",
+		"tag": "倒掛金鉤",
+		"weight": 5,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "%s 邊路拉出空間挑傳禁區中央，高空球落點極佳！",
+		"shot_txt": "%s 背對龍門騰空躍起！側身倒掛金鉤凌空抽射！！",
+		"goal_txt": "年度最佳入球誕生！！%s 倒掛金鉤飛入網窩！！",
+		"bonus": 0.5,
+		"shot_spd": 21.5,
+		"loft": 3.5,
+		"curve_z": 1.2,
+	},
+	{
+		"id": "corner_header",
+		"name": "角球前柱衝頂",
+		"tag": "角球攻勢",
+		"weight": 6,
+		"is_defensive": false,
+		"is_set_piece": true,
+		"setup_txt": "右路角球機會！禁區內人頭湧湧，%s 開出強烈內旋高球！",
+		"shot_txt": "%s 擺脫盯防衝搶前柱，狠狠甩頭攻門！！",
+		"goal_txt": "精準角球戰術！%s 前柱衝頂破網，全場沸騰！！",
+		"bonus": 1.0,
+		"shot_spd": 17.5,
+		"loft": 2.1,
+		"curve_z": 2.2,
+	},
+	{
+		"id": "free_kick_curve",
+		"name": "弧線罰球彎入死角",
+		"tag": "黃金罰球",
+		"weight": 3,
+		"is_defensive": false,
+		"is_set_piece": true,
+		"setup_txt": "禁區前沿獲得珍貴罰球！對方排出三人人牆，%s 深呼吸助跑…",
+		"shot_txt": "%s 內腳背兜出一記香蕉弧線，繞過人牆急墜龍門！！",
+		"goal_txt": "完美圓月彎刀！%s 罰球直掛死角，門將望門興嘆！！",
+		"bonus": 0.5,
+		"shot_spd": 18.8,
+		"loft": 4.9,
+		"curve_z": 5.8,
+	},
+	{
+		"id": "penalty_kick",
+		"name": "十二碼極刑操刀",
+		"tag": "十二碼極刑",
+		"weight": 2,
+		"is_defensive": false,
+		"is_set_piece": true,
+		"setup_txt": "球證直指十二碼點！禁區內犯規博得極刑，%s 親自操刀！",
+		"shot_txt": "%s 瞄準龍門角落大力轟出十二碼！！",
+		"goal_txt": "十二碼一蹴而就！%s 頂住壓力穩穩射入！！",
+		"bonus": 7.5,
+		"shot_spd": 22.5,
+		"loft": 2.2,
+		"curve_z": 0.0,
+	},
+	{
+		"id": "sliding_tackle_block",
+		"name": "關鍵飛鏟截擊",
+		"tag": "精彩防守",
+		"weight": 7,
+		"is_defensive": true,
+		"is_set_piece": false,
+		"setup_txt": "對手前場連續配合殺到禁區邊！危機一觸即發，%s 高速回追補位！",
+		"shot_txt": "絕命飛鏟！！%s 於對手起腳前一剎精準鏟走皮球化解險情！！",
+		"goal_txt": "世界級防守！%s 飛鏟成功，全場響起雷動掌聲！！",
+		"bonus": 0.0,
+		"shot_spd": 14.0,
+		"loft": 1.2,
+		"curve_z": 0.0,
+	},
+	{
+		"id": "midfield_intercept_stop",
+		"name": "預判攔截化解殺機",
+		"tag": "鐵壁攔截",
+		"weight": 6,
+		"is_defensive": true,
+		"is_set_piece": false,
+		"setup_txt": "對手於中前場組織滲透準備直塞單刀！%s 緊盯傳球路線伺機而動！",
+		"shot_txt": "神級預判！！%s 一個箭步殺出直接斷走對手致命直線！！",
+		"goal_txt": "銅牆鐵壁！%s 精準攔截穩住局勢，即刻策動反擊！！",
+		"bonus": 0.0,
+		"shot_spd": 13.0,
+		"loft": 0.8,
+		"curve_z": 0.0,
+	},
+	{
+		"id": "goal_line_clearance",
+		"name": "門線護空門解圍",
+		"tag": "門線救險",
+		"weight": 5,
+		"is_defensive": true,
+		"is_set_piece": false,
+		"setup_txt": "門將已失位！對手近距離攻門滾向白界線，%s 拼命飛奔回門線！",
+		"shot_txt": "千鈞一髮！！%s 喺白界線前飛身大腳解圍，硬生生救回一球！！",
+		"goal_txt": "價值連城嘅門線解圍！%s 成為防線英雄！！",
+		"bonus": 0.0,
+		"shot_spd": 17.5,
+		"loft": 5.2,
 		"curve_z": 0.0,
 	},
 ]
@@ -361,18 +442,27 @@ var _decision_cd: float = 0.0
 var _commentary_cd: float = 0.0
 var _hikari_cd: float = 6.0
 
-# Highlight-Reel Match State Machine (v5.2: 節錄精彩鏡頭 + 12 種立體 3D 進攻方式)
+# Highlight-Reel Match State Machine (v5.3: 11v11 全隊動態跑位 + 多段組織傳導 + 12 進攻/3 防守套路 + 真實撲救/中柱/封堵)
 var _hl_mode: String = "fast_forward"  # "fast_forward" | "highlight" | "aftermath"
 var _hl_schedule: Array[float] = []
 var _hl_index: int = 0
 var _hl_used_patterns: Array[String] = []
 var _hl_cur: Dictionary = {}  # Active choreographed highlight descriptor
-var _hl_stage: int = 0        # 0=setup, 1=buildup/pass, 2=shot_flight, 3=rebound_followup
+var _hl_stage: int = 0        # 0=buildup_chain, 1=final_delivery, 2=shot_flight, 3=rebound_followup, 4=defensive_climax
 var _hl_stage_timer: float = 0.0
 var _hl_aftermath_timer: float = 0.0
 var _hl_ball_curve_z: float = 0.0
 var _hl_rebound_pending: bool = false
 var _hl_hikari_count: int = 0
+var _hl_buildup_steps: Array = []   # Array of {from_idx, to_idx, to_pos, hold_t, flight_t, loft, text}
+var _hl_buildup_idx: int = 0
+var _hl_pass_flying: bool = false
+var _hl_pass_timer: float = 0.0
+var _hl_set_piece_used: bool = false
+var _hl_saves_count: int = 0
+var _hl_def_highlights_count: int = 0
+var _hl_woodwork_count: int = 0
+var _hl_shot_block_checked: bool = false
 
 # Match Camera & VFX State
 var _hikari_timer: float = 0.0
@@ -2305,6 +2395,15 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 	_hl_ball_curve_z = 0.0
 	_hl_rebound_pending = false
 	_hl_hikari_count = 0
+	_hl_buildup_steps.clear()
+	_hl_buildup_idx = 0
+	_hl_pass_flying = false
+	_hl_pass_timer = 0.0
+	_hl_set_piece_used = false
+	_hl_saves_count = 0
+	_hl_def_highlights_count = 0
+	_hl_woodwork_count = 0
+	_hl_shot_block_checked = false
 
 	_running = true
 	_finished = false
@@ -2321,19 +2420,20 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 
 func _build_highlight_schedule() -> void:
 	_hl_schedule.clear()
-	# 每場節錄 6~7 個高張力精彩鏡頭（上半場 3 個、下半場 3~4 個，約 25~35 秒睇晒全場精華！）
+	# 每場節錄 7~8 個攻防焦點鏡頭（包含多段組織進攻、門將神撲、中柱及防守關鍵攔截！）
 	var first_half: Array[float] = [
-		float(_rng.randi_range(8, 14)),
-		float(_rng.randi_range(21, 28)),
-		float(_rng.randi_range(35, 42)),
+		float(_rng.randi_range(7, 12)),
+		float(_rng.randi_range(18, 24)),
+		float(_rng.randi_range(29, 34)),
+		float(_rng.randi_range(38, 43)),
 	]
 	var second_half: Array[float] = [
-		float(_rng.randi_range(50, 56)),
-		float(_rng.randi_range(62, 69)),
-		float(_rng.randi_range(75, 81)),
+		float(_rng.randi_range(49, 55)),
+		float(_rng.randi_range(61, 67)),
+		float(_rng.randi_range(73, 79)),
 	]
-	if _mentality == "attack" or _rng.randf() < 0.65:
-		second_half.append(float(_rng.randi_range(84, 88)))
+	if _mentality == "attack" or _rng.randf() < 0.72:
+		second_half.append(float(_rng.randi_range(83, 88)))
 	for m: float in first_half:
 		_hl_schedule.append(m)
 	for m: float in second_half:
@@ -2346,6 +2446,16 @@ func get_highlight_patterns_used() -> Array[String]:
 
 func get_hikari_trigger_count() -> int:
 	return _hl_hikari_count
+
+
+func get_match_highlight_stats() -> Dictionary:
+	return {
+		"patterns": _hl_used_patterns.duplicate(),
+		"saves": _hl_saves_count,
+		"def_stops": _hl_def_highlights_count,
+		"woodwork": _hl_woodwork_count,
+		"hikari": _hl_hikari_count,
+	}
 
 
 func set_speed(spd: int) -> void:
@@ -2740,24 +2850,50 @@ func _pick_highlight_team() -> int:
 
 func _pick_unique_pattern() -> Dictionary:
 	var pool: Array[Dictionary] = []
+	var weights: Array[int] = []
+	var total_w: int = 0
 	for item: Variant in ATTACK_PATTERNS:
 		var pd: Dictionary = item as Dictionary
-		if not _hl_used_patterns.has(String(pd["id"])):
-			pool.append(pd)
+		var pid: String = String(pd["id"])
+		if _hl_used_patterns.has(pid):
+			continue
+		# 每場最多只出現 1 次直接罰球或十二碼，避免罰球泛濫！
+		if _hl_set_piece_used and (pid == "free_kick_curve" or pid == "penalty_kick"):
+			continue
+		var w: int = int(pd.get("weight", 6))
+		if bool(pd.get("is_defensive", false)) and _mentality == "defend":
+			w += 5
+		pool.append(pd)
+		weights.append(w)
+		total_w += w
 	if pool.is_empty():
 		for item: Variant in ATTACK_PATTERNS:
-			pool.append(item as Dictionary)
-	var chosen: Dictionary = pool[_rng.randi_range(0, pool.size() - 1)]
-	_hl_used_patterns.append(String(chosen["id"]))
+			var pd: Dictionary = item as Dictionary
+			if not bool(pd.get("is_set_piece", false)):
+				pool.append(pd)
+				weights.append(int(pd.get("weight", 6)))
+				total_w += int(pd.get("weight", 6))
+	var roll: int = _rng.randi_range(1, maxi(1, total_w))
+	var acc: int = 0
+	var chosen: Dictionary = pool[0]
+	for i: int in range(pool.size()):
+		acc += weights[i]
+		if roll <= acc:
+			chosen = pool[i]
+			break
+	var chosen_id: String = String(chosen["id"])
+	_hl_used_patterns.append(chosen_id)
+	if chosen_id == "free_kick_curve" or chosen_id == "penalty_kick":
+		_hl_set_piece_used = true
 	return chosen
 
 
-func _pick_role_agent(team: int, preferred_roles: Array[String], exclude_idx: int = -1) -> int:
+func _pick_role_agent(team: int, preferred_roles: Array, exclude_list: Array = []) -> int:
 	var base_i: int = 0 if team == 0 else 11
 	var cands: Array[int] = []
 	for s: int in range(1, 11):
 		var idx: int = base_i + s
-		if idx == exclude_idx or idx >= _agents.size():
+		if exclude_list.has(idx) or idx >= _agents.size():
 			continue
 		var a: Dictionary = _agents[idx] as Dictionary
 		var r: String = String(a.get("role", "MF"))
@@ -2765,21 +2901,27 @@ func _pick_role_agent(team: int, preferred_roles: Array[String], exclude_idx: in
 			cands.append(idx)
 	if not cands.is_empty():
 		return cands[_rng.randi_range(0, cands.size() - 1)]
-	var fallback: int = base_i + _rng.randi_range(5, 10)
-	if fallback == exclude_idx:
-		fallback = base_i + 8
-	return clampi(fallback, base_i + 1, base_i + 10)
+	for s: int in range(1, 11):
+		var idx: int = base_i + s
+		if not exclude_list.has(idx) and idx < _agents.size():
+			return idx
+	return clampi(base_i + 8, base_i + 1, base_i + 10)
 
 
 func _build_highlight_event() -> Dictionary:
-	var team: int = _pick_highlight_team()
 	var pat: Dictionary = _pick_unique_pattern()
 	var pat_id: String = String(pat["id"])
+	var is_def_hl: bool = bool(pat.get("is_defensive", false))
+	var team: int = _pick_highlight_team()
+	# 若抽中防守精彩鏡頭，偏好展示我方球會防線嘅英勇化解 (72% 我方防守 / 28% 對手精彩防守)
+	if is_def_hl:
+		team = 1 if _rng.randf() < 0.72 else 0
 	var flank: float = 1.0 if _rng.randf() < 0.5 else -1.0
 
+	var builder_idx: int = _pick_role_agent(team, ["DF", "MF"])
+	var playmaker_idx: int = _pick_role_agent(team, ["MF"], [builder_idx])
 	var creator_idx: int = -1
 	var shooter_idx: int = -1
-	var poacher_idx: int = -1
 
 	match pat_id:
 		"free_kick_curve":
@@ -2790,42 +2932,45 @@ func _build_highlight_event() -> Dictionary:
 			creator_idx = shooter_idx
 		"corner_header":
 			creator_idx = _pick_role_agent(team, ["MF", "DF"])
-			shooter_idx = _pick_role_agent(team, ["FW", "DF"], creator_idx)
+			shooter_idx = _pick_role_agent(team, ["FW", "DF"], [creator_idx])
 		"counter_attack":
-			creator_idx = _pick_role_agent(team, ["DF", "MF"])
-			shooter_idx = _pick_role_agent(team, ["FW", "MF"], creator_idx)
+			builder_idx = _pick_role_agent(team, ["DF"])
+			playmaker_idx = _pick_role_agent(team, ["MF"], [builder_idx])
+			creator_idx = _pick_role_agent(team, ["MF", "FW"], [builder_idx, playmaker_idx])
+			shooter_idx = _pick_role_agent(team, ["FW", "MF"], [builder_idx, playmaker_idx, creator_idx])
 		"dribble_chip":
-			shooter_idx = _pick_role_agent(team, ["FW", "MF"])
-			creator_idx = shooter_idx
+			creator_idx = _pick_role_agent(team, ["FW", "MF"], [builder_idx, playmaker_idx])
+			shooter_idx = creator_idx
 		"wing_cross_header", "cutback_finish":
-			creator_idx = _pick_role_agent(team, ["MF", "DF"])
-			shooter_idx = _pick_role_agent(team, ["FW", "MF"], creator_idx)
-		"rebound_tap_in":
-			creator_idx = _pick_role_agent(team, ["MF", "FW"])
-			shooter_idx = _pick_role_agent(team, ["FW", "MF"], creator_idx)
-			poacher_idx = shooter_idx
+			creator_idx = _pick_role_agent(team, ["MF", "DF"], [builder_idx, playmaker_idx])
+			shooter_idx = _pick_role_agent(team, ["FW", "MF"], [builder_idx, playmaker_idx, creator_idx])
 		_:
-			creator_idx = _pick_role_agent(team, ["MF", "FW"])
-			shooter_idx = _pick_role_agent(team, ["FW", "MF"], creator_idx)
+			creator_idx = _pick_role_agent(team, ["MF", "FW"], [builder_idx, playmaker_idx])
+			shooter_idx = _pick_role_agent(team, ["FW", "MF"], [builder_idx, playmaker_idx, creator_idx])
 
 	var def_team: int = 1 - team
-	var defender_idx: int = _pick_role_agent(def_team, ["DF", "MF"])
+	var defender_idx: int = _pick_role_agent(def_team, ["DF"] if pat_id != "midfield_intercept_stop" else ["MF", "DF"])
+	var presser_idx: int = _pick_role_agent(def_team, ["MF", "DF"], [defender_idx])
 	var gk_idx: int = 0 if def_team == 0 else 11
 
 	return {
 		"team": team,
 		"pat": pat,
 		"pat_id": pat_id,
+		"is_def_hl": is_def_hl,
 		"flank": flank,
+		"builder_idx": builder_idx,
+		"playmaker_idx": playmaker_idx,
 		"creator_idx": creator_idx,
 		"shooter_idx": shooter_idx,
-		"poacher_idx": poacher_idx,
 		"defender_idx": defender_idx,
+		"presser_idx": presser_idx,
 		"gk_idx": gk_idx,
 		"creator_start": Vector3.ZERO,
 		"shooter_target": Vector3.ZERO,
 		"hikari_used": false,
 		"skill_name": "",
+		"def_phase": 0,
 	}
 
 
@@ -2833,105 +2978,143 @@ func _start_next_highlight() -> void:
 	var hl: Dictionary = _build_highlight_event()
 	_hl_cur = hl
 	_hl_mode = "highlight"
-	_hl_stage = 0
-	_hl_stage_timer = 0.85
 	_hl_ball_curve_z = 0.0
 	_hl_rebound_pending = false
+	_hl_shot_block_checked = false
+	_hl_buildup_steps.clear()
+	_hl_buildup_idx = 0
+	_hl_pass_flying = false
+	_hl_pass_timer = 0.0
 
 	var team: int = int(hl["team"])
 	var dir: float = 1.0 if team == 0 else -1.0
 	var flank: float = float(hl["flank"])
 	var pat: Dictionary = hl["pat"] as Dictionary
 	var pat_id: String = String(hl["pat_id"])
+	var is_def_hl: bool = bool(hl["is_def_hl"])
+	var builder_idx: int = int(hl["builder_idx"])
+	var playmaker_idx: int = int(hl["playmaker_idx"])
 	var creator_idx: int = int(hl["creator_idx"])
 	var shooter_idx: int = int(hl["shooter_idx"])
 	var defender_idx: int = int(hl["defender_idx"])
+	var presser_idx: int = int(hl["presser_idx"])
 	var gk_idx: int = int(hl["gk_idx"])
 
-	# 重設 22 名球員到該進攻套路專屬嘅 3D 戰術站位！
+	# 全場 22 名球員置於自然中前場比賽陣型站位（之後每一幀全體 22 人都會動態跑位協防！）
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
 		var bp: Vector3 = a["base_pos"] as Vector3
 		var is_att: bool = (int(a["team"]) == team)
 		var slot: int = int(a["slot"])
 		if slot == 0:
-			var g_x: float = -14.5 if int(a["team"]) == 0 else 14.5
+			var g_x: float = -14.4 if int(a["team"]) == 0 else 14.4
 			a["pos"] = Vector3(g_x, 0.0, 0.0)
 		else:
-			var shift: float = dir * (4.2 if is_att else 3.2)
-			a["pos"] = Vector3(clampf(bp.x + shift, -13.2, 13.2), 0.0, clampf(bp.z * 0.85, -8.5, 8.5))
+			var shift: float = dir * (2.6 if is_att else 1.8)
+			if pat_id == "counter_attack":
+				shift = -dir * 2.2
+			a["pos"] = Vector3(clampf(bp.x + shift, -13.0, 13.0), 0.0, clampf(bp.z * 0.92, -8.8, 8.8))
 		a["vel"] = Vector3.ZERO
 		a["cooldown"] = 0.0
 
-	var c_pos: Vector3 = Vector3(dir * 2.5, 0.0, flank * 2.5)
-	var s_start: Vector3 = Vector3(dir * 7.8, 0.0, -flank * 1.6)
-	var s_target: Vector3 = Vector3(dir * 11.4, 0.0, -flank * 0.9)
-	var d_pos: Vector3 = Vector3(dir * 9.6, 0.0, -flank * 1.1)
+	var b_pos: Vector3 = Vector3(-dir * 1.4, 0.0, -flank * 3.2)
+	var pm_pos: Vector3 = Vector3(dir * 3.4, 0.0, flank * 2.4)
+	var c_pos: Vector3 = Vector3(dir * 6.8, 0.0, flank * 3.6)
+	var s_start: Vector3 = Vector3(dir * 7.6, 0.0, -flank * 1.8)
+	var s_target: Vector3 = Vector3(dir * 11.4, 0.0, -flank * 0.7)
+	var d_pos: Vector3 = Vector3(dir * 9.8, 0.0, -flank * 1.0)
+	var pr_pos: Vector3 = Vector3(dir * 2.2, 0.0, -flank * 1.8)
 
 	match pat_id:
 		"through_ball":
-			c_pos = Vector3(dir * 2.2, 0.0, flank * 1.8)
-			s_start = Vector3(dir * 6.8, 0.0, -flank * 1.2)
+			b_pos = Vector3(-dir * 1.2, 0.0, -flank * 2.8)
+			pm_pos = Vector3(dir * 2.8, 0.0, flank * 1.6)
+			c_pos = Vector3(dir * 5.2, 0.0, flank * 2.2)
+			s_start = Vector3(dir * 7.2, 0.0, -flank * 1.4)
 			s_target = Vector3(dir * 11.8, 0.0, -flank * 0.8)
-			d_pos = Vector3(dir * 8.4, 0.0, -flank * 0.4)
+			d_pos = Vector3(dir * 9.4, 0.0, -flank * 0.6)
 		"wing_cross_header":
-			c_pos = Vector3(dir * 11.6, 0.0, flank * 8.4)
-			s_start = Vector3(dir * 8.8, 0.0, -flank * 1.5)
+			b_pos = Vector3(-dir * 0.6, 0.0, -flank * 2.2)
+			pm_pos = Vector3(dir * 4.4, 0.0, flank * 2.8)
+			c_pos = Vector3(dir * 10.8, 0.0, flank * 8.2)
+			s_start = Vector3(dir * 7.8, 0.0, -flank * 1.6)
 			s_target = Vector3(dir * 12.2, 0.0, -flank * 0.4)
-			d_pos = Vector3(dir * 11.6, 0.0, -flank * 1.3)
+			d_pos = Vector3(dir * 11.4, 0.0, -flank * 1.1)
+		"one_two_tiki_taka":
+			b_pos = Vector3(-dir * 0.8, 0.0, flank * 2.8)
+			pm_pos = Vector3(dir * 3.8, 0.0, -flank * 1.4)
+			c_pos = Vector3(dir * 7.2, 0.0, flank * 2.0)
+			s_start = Vector3(dir * 8.4, 0.0, -flank * 1.2)
+			s_target = Vector3(dir * 11.4, 0.0, flank * 0.5)
+			d_pos = Vector3(dir * 9.6, 0.0, 0.0)
+		"cutback_finish":
+			b_pos = Vector3(dir * 0.6, 0.0, -flank * 2.4)
+			pm_pos = Vector3(dir * 6.4, 0.0, flank * 4.2)
+			c_pos = Vector3(dir * 13.6, 0.0, flank * 6.6)
+			s_start = Vector3(dir * 7.6, 0.0, -flank * 1.2)
+			s_target = Vector3(dir * 11.0, 0.0, -flank * 0.4)
+			d_pos = Vector3(dir * 12.4, 0.0, flank * 3.6)
+		"counter_attack":
+			b_pos = Vector3(-dir * 7.4, 0.0, flank * 2.2)
+			pm_pos = Vector3(-dir * 2.6, 0.0, -flank * 2.0)
+			c_pos = Vector3(dir * 3.2, 0.0, flank * 2.4)
+			s_start = Vector3(dir * 4.0, 0.0, -flank * 1.4)
+			s_target = Vector3(dir * 10.8, 0.0, -flank * 0.8)
+			d_pos = Vector3(dir * 6.2, 0.0, -flank * 0.3)
 		"long_range_screamer":
-			c_pos = Vector3(dir * 4.5, 0.0, flank * 3.8)
-			s_start = Vector3(dir * 5.8, 0.0, -flank * 0.8)
-			s_target = Vector3(dir * 6.6, 0.0, -flank * 0.5)
-			d_pos = Vector3(dir * 9.5, 0.0, -flank * 0.6)
+			b_pos = Vector3(-dir * 1.0, 0.0, flank * 3.4)
+			pm_pos = Vector3(dir * 3.4, 0.0, -flank * 2.4)
+			c_pos = Vector3(dir * 6.8, 0.0, flank * 3.4)
+			s_start = Vector3(dir * 5.6, 0.0, -flank * 0.9)
+			s_target = Vector3(dir * 6.8, 0.0, -flank * 0.4)
+			d_pos = Vector3(dir * 9.8, 0.0, -flank * 0.5)
+		"dribble_chip":
+			b_pos = Vector3(-dir * 1.2, 0.0, -flank * 2.4)
+			pm_pos = Vector3(dir * 2.8, 0.0, flank * 2.2)
+			c_pos = Vector3(dir * 6.2, 0.0, flank * 1.8)
+			s_start = c_pos
+			s_target = Vector3(dir * 11.4, 0.0, flank * 0.3)
+			d_pos = Vector3(dir * 9.2, 0.0, flank * 0.9)
+		"rebound_tap_in":
+			b_pos = Vector3(-dir * 0.6, 0.0, -flank * 3.0)
+			pm_pos = Vector3(dir * 4.2, 0.0, flank * 2.2)
+			c_pos = Vector3(dir * 8.2, 0.0, flank * 1.8)
+			s_start = Vector3(dir * 10.2, 0.0, -flank * 2.4)
+			s_target = Vector3(dir * 12.6, 0.0, -flank * 0.6)
+			d_pos = Vector3(dir * 11.4, 0.0, flank * 0.9)
+		"bicycle_volley":
+			b_pos = Vector3(-dir * 0.8, 0.0, -flank * 2.8)
+			pm_pos = Vector3(dir * 4.4, 0.0, flank * 3.2)
+			c_pos = Vector3(dir * 8.2, 0.0, flank * 6.8)
+			s_start = Vector3(dir * 9.6, 0.0, -flank * 0.9)
+			s_target = Vector3(dir * 11.5, 0.0, 0.0)
+			d_pos = Vector3(dir * 11.4, 0.0, -flank * 1.5)
 		"free_kick_curve":
 			c_pos = Vector3(dir * 7.2, 0.0, flank * 2.8)
+			b_pos = c_pos
+			pm_pos = c_pos
 			s_start = c_pos
 			s_target = c_pos
 			d_pos = Vector3(dir * 10.6, 0.0, flank * 1.6)
-			# 排出一字排開 3 人人牆！
 			var def_base: int = 11 if team == 0 else 0
 			for w: int in range(3):
 				var w_idx: int = def_base + 2 + w
 				if w_idx < _agents.size():
 					(_agents[w_idx] as Dictionary)["pos"] = Vector3(dir * 10.5, 0.0, flank * 1.6 + float(w - 1) * 0.82)
-			_hl_stage_timer = 0.95
 		"corner_header":
 			c_pos = Vector3(dir * 15.0, 0.0, flank * 9.0)
-			s_start = Vector3(dir * 10.2, 0.0, -flank * 1.8)
-			s_target = Vector3(dir * 12.6, 0.0, flank * 0.5)
-			d_pos = Vector3(dir * 12.3, 0.0, -flank * 0.6)
-		"counter_attack":
-			c_pos = Vector3(-dir * 5.8, 0.0, flank * 2.6)
-			s_start = Vector3(dir * 2.2, 0.0, -flank * 1.4)
-			s_target = Vector3(dir * 10.6, 0.0, -flank * 0.9)
-			d_pos = Vector3(dir * 4.5, 0.0, -flank * 0.4)
-		"dribble_chip":
-			c_pos = Vector3(dir * 5.6, 0.0, flank * 2.2)
-			s_start = c_pos
-			s_target = Vector3(dir * 11.4, 0.0, flank * 0.4)
-			d_pos = Vector3(dir * 8.6, 0.0, flank * 1.2)
-		"one_two_tiki_taka":
-			c_pos = Vector3(dir * 5.4, 0.0, flank * 2.4)
-			s_start = Vector3(dir * 7.6, 0.0, -flank * 1.2)
-			s_target = Vector3(dir * 11.2, 0.0, flank * 0.6)
-			d_pos = Vector3(dir * 9.0, 0.0, 0.0)
-		"bicycle_volley":
-			c_pos = Vector3(dir * 7.4, 0.0, flank * 6.8)
-			s_start = Vector3(dir * 10.0, 0.0, -flank * 0.8)
-			s_target = Vector3(dir * 11.6, 0.0, 0.0)
-			d_pos = Vector3(dir * 11.2, 0.0, -flank * 1.6)
-		"cutback_finish":
-			c_pos = Vector3(dir * 14.0, 0.0, flank * 6.8)
-			s_start = Vector3(dir * 8.4, 0.0, -flank * 0.9)
-			s_target = Vector3(dir * 11.2, 0.0, -flank * 0.4)
-			d_pos = Vector3(dir * 12.6, 0.0, flank * 3.8)
+			b_pos = c_pos
+			pm_pos = c_pos
+			s_start = Vector3(dir * 9.8, 0.0, -flank * 1.8)
+			s_target = Vector3(dir * 12.5, 0.0, flank * 0.4)
+			d_pos = Vector3(dir * 12.2, 0.0, -flank * 0.5)
 		"penalty_kick":
 			c_pos = Vector3(dir * 10.8, 0.0, 0.0)
+			b_pos = c_pos
+			pm_pos = c_pos
 			s_start = c_pos
 			s_target = c_pos
 			d_pos = Vector3(dir * 6.4, 0.0, 3.2)
-			# 全場其餘球員退守禁區外等待十二碼！
 			for i in range(_agents.size()):
 				if i == shooter_idx or i == gk_idx:
 					continue
@@ -2939,14 +3122,34 @@ func _start_next_highlight() -> void:
 				var ppos: Vector3 = pa["pos"] as Vector3
 				if (dir > 0.0 and ppos.x > 6.8) or (dir < 0.0 and ppos.x < -6.8):
 					pa["pos"] = Vector3(dir * 6.4, 0.0, clampf(ppos.z, -6.5, 6.5))
-			_hl_stage_timer = 1.05
 			sfx_requested.emit("whistle")
-		"rebound_tap_in":
-			c_pos = Vector3(dir * 8.2, 0.0, flank * 1.8)
-			s_start = Vector3(dir * 10.8, 0.0, -flank * 2.2)
-			s_target = Vector3(dir * 12.8, 0.0, -flank * 0.6)
-			d_pos = Vector3(dir * 11.4, 0.0, flank * 1.0)
+		"sliding_tackle_block":
+			b_pos = Vector3(-dir * 0.8, 0.0, -flank * 2.8)
+			pm_pos = Vector3(dir * 3.8, 0.0, flank * 2.2)
+			c_pos = Vector3(dir * 7.6, 0.0, flank * 1.2)
+			s_start = c_pos
+			s_target = Vector3(dir * 11.4, 0.0, flank * 0.4)
+			d_pos = Vector3(dir * 9.2, 0.0, -flank * 3.0)
+		"midfield_intercept_stop":
+			b_pos = Vector3(-dir * 1.6, 0.0, flank * 2.8)
+			pm_pos = Vector3(dir * 2.6, 0.0, -flank * 2.0)
+			c_pos = Vector3(dir * 5.4, 0.0, flank * 1.8)
+			s_start = Vector3(dir * 9.8, 0.0, -flank * 1.2)
+			s_target = Vector3(dir * 11.8, 0.0, -flank * 0.8)
+			d_pos = Vector3(dir * 7.8, 0.0, flank * 2.2)
+		"goal_line_clearance":
+			b_pos = Vector3(dir * 0.8, 0.0, -flank * 2.6)
+			pm_pos = Vector3(dir * 5.2, 0.0, flank * 2.4)
+			c_pos = Vector3(dir * 9.6, 0.0, -flank * 1.4)
+			s_start = c_pos
+			s_target = Vector3(dir * 11.2, 0.0, -flank * 0.6)
+			d_pos = Vector3(dir * 12.2, 0.0, flank * 2.8)
 
+	var is_set_piece: bool = bool(pat.get("is_set_piece", false))
+	if not is_set_piece:
+		(_agents[builder_idx] as Dictionary)["pos"] = b_pos
+		(_agents[playmaker_idx] as Dictionary)["pos"] = pm_pos
+		(_agents[presser_idx] as Dictionary)["pos"] = pr_pos
 	(_agents[creator_idx] as Dictionary)["pos"] = c_pos
 	(_agents[shooter_idx] as Dictionary)["pos"] = s_start
 	(_agents[defender_idx] as Dictionary)["pos"] = d_pos
@@ -2955,21 +3158,150 @@ func _start_next_highlight() -> void:
 	hl["creator_start"] = c_pos
 	hl["shooter_target"] = s_target
 
-	_ball_owner_idx = creator_idx
+	var att_team_lbl: String = _club_name if team == 0 else _opp_name
+	var def_team_lbl: String = _club_name if team == 1 else _opp_name
+	var b_name: String = String(((_agents[builder_idx] as Dictionary)["player"] as Dictionary).get("name", "隊員"))
+	var pm_name: String = String(((_agents[playmaker_idx] as Dictionary)["player"] as Dictionary).get("name", "中場"))
+	var c_name: String = String(((_agents[creator_idx] as Dictionary)["player"] as Dictionary).get("name", "隊員"))
+	var d_name: String = String(((_agents[defender_idx] as Dictionary)["player"] as Dictionary).get("name", "後衛"))
+	var pat_name: String = String(pat["name"])
+	var pat_tag: String = String(pat["tag"])
+
+	if is_set_piece:
+		# 死球（角球／罰球／十二碼）直接進入階段 1 準備操刀
+		_hl_stage = 1
+		_hl_stage_timer = 0.95 if pat_id != "penalty_kick" else 1.10
+		_ball_owner_idx = creator_idx
+		_ball_pos = Vector3(c_pos.x + dir * 0.45, 0.26, c_pos.z)
+		highlight_state_changed.emit(true, pat_tag, "%d' %s・%s" % [int(_minute), att_team_lbl, pat_name])
+		commentary_posted.emit(pat_tag, "【精彩鏡頭 %d'】%s！" % [int(_minute), att_team_lbl] + (String(pat["setup_txt"]) % c_name))
+	else:
+		# 活球多段組織傳導鏈：先經過中後場 2 腳傳球推進組織，再到致命一擊或關鍵防守！
+		_hl_buildup_steps = [
+			{
+				"from_idx": builder_idx,
+				"to_idx": playmaker_idx,
+				"to_pos": pm_pos + Vector3(dir * 1.4, 0.0, 0.0),
+				"hold_t": 0.52,
+				"flight_t": 0.50,
+				"loft": 0.45 if pat_id != "counter_attack" else 4.2,
+				"text": "%s 中後場控穩節奏，冷靜斜傳交予 %s 組織攻勢！" % [b_name, pm_name],
+			},
+			{
+				"from_idx": playmaker_idx,
+				"to_idx": creator_idx,
+				"to_pos": c_pos + Vector3(dir * 1.1, 0.0, 0.0),
+				"hold_t": 0.55,
+				"flight_t": 0.52,
+				"loft": 0.65 if pat_id != "counter_attack" else 5.0,
+				"text": "%s 擺脫緊迫防守，精準分波予前場 %s 準備發難！" % [pm_name, c_name],
+			},
+		]
+		_hl_stage = 0
+		_hl_buildup_idx = 0
+		_hl_stage_timer = 0.52
+		_ball_owner_idx = builder_idx
+		_ball_pos = Vector3(b_pos.x + dir * 0.45, 0.26, b_pos.z)
+		if is_def_hl:
+			highlight_state_changed.emit(true, pat_tag, "%d' %s 防守焦點・%s" % [int(_minute), def_team_lbl, pat_name])
+			commentary_posted.emit(pat_tag, "【防守焦點 %d'】%s 步步進逼組織攻勢，%s 防線嚴陣以待！" % [int(_minute), att_team_lbl, def_team_lbl])
+		else:
+			highlight_state_changed.emit(true, pat_tag, "%d' %s・%s" % [int(_minute), att_team_lbl, pat_name])
+			commentary_posted.emit("組織", "【精彩鏡頭 %d'】%s 由中場 %s 發起層層推進組織！" % [int(_minute), att_team_lbl, b_name])
+
 	_ball_last_team = team
-	_ball_last_toucher_idx = creator_idx
+	_ball_last_toucher_idx = _ball_owner_idx
 	_ball_assist_idx = -1
 	_ball_is_shot = false
-	_ball_pos = Vector3(c_pos.x + dir * 0.45, 0.26, c_pos.z)
 	_ball_vel = Vector3.ZERO
 	_emit_carrier_if_changed(true)
 
-	var c_name: String = String(((_agents[creator_idx] as Dictionary)["player"] as Dictionary).get("name", "球員"))
-	var team_lbl: String = _club_name if team == 0 else _opp_name
-	var pat_name: String = String(pat["name"])
-	var pat_tag: String = String(pat["tag"])
-	highlight_state_changed.emit(true, pat_tag, "%d' %s・%s" % [int(_minute), team_lbl, pat_name])
-	commentary_posted.emit(pat_tag, "【精彩鏡頭 %d'】%s 進攻！" % [int(_minute), team_lbl] + (String(pat["setup_txt"]) % c_name))
+
+func _update_all_highlight_agents(dt: float, manual_indices: Array) -> void:
+	# 每一幀都令全場 22 名球員自然動態跑位、協防、套邊與插上，徹底杜絕「企定定睇波」現象！
+	if _hl_cur.is_empty():
+		return
+	var att_team: int = int(_hl_cur["team"])
+	var def_team: int = 1 - att_team
+	var dir: float = 1.0 if att_team == 0 else -1.0
+	var pat_id: String = String(_hl_cur["pat_id"])
+	var is_pk: bool = (pat_id == "penalty_kick")
+	var is_fk: bool = (pat_id == "free_kick_curve")
+
+	# 搵出防守方最接近皮球且未受手動劇本控制嘅球員主動上前壓迫！
+	var auto_presser: int = -1
+	var best_d: float = 999.0
+	if not is_pk and not is_fk:
+		var def_base: int = 0 if def_team == 0 else 11
+		for s: int in range(1, 11):
+			var idx: int = def_base + s
+			if manual_indices.has(idx) or idx >= _agents.size():
+				continue
+			var p: Vector3 = (_agents[idx] as Dictionary)["pos"] as Vector3
+			var d: float = Vector2(p.x - _ball_pos.x, p.z - _ball_pos.z).length()
+			if d < best_d:
+				best_d = d
+				auto_presser = idx
+
+	for i in range(_agents.size()):
+		if manual_indices.has(i):
+			continue
+		var a: Dictionary = _agents[i] as Dictionary
+		var team: int = int(a["team"])
+		var slot: int = int(a["slot"])
+		var bp: Vector3 = a["base_pos"] as Vector3
+		var role: String = String(a.get("role", "MF"))
+
+		if slot == 0:
+			var g_x: float = -14.45 if team == 0 else 14.45
+			var g_z: float = clampf(_ball_pos.z * 0.48, -GOAL_HALF_W * 0.85, GOAL_HALF_W * 0.85)
+			if team == att_team:
+				g_x = -dir * 12.8
+				g_z = clampf(_ball_pos.z * 0.20, -1.2, 1.2)
+			_move_agent_toward(i, Vector3(g_x, 0.0, g_z), 6.8, dt)
+			continue
+
+		if is_pk:
+			# 十二碼期間禁區外球員微微左右晃動等待補射
+			var pk_p: Vector3 = a["pos"] as Vector3
+			var sway: float = sin(_world_time * 3.0 + float(i)) * 0.45
+			_move_agent_toward(i, Vector3(pk_p.x, 0.0, clampf(pk_p.z + sway * dt * 2.0, -7.5, 7.5)), 1.8, dt)
+			continue
+
+		if is_fk and team == def_team and slot >= 2 and slot <= 4:
+			# 三人人牆企穩於罰球路線前微微調整重心
+			a["vel"] = Vector3.ZERO
+			continue
+
+		var target: Vector3
+		var spd: float = 5.6
+		if team == att_team:
+			# 進攻方全隊隨球推進：前鋒插禁區、中場接應套邊、後衛壓上支援！
+			var ball_push: float = clampf(_ball_pos.x * 0.58 + dir * 2.8, -12.6, 12.6)
+			var role_x: float = bp.x * 0.52 + ball_push * 0.65
+			if role == "FW":
+				role_x = clampf(maxf(role_x * dir, 9.2) * dir, -13.2, 13.2)
+			elif role == "MF":
+				role_x = clampf(role_x + dir * 1.4, -12.5, 12.5)
+			else:
+				role_x = clampf(bp.x * 0.65 + _ball_pos.x * 0.35, -11.5, 11.5)
+			var weave_z: float = sin(_world_time * 1.9 + float(i) * 1.3) * 1.15
+			var role_z: float = clampf(bp.z * 0.82 + _ball_pos.z * 0.25 + weave_z, -PLAY_Z_LIMIT + 0.6, PLAY_Z_LIMIT - 0.6)
+			target = Vector3(role_x, 0.0, role_z)
+			spd = 5.9 if role != "DF" else 4.9
+		else:
+			# 防守方全隊區域聯防收縮＋最近球員主動逼搶持球人！
+			if i == auto_presser:
+				target = Vector3(_ball_pos.x + dir * 0.6, 0.0, _ball_pos.z)
+				spd = 6.5
+			else:
+				var def_line_x: float = clampf(bp.x * 0.55 + _ball_pos.x * 0.45 + dir * 1.4, -13.2, 13.2)
+				if role == "DF":
+					def_line_x = clampf(maxf(def_line_x * dir, 7.6) * dir, -13.4, 13.4)
+				var compact_z: float = clampf(bp.z * 0.68 + _ball_pos.z * 0.36 + cos(_world_time * 1.7 + float(i)) * 0.55, -PLAY_Z_LIMIT + 0.7, PLAY_Z_LIMIT - 0.7)
+				target = Vector3(def_line_x, 0.0, compact_z)
+				spd = 5.4
+		_move_agent_toward(i, target, spd, dt)
 
 
 func _step_active_highlight(dt: float) -> void:
@@ -2981,68 +3313,276 @@ func _step_active_highlight(dt: float) -> void:
 	var dir: float = 1.0 if team == 0 else -1.0
 	var pat: Dictionary = _hl_cur["pat"] as Dictionary
 	var pat_id: String = String(_hl_cur["pat_id"])
+	var is_def_hl: bool = bool(_hl_cur["is_def_hl"])
 	var creator_idx: int = int(_hl_cur["creator_idx"])
 	var shooter_idx: int = int(_hl_cur["shooter_idx"])
 	var defender_idx: int = int(_hl_cur["defender_idx"])
 	var gk_idx: int = int(_hl_cur["gk_idx"])
 	var s_target: Vector3 = _hl_cur["shooter_target"] as Vector3
 
-	# 階段 0：起手鋪排（跑位、傳球 / 盤帶 / 助跑）
+	# 階段 0：多段中前場組織傳導鏈（2 腳連續傳導推進，全隊 22 人動態拉扯跑位！）
 	if _hl_stage == 0:
-		_hl_stage_timer -= dt
-		if pat_id == "dribble_chip":
-			_move_agent_toward(shooter_idx, s_target.lerp(_hl_cur["creator_start"] as Vector3, 0.45), 7.8, dt)
-			_ball_owner_idx = shooter_idx
-			_attach_ball_to_owner()
-		elif pat_id != "free_kick_curve" and pat_id != "penalty_kick":
-			_move_agent_toward(shooter_idx, s_target, 6.2, dt)
-			_attach_ball_to_owner()
-		_move_agent_toward(defender_idx, (_agents[shooter_idx] as Dictionary)["pos"] as Vector3 + Vector3(dir * 0.8, 0.0, 0.5), 5.2, dt)
+		if _hl_buildup_idx < _hl_buildup_steps.size():
+			var step_d: Dictionary = _hl_buildup_steps[_hl_buildup_idx] as Dictionary
+			var f_idx: int = int(step_d["from_idx"])
+			var t_idx: int = int(step_d["to_idx"])
+			var t_pos: Vector3 = step_d["to_pos"] as Vector3
+			var manual: Array[int] = [f_idx, t_idx, shooter_idx, defender_idx]
+			_update_all_highlight_agents(dt, manual)
 
-		if _hl_stage_timer <= 0.0:
-			# 檢查防守方係咪有已覺醒「神級鐵壁攔截」可瓦解進攻！(罰球/十二碼除外)
-			if pat_id != "free_kick_curve" and pat_id != "penalty_kick":
-				var def_p: Dictionary = (_agents[defender_idx] as Dictionary)["player"] as Dictionary
-				var def_skill: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
-				if not def_skill.is_empty() and String(def_skill["id"]) == "iron_wall" and _rng.randf() < 0.28:
-					_trigger_hikari(defender_idx, "★ 絕招發動・%s！" % String(def_skill["name"]), "%s 預判路線鐵壁封堵，強行瓦解對手絕殺！" % String(def_p.get("name", "中堅")))
+			if not _hl_pass_flying:
+				# 持球者推進引開防守，接應隊友前插要波
+				var f_pos: Vector3 = (_agents[f_idx] as Dictionary)["pos"] as Vector3
+				_move_agent_toward(f_idx, f_pos + Vector3(dir * 2.2, 0.0, 0.0), 5.6, dt)
+				_move_agent_toward(t_idx, t_pos, 6.4, dt)
+				_move_agent_toward(shooter_idx, s_target.lerp((_agents[shooter_idx] as Dictionary)["pos"] as Vector3, 0.55), 5.2, dt)
+				_move_agent_toward(defender_idx, ((_agents[shooter_idx] as Dictionary)["pos"] as Vector3) + Vector3(dir * 1.1, 0.0, 0.5), 5.4, dt)
+				_ball_owner_idx = f_idx
+				_attach_ball_to_owner()
+				_hl_stage_timer -= dt
+				if _hl_stage_timer <= 0.0:
+					# 開出組織傳球！
+					var cur_f: Vector3 = (_agents[f_idx] as Dictionary)["pos"] as Vector3
+					var cur_t: Vector3 = (_agents[t_idx] as Dictionary)["pos"] as Vector3
+					var fl_t: float = float(step_d["flight_t"])
+					var d_vec: Vector3 = cur_t - cur_f
+					d_vec.y = 0.0
+					_ball_owner_idx = -1
+					_ball_is_shot = false
+					_ball_last_toucher_idx = f_idx
+					_ball_vel = Vector3(d_vec.x / fl_t, float(step_d["loft"]), d_vec.z / fl_t)
+					_hl_pass_flying = true
+					_hl_pass_timer = fl_t
+					_kick_spark_timer = 0.14
+					((_agents[f_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					sfx_requested.emit("kick")
+					commentary_posted.emit("組織", String(step_d["text"]))
+			else:
+				# 皮球飛往下一位組織球員
+				_move_agent_toward(t_idx, t_pos, 6.8, dt)
+				_move_agent_toward(shooter_idx, s_target, 5.4, dt)
+				_move_agent_toward(defender_idx, ((_agents[shooter_idx] as Dictionary)["pos"] as Vector3) + Vector3(dir * 0.9, 0.0, 0.4), 5.6, dt)
+				_ball_pos += _ball_vel * dt
+				if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+					_ball_vel.y -= 12.5 * dt
+					if _ball_pos.y < 0.26:
+						_ball_pos.y = 0.26
+						_ball_vel.y = 0.0
+				_hl_pass_timer -= dt
+				var recv_pos: Vector3 = (_agents[t_idx] as Dictionary)["pos"] as Vector3
+				if _hl_pass_timer <= 0.0 or Vector2(recv_pos.x - _ball_pos.x, recv_pos.z - _ball_pos.z).length() < 0.95:
+					_hl_pass_flying = false
+					_ball_owner_idx = t_idx
+					_ball_last_toucher_idx = t_idx
+					_emit_carrier_if_changed(true)
+					_hl_buildup_idx += 1
+					if _hl_buildup_idx < _hl_buildup_steps.size():
+						_hl_stage_timer = float((_hl_buildup_steps[_hl_buildup_idx] as Dictionary)["hold_t"])
+					else:
+						# 組織傳導完成！切換至最終進攻套路（階段 1）或關鍵防守高潮（階段 4）！
+						if is_def_hl:
+							_hl_stage = 4
+							_hl_stage_timer = 0.65
+							_hl_cur["def_phase"] = 0
+							var d_nm: String = String(((_agents[defender_idx] as Dictionary)["player"] as Dictionary).get("name", "後衛"))
+							commentary_posted.emit(String(pat["tag"]), String(pat["setup_txt"]) % d_nm)
+						else:
+							_hl_stage = 1
+							_hl_stage_timer = 0.58
+							var c_nm: String = String(((_agents[creator_idx] as Dictionary)["player"] as Dictionary).get("name", "隊員"))
+							commentary_posted.emit(String(pat["tag"]), String(pat["setup_txt"]) % c_nm)
+			return
+		else:
+			_hl_stage = 4 if is_def_hl else 1
+			_hl_stage_timer = 0.55
+			return
+
+	# 階段 4：專屬防守球員精彩鏡頭高潮（關鍵飛鏟 / 中場預判截斷 / 門線救險！）
+	if _hl_stage == 4:
+		var def_phase: int = int(_hl_cur.get("def_phase", 0))
+		var def_p: Dictionary = (_agents[defender_idx] as Dictionary)["player"] as Dictionary
+		var def_name: String = String(def_p.get("name", "中堅"))
+		var manual_d: Array[int] = [creator_idx, shooter_idx, defender_idx]
+		if pat_id == "goal_line_clearance":
+			manual_d.append(gk_idx)
+		_update_all_highlight_agents(dt, manual_d)
+
+		if pat_id == "sliding_tackle_block":
+			# 進攻球員加速殺向禁區，防守中堅斜刺飛鏟斷波解圍！
+			_move_agent_toward(creator_idx, s_target, 7.2, dt)
+			var c_now: Vector3 = (_agents[creator_idx] as Dictionary)["pos"] as Vector3
+			_move_agent_toward(defender_idx, c_now + Vector3(dir * 0.4, 0.0, 0.0), 9.4, dt)
+			if def_phase == 0:
+				_ball_owner_idx = creator_idx
+				_attach_ball_to_owner()
+				_hl_stage_timer -= dt
+				var d_now: Vector3 = (_agents[defender_idx] as Dictionary)["pos"] as Vector3
+				if _hl_stage_timer <= 0.0 or Vector2(d_now.x - c_now.x, d_now.z - c_now.z).length() < 1.25:
+					_hl_cur["def_phase"] = 1
+					_hl_def_highlights_count += 1
+					_ball_owner_idx = -1
+					_ball_last_team = 1 - team
+					_ball_last_toucher_idx = defender_idx
+					_ball_vel = Vector3(-dir * 12.5, 3.8, float(_hl_cur["flank"]) * 4.5)
+					_kick_spark_timer = 0.35
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					sfx_requested.emit("kick")
+					sfx_requested.emit("crowd_roar")
+					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
+					if not def_sk.is_empty():
+						_trigger_hikari(defender_idx, "★ 絕招發動・%s！" % String(def_sk["name"]), String(pat["shot_txt"]) % def_name)
+					else:
+						commentary_posted.emit(String(pat["tag"]), String(pat["shot_txt"]) % def_name)
+					_enter_highlight_aftermath(1.45)
+			return
+
+		elif pat_id == "midfield_intercept_stop":
+			# 進攻方傳出直塞，防守中場／中堅高速殺出半途截走皮球！
+			if def_phase == 0:
+				_move_agent_toward(shooter_idx, s_target, 6.8, dt)
+				_ball_owner_idx = creator_idx
+				_attach_ball_to_owner()
+				_hl_stage_timer -= dt
+				if _hl_stage_timer <= 0.0:
+					var f_p: Vector3 = (_agents[creator_idx] as Dictionary)["pos"] as Vector3
+					var mid_pt: Vector3 = f_p.lerp(s_target, 0.55)
+					_hl_cur["intercept_pt"] = mid_pt
+					_ball_owner_idx = -1
+					_ball_vel = Vector3((s_target.x - f_p.x) / 0.85, 0.4, (s_target.z - f_p.z) / 0.85)
+					((_agents[creator_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					sfx_requested.emit("kick")
+					_hl_cur["def_phase"] = 1
+					_hl_stage_timer = 0.62
+			else:
+				var ipt: Vector3 = _hl_cur.get("intercept_pt", _ball_pos) as Vector3
+				_move_agent_toward(defender_idx, ipt, 9.6, dt)
+				_move_agent_toward(shooter_idx, s_target, 6.4, dt)
+				_ball_pos += _ball_vel * dt
+				_hl_stage_timer -= dt
+				var d_p: Vector3 = (_agents[defender_idx] as Dictionary)["pos"] as Vector3
+				if _hl_stage_timer <= 0.0 or Vector2(d_p.x - _ball_pos.x, d_p.z - _ball_pos.z).length() < 1.1:
+					_hl_def_highlights_count += 1
 					_ball_owner_idx = defender_idx
 					_ball_last_team = 1 - team
+					_ball_last_toucher_idx = defender_idx
+					_ball_vel = Vector3.ZERO
 					_emit_carrier_if_changed(true)
-					_enter_highlight_aftermath(1.35)
-					return
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					sfx_requested.emit("kick")
+					sfx_requested.emit("crowd_roar")
+					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
+					if not def_sk.is_empty():
+						_trigger_hikari(defender_idx, "★ 絕招發動・%s！" % String(def_sk["name"]), String(pat["shot_txt"]) % def_name)
+					else:
+						commentary_posted.emit(String(pat["tag"]), String(pat["shot_txt"]) % def_name)
+					_enter_highlight_aftermath(1.45)
+			return
 
-			# 進入階段 1：關鍵傳球 / 盤帶突破 / 直接起腳（罰球、十二碼、門前補射先射第一腳）
-			if pat_id == "free_kick_curve" or pat_id == "penalty_kick":
-				_fire_highlight_shot(shooter_idx, pat, false)
-			elif pat_id == "rebound_tap_in":
-				_hl_rebound_pending = true
-				_fire_highlight_shot(creator_idx, pat, true)
-			elif pat_id == "dribble_chip":
-				var sp: Dictionary = (_agents[shooter_idx] as Dictionary)["player"] as Dictionary
-				var drb_sk: Dictionary = _find_matching_awakened_skill(sp, pat_id, false)
-				if not drb_sk.is_empty() and String(drb_sk["id"]) == "sonic_dribble" and _rng.randf() < 0.65:
-					_hl_cur["hikari_used"] = true
-					_hl_cur["skill_name"] = String(drb_sk["name"])
-					_trigger_hikari(shooter_idx, "★ 絕招發動・%s！" % String(drb_sk["name"]), "%s 閃電變向連續扭過兩名中堅！" % String(sp.get("name", "王牌")))
-				_hl_stage = 1
-				_hl_stage_timer = 0.72
-			else:
-				# 傳球 / 傳中 / 角球 / 長傳 / 倒三角 / 二過一
-				_launch_highlight_pass(creator_idx, shooter_idx, s_target, pat_id)
-				_hl_stage = 1
-				_hl_stage_timer = 0.92
-		return
-
-	# 階段 1：接應傳球 / 最後突破 -> 起腳射門
-	if _hl_stage == 1:
-		_hl_stage_timer -= dt
-		_move_agent_toward(shooter_idx, s_target, 7.6, dt)
-		_move_agent_toward(defender_idx, s_target + Vector3(dir * 0.9, 0.0, 0.7), 5.6, dt)
-		if pat_id == "dribble_chip":
-			_ball_owner_idx = shooter_idx
-			_attach_ball_to_owner()
 		else:
+			# goal_line_clearance：對手挑過失位門將，後衛狂奔回白界線前飛身大腳解圍！
+			var goal_pt: Vector3 = Vector3(dir * 14.95, 0.0, 0.0)
+			if def_phase == 0:
+				_move_agent_toward(creator_idx, s_target, 6.8, dt)
+				_move_agent_toward(gk_idx, Vector3(dir * 13.0, 0.0, float(_hl_cur["flank"]) * 1.9), 5.0, dt)
+				_move_agent_toward(defender_idx, goal_pt, 8.2, dt)
+				_ball_owner_idx = creator_idx
+				_attach_ball_to_owner()
+				_hl_stage_timer -= dt
+				if _hl_stage_timer <= 0.0:
+					var sp: Vector3 = (_agents[creator_idx] as Dictionary)["pos"] as Vector3
+					_ball_owner_idx = -1
+					_ball_vel = Vector3((goal_pt.x - sp.x) / 0.78, 3.2, (goal_pt.z - sp.z) / 0.78)
+					((_agents[creator_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					((_agents[gk_idx] as Dictionary)["actor"] as Player3DActor).trigger_dive(float(_hl_cur["flank"]))
+					sfx_requested.emit("kick")
+					_hl_cur["def_phase"] = 1
+					_hl_stage_timer = 0.78
+			else:
+				_move_agent_toward(defender_idx, goal_pt, 10.2, dt)
+				_ball_pos += _ball_vel * dt
+				if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+					_ball_vel.y -= 10.5 * dt
+					_ball_pos.y = maxf(0.26, _ball_pos.y)
+				_hl_stage_timer -= dt
+				if _hl_stage_timer <= 0.0 or absf(_ball_pos.x) >= 14.6:
+					_hl_def_highlights_count += 1
+					_ball_owner_idx = -1
+					_ball_last_team = 1 - team
+					_ball_last_toucher_idx = defender_idx
+					_ball_vel = Vector3(-dir * 16.5, 6.2, float(_hl_cur["flank"]) * 5.0)
+					_kick_spark_timer = 0.45
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					sfx_requested.emit("kick")
+					sfx_requested.emit("crowd_roar")
+					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
+					if not def_sk.is_empty():
+						_trigger_hikari(defender_idx, "★ 絕招發動・%s！" % String(def_sk["name"]), String(pat["shot_txt"]) % def_name)
+					else:
+						commentary_posted.emit(String(pat["tag"]), String(pat["shot_txt"]) % def_name)
+					_enter_highlight_aftermath(1.50)
+			return
+
+	# 階段 1：致命一傳 / 邊路傳中 / 連過兩人 / 死球助跑 -> 準備起腳射門！
+	if _hl_stage == 1:
+		var manual1: Array[int] = [creator_idx, shooter_idx, defender_idx]
+		_update_all_highlight_agents(dt, manual1)
+
+		if not _hl_pass_flying:
+			_hl_stage_timer -= dt
+			if pat_id == "dribble_chip":
+				_move_agent_toward(shooter_idx, s_target, 7.6, dt)
+				_ball_owner_idx = shooter_idx
+				_attach_ball_to_owner()
+			elif pat_id != "free_kick_curve" and pat_id != "penalty_kick":
+				_move_agent_toward(shooter_idx, s_target, 6.6, dt)
+				_attach_ball_to_owner()
+			_move_agent_toward(defender_idx, ((_agents[shooter_idx] as Dictionary)["pos"] as Vector3) + Vector3(dir * 0.7, 0.0, 0.45), 5.8, dt)
+
+			if _hl_stage_timer <= 0.0:
+				# 活球關鍵防守攔截機會：防守球員憑實力／覺醒絕招可中途瓦解進攻！
+				if pat_id != "free_kick_curve" and pat_id != "penalty_kick":
+					var def_p: Dictionary = (_agents[defender_idx] as Dictionary)["player"] as Dictionary
+					var def_skill: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
+					var def_stat: float = _player_stat(def_p, 1, 55.0)
+					var stop_prob: float = clampf(0.08 + (def_stat - 55.0) * 0.0025 + (0.06 if (team == 1 and _mentality == "defend") else 0.0), 0.05, 0.22)
+					if not def_skill.is_empty():
+						stop_prob += 0.14
+					if _rng.randf() < stop_prob:
+						_hl_def_highlights_count += 1
+						_ball_owner_idx = defender_idx
+						_ball_last_team = 1 - team
+						_ball_last_toucher_idx = defender_idx
+						_emit_carrier_if_changed(true)
+						((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+						sfx_requested.emit("kick")
+						if not def_skill.is_empty():
+							_trigger_hikari(defender_idx, "★ 絕招發動・%s！" % String(def_skill["name"]), "%s 鐵壁封堵搶斷皮球，瓦解對手絕殺！" % String(def_p.get("name", "中堅")))
+						else:
+							commentary_posted.emit("精彩防守", "關鍵攔截！%s 及時伸腳搶斷化解危機！" % String(def_p.get("name", "後衛")))
+						_enter_highlight_aftermath(1.30)
+						return
+
+				if pat_id == "free_kick_curve" or pat_id == "penalty_kick":
+					_fire_highlight_shot(shooter_idx, pat, false)
+				elif pat_id == "rebound_tap_in":
+					_hl_rebound_pending = true
+					_fire_highlight_shot(creator_idx, pat, true)
+				elif pat_id == "dribble_chip":
+					var sp: Dictionary = (_agents[shooter_idx] as Dictionary)["player"] as Dictionary
+					var drb_sk: Dictionary = _find_matching_awakened_skill(sp, pat_id, false)
+					if not drb_sk.is_empty() and String(drb_sk["id"]) == "sonic_dribble" and _rng.randf() < 0.65:
+						_hl_cur["hikari_used"] = true
+						_hl_cur["skill_name"] = String(drb_sk["name"])
+						_trigger_hikari(shooter_idx, "★ 絕招發動・%s！" % String(drb_sk["name"]), "%s 閃電變向連續扭過兩名守衛！" % String(sp.get("name", "王牌")))
+					_fire_highlight_shot(shooter_idx, pat, false)
+				else:
+					_launch_highlight_pass(creator_idx, shooter_idx, s_target, pat_id)
+					_hl_pass_flying = true
+					_hl_pass_timer = 0.85
+		else:
+			_hl_pass_timer -= dt
+			_move_agent_toward(shooter_idx, s_target, 7.6, dt)
+			_move_agent_toward(defender_idx, s_target + Vector3(dir * 0.8, 0.0, 0.65), 6.0, dt)
 			_ball_pos += _ball_vel * dt
 			if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
 				_ball_vel.y -= 12.5 * dt
@@ -3051,20 +3591,23 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_vel.y = 0.0
 			_ball_vel.z += _hl_ball_curve_z * dt
 
-		var sp_pos: Vector3 = (_agents[shooter_idx] as Dictionary)["pos"] as Vector3
-		var d_ball: float = Vector2(sp_pos.x - _ball_pos.x, sp_pos.z - _ball_pos.z).length()
-		if _hl_stage_timer <= 0.0 or (pat_id != "dribble_chip" and d_ball < 1.15 and _hl_stage_timer < 0.75):
-			_ball_assist_idx = creator_idx if creator_idx != shooter_idx else -1
-			_ball_owner_idx = shooter_idx
-			_emit_carrier_if_changed(true)
-			_fire_highlight_shot(shooter_idx, pat, false)
+			var sp_pos: Vector3 = (_agents[shooter_idx] as Dictionary)["pos"] as Vector3
+			var d_ball: float = Vector2(sp_pos.x - _ball_pos.x, sp_pos.z - _ball_pos.z).length()
+			if _hl_pass_timer <= 0.0 or (d_ball < 1.15 and _hl_pass_timer < 0.68):
+				_hl_pass_flying = false
+				_ball_assist_idx = creator_idx if creator_idx != shooter_idx else -1
+				_ball_owner_idx = shooter_idx
+				_emit_carrier_if_changed(true)
+				_fire_highlight_shot(shooter_idx, pat, false)
 		return
 
 	# 階段 3：門前補射第二腳 (Rebound Tap-in Follow-up!)
 	if _hl_stage == 3:
-		_hl_stage_timer -= dt
 		var poach_idx: int = int(_hl_cur["shooter_idx"])
+		_update_all_highlight_agents(dt, [poach_idx, defender_idx])
+		_hl_stage_timer -= dt
 		_move_agent_toward(poach_idx, _ball_pos, 9.2, dt)
+		_move_agent_toward(defender_idx, _ball_pos + Vector3(dir * 0.5, 0.0, 0.3), 7.4, dt)
 		_ball_pos += _ball_vel * dt
 		_ball_pos.y = maxf(0.26, _ball_pos.y)
 		_ball_vel *= maxf(0.0, 1.0 - dt * 2.5)
@@ -3075,10 +3618,10 @@ func _step_active_highlight(dt: float) -> void:
 			_fire_highlight_shot(poach_idx, pat, false)
 		return
 
-	# 階段 2：射門皮球飛行（支援香蕉弧線、門將飛撲、反彈補射、入網結算）
+	# 階段 2：射門皮球飛行（支援香蕉弧線、後衛封堵、中柱中楣、門將神撲、反彈補射、入網）
 	if _hl_stage == 2:
 		_hl_stage_timer -= dt
-		_step_highlight_ambient_motion(dt * 0.5)
+		_update_all_highlight_agents(dt, [])
 		_update_highlight_ball_flight(dt)
 		if _hl_stage_timer <= 0.0 and _hl_mode == "highlight":
 			commentary_posted.emit("實況", "險象環生！皮球擦網邊而出！")
@@ -3090,7 +3633,6 @@ func _launch_highlight_pass(from_idx: int, to_idx: int, target_pos: Vector3, pat
 	var from_p: Dictionary = from_a["player"] as Dictionary
 	var fpos: Vector3 = from_a["pos"] as Vector3
 
-	# 檢查傳球手係咪覺醒咗「幻影直塞殺機」或「音速邊路強突」！
 	var pass_sk: Dictionary = _find_matching_awakened_skill(from_p, pat_id, false)
 	if not pass_sk.is_empty() and (String(pass_sk["id"]) == "phantom_pass" or String(pass_sk["id"]) == "sonic_dribble"):
 		if _rng.randf() < 0.62:
@@ -3101,18 +3643,18 @@ func _launch_highlight_pass(from_idx: int, to_idx: int, target_pos: Vector3, pat
 
 	var diff: Vector3 = target_pos - fpos
 	diff.y = 0.0
-	var flight_t: float = 0.82
-	var loft_y: float = 0.6
+	var flight_t: float = 0.78
+	var loft_y: float = 0.55
 	_hl_ball_curve_z = 0.0
 	if pat_id == "wing_cross_header" or pat_id == "corner_header" or pat_id == "bicycle_volley":
-		loft_y = 5.6
+		loft_y = 5.4
 		_hl_ball_curve_z = -float(_hl_cur["flank"]) * 2.4
 	elif pat_id == "counter_attack":
-		loft_y = 6.2
-		flight_t = 0.88
+		loft_y = 5.8
+		flight_t = 0.84
 	elif pat_id == "one_two_tiki_taka":
-		loft_y = 0.4
-		flight_t = 0.65
+		loft_y = 0.35
+		flight_t = 0.62
 
 	_ball_owner_idx = -1
 	_ball_is_shot = false
@@ -3130,7 +3672,6 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	var pos: Vector3 = a["pos"] as Vector3
 	var p_dict: Dictionary = a["player"] as Dictionary
 	var pat_id: String = String(pat["id"])
-	var dir: float = 1.0 if team == 0 else -1.0
 
 	var atk: float = _player_stat(p_dict, 0, 56.0)
 	var tec: float = _player_stat(p_dict, 3, 56.0)
@@ -3139,7 +3680,7 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	# 射門絕招判定：必須球員本身已覺醒對應絕招！
 	if not is_rebound_setup and not is_hikari:
 		var shot_sk: Dictionary = _find_matching_awakened_skill(p_dict, pat_id, false)
-		if not shot_sk.is_empty() and _rng.randf() < 0.72:
+		if not shot_sk.is_empty() and _rng.randf() < 0.70:
 			is_hikari = true
 			_hl_cur["hikari_used"] = true
 			_hl_cur["skill_name"] = String(shot_sk["name"])
@@ -3155,16 +3696,15 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	if is_rebound_setup:
 		target_z = flank * 0.45
 	else:
-		var spread: float = 1.65 if is_hikari else (2.35 - (tec / 100.0) * 0.65)
+		var spread: float = 1.50 if is_hikari else (2.05 - (tec / 100.0) * 0.45)
 		target_z = _rng.randf_range(-spread, spread)
 
-	var shot_spd: float = float(pat.get("shot_spd", 19.5)) + (atk / 100.0) * 3.8 + (3.2 if is_hikari else 0.0)
+	var shot_spd: float = float(pat.get("shot_spd", 19.5)) + (atk / 100.0) * 3.6 + (3.0 if is_hikari else 0.0)
 	var loft: float = float(pat.get("loft", 2.4))
 	var curve_z: float = float(pat.get("curve_z", 0.0)) * (-flank)
 	if is_rebound_setup:
 		curve_z = 0.0
 
-	# 預先補償弧線偏移，令香蕉罰球彎出華麗大弧度再鑽入死角！
 	var travel_t: float = maxf(0.28, absf(target_x - pos.x) / maxf(10.0, shot_spd))
 	var aim_z: float = target_z - 0.5 * curve_z * travel_t * travel_t
 	var to_goal: Vector3 = Vector3(target_x - pos.x, 0.0, aim_z - pos.z).normalized()
@@ -3173,14 +3713,15 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	_ball_is_shot = true
 	_ball_shot_team = team
 	_ball_shot_hikari = is_hikari
-	_ball_shot_power = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 4.0)) + (18.0 if is_hikari else 0.0)
+	_ball_shot_power = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 2.0)) + (16.0 if is_hikari else 0.0)
 	if team == 0:
-		_ball_shot_power += (_my_avg_chem - 45.0) * 0.14
+		_ball_shot_power += (_my_avg_chem - 45.0) * 0.12
 	_ball_last_team = team
 	_ball_last_toucher_idx = shooter_idx
 	_ball_vel = Vector3(to_goal.x * shot_spd, loft, to_goal.z * shot_spd)
 	_hl_ball_curve_z = curve_z
-	_kick_spark_timer = 0.95 if is_hikari else 0.45
+	_hl_shot_block_checked = false
+	_kick_spark_timer = 0.90 if is_hikari else 0.42
 
 	_hl_stage = 2
 	_hl_stage_timer = 1.95
@@ -3211,6 +3752,7 @@ func _update_highlight_ball_flight(dt: float) -> void:
 			if _ball_vel.y < 0.6:
 				_ball_vel.y = 0.0
 
+	var pat_id: String = String(_hl_cur.get("pat_id", ""))
 	# 門前補射第一腳：門將撲出不遠，皮球反彈到門前殺手腳下！
 	if _hl_rebound_pending and absf(_ball_pos.x) >= GOAL_X - 1.55:
 		_hl_rebound_pending = false
@@ -3232,23 +3774,72 @@ func _update_highlight_ball_flight(dt: float) -> void:
 		commentary_posted.emit("門前補射", "門將單手撲出不遠！%s 門前極速殺到準備補射！！" % String(((_agents[poach_idx] as Dictionary)["player"] as Dictionary).get("name", "前鋒")))
 		return
 
+	# 禁區邊後衛封堵射門 / 人牆擋出罰球（令防守球員真係有存在感！）
+	if not _hl_shot_block_checked and not _hl_rebound_pending and pat_id != "penalty_kick" and absf(_ball_pos.x) >= 10.2 and absf(_ball_pos.x) <= 12.8:
+		_hl_shot_block_checked = true
+		var def_idx: int = int(_hl_cur.get("defender_idx", 1))
+		var def_a: Dictionary = _agents[def_idx] as Dictionary
+		var def_p: Dictionary = def_a["player"] as Dictionary
+		var block_prob: float = 0.24 if pat_id == "free_kick_curve" else 0.10
+		if int(def_a["team"]) == 0 and _mentality == "defend":
+			block_prob += 0.06
+		if _ball_shot_hikari:
+			block_prob *= 0.35
+		if _rng.randf() < block_prob:
+			_hl_def_highlights_count += 1
+			_ball_is_shot = false
+			var dir_b: float = 1.0 if int(_hl_cur["team"]) == 0 else -1.0
+			_ball_vel = Vector3(-dir_b * 7.5, 3.6, _rng.randf_range(-5.0, 5.0))
+			_hl_ball_curve_z = 0.0
+			(def_a["actor"] as Player3DActor).trigger_kick()
+			sfx_requested.emit("kick")
+			if pat_id == "free_kick_curve":
+				commentary_posted.emit("人牆封堵", "嘭！罰球射中人牆 %s 彈出底線！化險為夷！" % String(def_p.get("name", "後衛")))
+			else:
+				commentary_posted.emit("封堵射門", "漂亮飛身封堵！%s 用身體將必入射門硬生生擋出！" % String(def_p.get("name", "中堅")))
+			_enter_highlight_aftermath(1.25)
+			return
+
 	if absf(_ball_pos.x) >= GOAL_X:
 		var conceding_team: int = 1 if _ball_pos.x > 0.0 else 0
-		var in_mouth: bool = absf(_ball_pos.z) <= GOAL_HALF_W + 0.18 and _ball_pos.y <= GOAL_H + 0.45
+		var in_mouth: bool = absf(_ball_pos.z) <= GOAL_HALF_W + 0.18 and _ball_pos.y <= GOAL_H + 0.55
 		if in_mouth and _ball_is_shot:
+			# 9% 戲劇性中柱／中楣彈出！
+			if pat_id != "penalty_kick" and not _ball_shot_hikari and _rng.randf() < 0.09:
+				_hl_woodwork_count += 1
+				_ball_is_shot = false
+				var dir_w: float = 1.0 if int(_hl_cur["team"]) == 0 else -1.0
+				_ball_vel = Vector3(-dir_w * 7.2, 2.8, _rng.randf_range(-4.5, 4.5))
+				_hl_ball_curve_z = 0.0
+				sfx_requested.emit("kick")
+				var sh_n: String = String(((_agents[_ball_last_toucher_idx] as Dictionary)["player"] as Dictionary).get("name", "前鋒"))
+				commentary_posted.emit("中柱彈出", "噹！！中柱彈出！！%s 呢腳射門欠少少運氣，全場球迷一片驚呼！" % sh_n)
+				_enter_highlight_aftermath(1.30)
+				return
 			_resolve_goal_mouth(conceding_team, false)
 		else:
 			_ball_is_shot = false
 			_ball_vel = Vector3.ZERO
-			commentary_posted.emit("實況", "射門稍稍偏出門柱！門將鬆一口氣開出龍門球。")
+			commentary_posted.emit("實況", "射門稍稍擦柱斜出！門將鬆一口氣準備開出龍門球。")
 			_enter_highlight_aftermath(1.05)
 
 
 func _step_highlight_ambient_motion(dt: float) -> void:
+	if _ball_owner_idx < 0 and _ball_vel.length() > 0.4:
+		_ball_pos += _ball_vel * dt
+		if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+			_ball_vel.y -= 13.5 * dt
+			if _ball_pos.y <= 0.26:
+				_ball_pos.y = 0.26
+				_ball_vel.y = absf(_ball_vel.y) * 0.32
+				if _ball_vel.y < 0.5:
+					_ball_vel.y = 0.0
+		_ball_vel.x *= maxf(0.0, 1.0 - dt * 1.8)
+		_ball_vel.z *= maxf(0.0, 1.0 - dt * 1.8)
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
 		var vel: Vector3 = a["vel"] as Vector3
-		a["vel"] = vel.lerp(Vector3.ZERO, clampf(dt * 4.5, 0.0, 1.0))
+		a["vel"] = vel.lerp(Vector3.ZERO, clampf(dt * 3.8, 0.0, 1.0))
 		a["pos"] = (a["pos"] as Vector3) + (a["vel"] as Vector3) * dt
 
 
@@ -3288,6 +3879,10 @@ func _enter_highlight_aftermath(duration: float) -> void:
 
 
 func _resolve_highlight_instant(hl: Dictionary) -> void:
+	# 防守精彩鏡頭唔會入波，直接計入防守化解次數
+	if bool(hl.get("is_def_hl", false)):
+		_hl_def_highlights_count += 1
+		return
 	var team: int = int(hl["team"])
 	var pat: Dictionary = hl["pat"] as Dictionary
 	var pat_id: String = String(hl["pat_id"])
@@ -3302,56 +3897,77 @@ func _resolve_highlight_instant(hl: Dictionary) -> void:
 	if is_hikari:
 		_hl_hikari_count += 1
 
+	# 模擬真實賽事封堵／中柱／斜出
+	if pat_id != "penalty_kick" and not is_hikari and _rng.randf() < 0.20:
+		_hl_saves_count += 1
+		return
+
 	var atk: float = _player_stat(sp, 0, 56.0)
 	var tec: float = _player_stat(sp, 3, 56.0)
-	var shot_pwr: float = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 4.0)) + (18.0 if is_hikari else 0.0)
+	var shot_pwr: float = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 2.0)) + (16.0 if is_hikari else 0.0)
 	if team == 0:
-		shot_pwr += (_my_avg_chem - 45.0) * 0.14
+		shot_pwr += (_my_avg_chem - 45.0) * 0.12
 	var gk_def: float = _player_stat(gk_p, 1, 56.0) * 0.7 + _player_stat(gk_p, 5, 55.0) * 0.3
 	if int((_agents[gk_idx] as Dictionary)["team"]) == 0 and _mentality == "defend":
 		gk_def += 6.0
+	var gk_sk: Dictionary = _find_matching_awakened_skill(gk_p, "", true)
+	if not gk_sk.is_empty():
+		gk_def += 8.0
 
-	var save_roll: float = gk_def + _rng.randf_range(-10.0, 20.0)
-	var shot_roll: float = shot_pwr + _rng.randf_range(-12.0, 14.0)
+	var save_roll: float = gk_def + _rng.randf_range(-10.0, 17.0)
+	var shot_roll: float = shot_pwr + _rng.randf_range(-10.0, 16.0)
 	if shot_roll > save_roll:
 		_ball_last_toucher_idx = shooter_idx
 		_ball_assist_idx = creator_idx if creator_idx != shooter_idx else -1
 		_ball_shot_hikari = is_hikari
 		_hl_cur = hl
 		_record_goal_for_team(team, true)
+	else:
+		_hl_saves_count += 1
 
 
 func _try_gk_save(gk_idx: int, fast_skip: bool) -> bool:
 	var gk_a: Dictionary = _agents[gk_idx] as Dictionary
 	var gk_p: Dictionary = gk_a["player"] as Dictionary
 	var gk_def: float = _player_stat(gk_p, 1, 56.0) * 0.7 + _player_stat(gk_p, 5, 55.0) * 0.3
-	var save_roll: float = gk_def + _rng.randf_range(-10.0, 20.0)
-	var shot_roll: float = _ball_shot_power + _rng.randf_range(-12.0, 14.0)
+	# 平衡真實足球入球率：約 48% 中龍射門會被門將精彩撲出或單手托出底線，令場均總入球貼近真實聯賽 (~2.4 球)！
+	var save_roll: float = gk_def + _rng.randf_range(-10.0, 17.0)
+	var shot_roll: float = _ball_shot_power + _rng.randf_range(-10.0, 16.0)
 	if int(gk_a["team"]) == 0 and _mentality == "defend":
 		save_roll += 6.0
 	if _ball_shot_hikari:
-		shot_roll += 12.0
+		shot_roll += 10.0
 
-	# 門將覺醒「炎之奇蹟撲救」大幅提高神撲機率！
 	var gk_sk: Dictionary = _find_matching_awakened_skill(gk_p, "", true)
 	if not gk_sk.is_empty():
-		save_roll += 9.0
+		save_roll += 8.0
 
 	if save_roll >= shot_roll:
+		_hl_saves_count += 1
 		_ball_is_shot = false
-		_ball_owner_idx = gk_idx
+		var parry_out: bool = (_rng.randf() < 0.55)
+		if parry_out:
+			var dir_s: float = -1.0 if int(gk_a["team"]) == 1 else 1.0
+			_ball_owner_idx = -1
+			_ball_vel = Vector3(dir_s * 6.8, 4.2, (1.0 if _ball_pos.z >= 0.0 else -1.0) * 5.6)
+		else:
+			_ball_owner_idx = gk_idx
+			_ball_vel = Vector3.ZERO
 		_ball_last_team = int(gk_a["team"])
 		_ball_last_toucher_idx = gk_idx
 		_ball_assist_idx = -1
-		_ball_vel = Vector3.ZERO
 		_emit_carrier_if_changed()
 		if not fast_skip:
 			(gk_a["actor"] as Player3DActor).trigger_dive(1.0 if _ball_pos.z >= 0.0 else -1.0)
-			if not gk_sk.is_empty() and _rng.randf() < 0.70:
+			sfx_requested.emit("crowd_roar")
+			if not gk_sk.is_empty() and _rng.randf() < 0.72:
 				_trigger_hikari(gk_idx, "★ 絕招發動・%s！" % String(gk_sk["name"]), "%s 飛身單手將必入死角球托出底線！" % String(gk_p.get("name", "門將")))
 				_enter_highlight_aftermath(1.45)
+			elif parry_out:
+				commentary_posted.emit("神勇撲救", "神級撲救！！門將 %s 飛身單手將皮球托出橫楣底線！" % String(gk_p.get("name", "門將")))
+				_enter_highlight_aftermath(1.25)
 			else:
-				commentary_posted.emit("撲救", "漂亮撲救！門將 %s 飛身將射門穩穩沒收！" % String(gk_p.get("name", "門將")))
+				commentary_posted.emit("穩健沒收", "漂亮撲救！門將 %s 判斷準確將勁射穩穩抱入懷中！" % String(gk_p.get("name", "門將")))
 				_enter_highlight_aftermath(1.15)
 		return true
 	return false

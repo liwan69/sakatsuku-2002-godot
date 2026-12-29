@@ -3596,9 +3596,15 @@ func _on_match_highlight_state_changed(active: bool, pattern_name: String, detai
 	if _hl_badge_panel == null or _lbl_hl_badge == null:
 		return
 	if active:
-		_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.56, 0.12, 0.18, 0.88), COL_GOLD, 2, 8, 12, 4))
-		_lbl_hl_badge.text = "★ 精彩鏡頭【%s】%s" % [pattern_name, detail_text]
-		_lbl_hl_badge.add_theme_color_override("font_color", COL_GOLD)
+		var is_def_badge: bool = pattern_name in ["精彩防守", "鐵壁攔截", "門線救險"]
+		if is_def_badge:
+			_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.10, 0.34, 0.56, 0.90), COL_DIGITAL_CYAN, 2, 8, 12, 4))
+			_lbl_hl_badge.text = "◆ 防守焦點【%s】%s" % [pattern_name, detail_text]
+			_lbl_hl_badge.add_theme_color_override("font_color", Color(0.84, 0.98, 1.0, 1.0))
+		else:
+			_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.56, 0.12, 0.18, 0.88), COL_GOLD, 2, 8, 12, 4))
+			_lbl_hl_badge.text = "★ 精彩鏡頭【%s】%s" % [pattern_name, detail_text]
+			_lbl_hl_badge.add_theme_color_override("font_color", COL_GOLD)
 		SegaUIAnim.punch_banner(_hl_badge_panel, 1.15, 0.20)
 	else:
 		_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.14, 0.30, 0.78), COL_DIGITAL_CYAN, 1, 8, 12, 4))
