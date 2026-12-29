@@ -5,10 +5,38 @@ extends RefCounted
 ## 全部改用流暢 scale 彈跳與高光 modulate 動畫，確保 100% 觸控精準＋動畫順滑！
 
 
+static func _spawn_touch_ripple(ctrl: Control) -> void:
+	if not is_instance_valid(ctrl) or not ctrl.is_inside_tree():
+		return
+	var ring: Panel = Panel.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.z_index = 20
+	ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(1.0, 0.94, 0.62, 0.26)
+	sb.border_color = Color(1.0, 0.88, 0.32, 0.95)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(6)
+	ring.add_theme_stylebox_override("panel", sb)
+	ctrl.add_child(ring)
+	ring.pivot_offset = ctrl.size * 0.5
+	ring.scale = Vector2(0.96, 0.96)
+	var tw: Tween = ring.create_tween()
+	tw.set_parallel(true)
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(ring, "scale", Vector2(1.18, 1.24), 0.24)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.24)
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(ring):
+			ring.queue_free()
+	)
+
+
 static func bind_link(
 	ctrl: Control,
 	hover_scale: float = 1.04,
-	press_scale: float = 0.96,
+	press_scale: float = 0.89,
 	_hover_shift: Vector2 = Vector2.ZERO
 ) -> void:
 	if ctrl == null or ctrl.has_meta("_sega_anim_bound"):
@@ -21,7 +49,7 @@ static func bind_link(
 	ctrl.resized.connect(sync_pivot)
 	ctrl.call_deferred("set_pivot_offset", ctrl.size * 0.5)
 
-	var anim_to: Callable = func(sc: float, bright: Color, dur: float) -> void:
+	var anim_to: Callable = func(sc: Vector2, bright: Color, dur: float, trans: int = Tween.TRANS_BACK) -> void:
 		if not is_instance_valid(ctrl) or not ctrl.is_inside_tree():
 			return
 		ctrl.pivot_offset = ctrl.size * 0.5
@@ -31,25 +59,41 @@ static func bind_link(
 				(old_tw as Tween).kill()
 		var tw: Tween = ctrl.create_tween()
 		tw.set_parallel(true)
-		tw.set_trans(Tween.TRANS_BACK)
+		tw.set_trans(trans)
 		tw.set_ease(Tween.EASE_OUT)
-		tw.tween_property(ctrl, "scale", Vector2(sc, sc), dur)
+		tw.tween_property(ctrl, "scale", sc, dur)
 		tw.tween_property(ctrl, "modulate", bright, dur)
 		ctrl.set_meta("_sega_tw", tw)
 
 	ctrl.mouse_entered.connect(func() -> void:
-		anim_to.call(hover_scale, Color(1.12, 1.12, 1.05, 1.0), 0.13)
+		anim_to.call(Vector2(hover_scale, hover_scale), Color(1.14, 1.12, 1.04, 1.0), 0.12)
 	)
 	ctrl.mouse_exited.connect(func() -> void:
-		anim_to.call(1.0, Color.WHITE, 0.15)
+		anim_to.call(Vector2.ONE, Color.WHITE, 0.14)
 	)
 	if ctrl is BaseButton:
 		var bb: BaseButton = ctrl as BaseButton
+		var p_sc: float = minf(press_scale, 0.90)
 		bb.button_down.connect(func() -> void:
-			anim_to.call(press_scale, Color(1.22, 1.18, 0.96, 1.0), 0.07)
+			anim_to.call(Vector2(p_sc, p_sc * 0.96), Color(1.52, 1.44, 1.10, 1.0), 0.06, Tween.TRANS_QUAD)
+			_spawn_touch_ripple(ctrl)
 		)
 		bb.button_up.connect(func() -> void:
-			anim_to.call(1.0, Color.WHITE, 0.14)
+			if not is_instance_valid(ctrl) or not ctrl.is_inside_tree():
+				return
+			ctrl.pivot_offset = ctrl.size * 0.5
+			if ctrl.has_meta("_sega_tw"):
+				var old_tw: Variant = ctrl.get_meta("_sega_tw")
+				if old_tw is Tween and (old_tw as Tween).is_valid():
+					(old_tw as Tween).kill()
+			var tw: Tween = ctrl.create_tween()
+			tw.set_trans(Tween.TRANS_BACK)
+			tw.set_ease(Tween.EASE_OUT)
+			tw.tween_property(ctrl, "scale", Vector2(1.06, 1.05), 0.09)
+			tw.parallel().tween_property(ctrl, "modulate", Color(1.22, 1.18, 1.02, 1.0), 0.09)
+			tw.tween_property(ctrl, "scale", Vector2.ONE, 0.14)
+			tw.parallel().tween_property(ctrl, "modulate", Color.WHITE, 0.14)
+			ctrl.set_meta("_sega_tw", tw)
 		)
 
 

@@ -6,14 +6,14 @@ extends RefCounted
 const FACE_TEX_DIR: String = "res://assets/textures/faces/"
 
 const FACE_SKIN_COLORS: Dictionary = {
-	"face_secretary": Color(0.969, 0.867, 0.780),
-	"face_jp_young": Color(0.941, 0.788, 0.659),
-	"face_jp_fierce": Color(0.906, 0.769, 0.659),
-	"face_euro_young": Color(0.984, 0.847, 0.729),
-	"face_euro_veteran": Color(0.933, 0.753, 0.612),
-	"face_latin_star": Color(0.835, 0.624, 0.467),
-	"face_african_star": Color(0.631, 0.443, 0.353),
-	"face_coach": Color(0.925, 0.745, 0.612),
+	"face_secretary": Color(0.957, 0.808, 0.733),
+	"face_jp_young": Color(0.937, 0.773, 0.647),
+	"face_jp_fierce": Color(0.871, 0.694, 0.561),
+	"face_euro_young": Color(0.969, 0.800, 0.675),
+	"face_euro_veteran": Color(0.878, 0.643, 0.498),
+	"face_latin_star": Color(0.827, 0.600, 0.455),
+	"face_african_star": Color(0.600, 0.396, 0.302),
+	"face_coach": Color(0.890, 0.675, 0.529),
 }
 
 const HAIR_PALETTE: Array[Color] = [
@@ -29,6 +29,7 @@ const HAIR_PALETTE: Array[Color] = [
 
 static var _head_mesh_hi: ArrayMesh = null
 static var _head_mesh_lo: ArrayMesh = null
+static var _pitch_hair_mesh: ArrayMesh = null
 static var _lock_mesh: SphereMesh = null
 static var _cap_mesh: SphereMesh = null
 static var _ear_mesh: SphereMesh = null
@@ -67,7 +68,7 @@ static func get_hair_strand_texture() -> Texture2D:
 
 
 static func get_base_skin_color(face_key: String) -> Color:
-	return FACE_SKIN_COLORS.get(face_key, Color(0.94, 0.79, 0.66)) as Color
+	return FACE_SKIN_COLORS.get(face_key, Color(0.937, 0.773, 0.647)) as Color
 
 
 static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
@@ -76,7 +77,7 @@ static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
 	if not high_res and _head_mesh_lo != null:
 		return _head_mesh_lo
 
-	# 以 Godot 原生 SphereMesh 網格為基礎進行 Sakatsuku RTW 頭骨雕刻與精準正面 UV 投影 (保證 100% 正確面片繞序！)
+	# 以 Godot 原生 SphereMesh 網格為基礎進行 Sakatsuku RTW 頭骨雕刻與無縫 360° 連續正面 UV 投影
 	var sm: SphereMesh = SphereMesh.new()
 	sm.radius = 0.32
 	sm.height = 0.64
@@ -86,7 +87,6 @@ static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
 	var arrays: Array = sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 
 	var new_verts: PackedVector3Array = PackedVector3Array()
@@ -111,26 +111,26 @@ static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
 
 		var p: Vector3 = Vector3(v.x * sx, v.y * sy, v.z * sz)
 
-		# 微量立體鼻樑與下巴前傾雕塑，令三點光線在面頰與鼻翼自然過渡
 		if n.z > 0.25:
 			var nose_dx: float = n.x / 0.16
 			var nose_dy: float = (n.y + 0.13) / 0.22
-			var nose_bump: float = exp(-(nose_dx * nose_dx + nose_dy * nose_dy)) * 0.024
+			var nose_bump: float = exp(-(nose_dx * nose_dx + nose_dy * nose_dy)) * 0.022
 			p.z += nose_bump
-			# 臉頰飽滿度
 			var cheek_dx: float = (absf(n.x) - 0.36) / 0.26
 			var cheek_dy: float = (n.y + 0.14) / 0.28
-			p.z += exp(-(cheek_dx * cheek_dx + cheek_dy * cheek_dy)) * 0.012
+			p.z += exp(-(cheek_dx * cheek_dx + cheek_dy * cheek_dy)) * 0.011
 
 		new_verts[i] = p
 
-		# 零變形精準正面 UV 投影（正面映入眼眉鼻唇；背面／側後腦自動對應純淨膚色角落，絕無鏡像重影！）
-		if n.z > 0.05:
-			var u: float = clampf(0.50 + (n.x / 0.84) * 0.47, 0.02, 0.98)
-			var vv: float = clampf(0.49 - (n.y / 0.88) * 0.47, 0.02, 0.98)
-			new_uvs[i] = Vector2(u, vv)
-		else:
-			new_uvs[i] = Vector2(0.03, 0.03)
+		# 零接縫連續 UV 投影：正面平滑對應五官；側面至後腦沿純淨同色膚色邊緣平順收斂至 (0.02, 0.02)，完全消除臉旁色差與拉扯線！
+		var u: float = clampf(0.50 + (n.x / 0.80) * 0.48, 0.02, 0.98)
+		var vv: float = clampf(0.50 - (n.y / 0.84) * 0.48, 0.02, 0.98)
+		if n.z < 0.22:
+			var back_t: float = clampf((0.22 - n.z) / 0.24, 0.0, 1.0)
+			back_t = back_t * back_t * (3.0 - 2.0 * back_t)
+			u = lerpf(u, 0.02, back_t)
+			vv = lerpf(vv, 0.02, back_t)
+		new_uvs[i] = Vector2(u, vv)
 
 	# 重算平滑頂點法線
 	var acc_n: PackedVector3Array = PackedVector3Array()
@@ -172,6 +172,86 @@ static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
 	else:
 		_head_mesh_lo = mesh
 	return mesh
+
+
+static func get_pitch_hair_mesh() -> ArrayMesh:
+	if _pitch_hair_mesh != null:
+		return _pitch_hair_mesh
+
+	# 全包覆立體球員髮型網格：完整覆蓋後腦至後頸、兩側鬢角、飽滿頭頂與微斜瀏海，360 度絕無禿頭！
+	var sm: SphereMesh = SphereMesh.new()
+	sm.radius = 0.352
+	sm.height = 0.704
+	sm.radial_segments = 18
+	sm.rings = 14
+
+	var arrays: Array = sm.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+
+	var out_v: PackedVector3Array = PackedVector3Array()
+	var out_n: PackedVector3Array = PackedVector3Array()
+	var out_uv: PackedVector2Array = PackedVector2Array()
+	var out_i: PackedInt32Array = PackedInt32Array()
+
+	# 每個頂點判斷是否屬於「頭髮覆蓋區」：後腦包覆到下緣 (y > -0.46)，兩側包至耳上，前額自然微斜瀏海線 (y > 0.30)
+	var keep: PackedByteArray = PackedByteArray()
+	keep.resize(verts.size())
+	var sculpted: PackedVector3Array = PackedVector3Array()
+	sculpted.resize(verts.size())
+
+	for i: int in range(verts.size()):
+		var v: Vector3 = verts[i]
+		var n: Vector3 = v.normalized()
+		# 動態髮際線高度：後腦低 (-0.50)、兩側中 (-0.08)、前額自然微斜瀏海 (+0.28 + 微波浪)
+		var front_t: float = clampf((n.z + 0.15) / 1.15, 0.0, 1.0)
+		var bang_wave: float = sin(n.x * 9.5 + 0.4) * 0.045 * front_t
+		var min_y: float = lerpf(-0.50, 0.30, front_t * front_t) + bang_wave
+
+		# 緊貼 RTW 雕刻頭型外層並增加自然髮量蓬鬆度
+		var sx: float = 0.96
+		var sy: float = 1.07
+		var sz: float = 0.98
+		if n.y > 0.35:
+			sy *= 1.05
+		if n.z < -0.1:
+			# 後腦飽滿立體弧度
+			sz *= 1.04
+		var p: Vector3 = Vector3(v.x * sx, v.y * sy + 0.012, v.z * sz - 0.012)
+		sculpted[i] = p
+		keep[i] = 1 if n.y >= min_y else 0
+
+	var remap: PackedInt32Array = PackedInt32Array()
+	remap.resize(verts.size())
+	for i: int in range(verts.size()):
+		remap[i] = -1
+
+	var tri_cnt: int = indices.size() / 3
+	for t: int in range(tri_cnt):
+		var a: int = indices[t * 3]
+		var b: int = indices[t * 3 + 1]
+		var c: int = indices[t * 3 + 2]
+		if keep[a] == 1 and keep[b] == 1 and keep[c] == 1:
+			for idx: int in [a, b, c]:
+				if remap[idx] == -1:
+					remap[idx] = out_v.size()
+					out_v.append(sculpted[idx])
+					out_n.append(norms[idx])
+					out_uv.append(uvs[idx])
+				out_i.append(remap[idx])
+
+	var hair_arrays: Array = []
+	hair_arrays.resize(Mesh.ARRAY_MAX)
+	hair_arrays[Mesh.ARRAY_VERTEX] = out_v
+	hair_arrays[Mesh.ARRAY_NORMAL] = out_n
+	hair_arrays[Mesh.ARRAY_TEX_UV] = out_uv
+	hair_arrays[Mesh.ARRAY_INDEX] = out_i
+
+	_pitch_hair_mesh = ArrayMesh.new()
+	_pitch_hair_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, hair_arrays)
+	return _pitch_hair_mesh
 
 
 static func _ensure_shared_hair_meshes() -> void:
@@ -347,25 +427,23 @@ static func build_rtw_head_node(
 		_add_lock(head_root, m_hair_dark, Vector3(-0.28, -0.18, 0.04), Vector3(0.55, 1.15, 0.65), Vector3(12, -10, -14))
 		_add_lock(head_root, m_hair_dark, Vector3(0.28, -0.18, 0.04), Vector3(0.55, 1.15, 0.65), Vector3(12, 10, 14))
 	elif hair_style == 9:
-		# 俐落運動平頭 (經典羅納度／施丹硬朗風)
+		# 俐落運動平頭 (全包覆短髮絕不露禿塊)
 		var buzz: MeshInstance3D = MeshInstance3D.new()
-		buzz.mesh = _cap_mesh
+		buzz.mesh = get_pitch_hair_mesh()
 		buzz.material_override = m_hair_dark
-		buzz.position = Vector3(0.0, 0.065, -0.035)
-		buzz.scale = Vector3(0.96, 0.88, 0.96)
+		buzz.scale = Vector3(0.97, 0.96, 0.97)
 		head_root.add_child(buzz)
 	else:
-		# 通用柔順底層髮冠
+		# 通用全包覆底層髮冠（後腦、雙側鬢角與頭頂零空隙）
 		var cap: MeshInstance3D = MeshInstance3D.new()
-		cap.mesh = _cap_mesh
+		cap.mesh = get_pitch_hair_mesh()
 		cap.material_override = m_hair
-		cap.position = Vector3(0.0, 0.085, -0.05)
-		cap.scale = Vector3(1.03, 0.92, 1.04)
+		cap.scale = Vector3(1.01, 1.01, 1.01)
 		head_root.add_child(cap)
-		# 後腦與鬢角自然銜接
-		_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.04, -0.22), Vector3(2.35, 1.60, 1.20))
-		_add_lock(head_root, m_hair_dark, Vector3(-0.28, 0.05, 0.01), Vector3(0.45, 1.10, 0.65), Vector3(0, 0, 8))
-		_add_lock(head_root, m_hair_dark, Vector3(0.28, 0.05, 0.01), Vector3(0.45, 1.10, 0.65), Vector3(0, 0, -8))
+		# 後腦層次加厚與鬢角自然銜接
+		_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.05, -0.23), Vector3(2.45, 1.75, 1.25))
+		_add_lock(head_root, m_hair_dark, Vector3(-0.29, 0.04, 0.02), Vector3(0.46, 1.18, 0.68), Vector3(0, 0, 8))
+		_add_lock(head_root, m_hair_dark, Vector3(0.29, 0.04, 0.02), Vector3(0.46, 1.18, 0.68), Vector3(0, 0, -8))
 
 		match hair_style:
 			0:

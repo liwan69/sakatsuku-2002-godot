@@ -443,8 +443,10 @@ func _style_tex_button(
 	hover_shift: Vector2 = Vector2.ZERO
 ) -> void:
 	var n: StyleBox = _make_tex_box(skin_norm, fallback_bg, 10, 4)
-	var h: StyleBox = _make_tex_box(skin_hi, fallback_bg.lightened(0.18), 10, 4)
-	var p: StyleBox = _make_tex_box(skin_hi, fallback_bg.darkened(0.18), 10, 4)
+	var h: StyleBox = _make_tex_box(skin_hi, fallback_bg.lightened(0.20), 10, 4)
+	var p: StyleBox = _make_box(fallback_bg.lightened(0.14), COL_GOLD, 2, 4, 10, 4)
+	p.content_margin_top = 6.0
+	p.content_margin_bottom = 2.0
 	var d: StyleBox = _make_box(Color(0.20, 0.24, 0.28, 0.72), Color(0.45, 0.48, 0.52, 0.7), 1, 3, 10, 4)
 	btn.add_theme_stylebox_override("normal", n)
 	btn.add_theme_stylebox_override("hover", h)
@@ -453,75 +455,83 @@ func _style_tex_button(
 	btn.add_theme_stylebox_override("disabled", d)
 	btn.add_theme_color_override("font_color", txt_col)
 	btn.add_theme_color_override("font_hover_color", COL_GOLD)
-	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.97, 0.78, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.7, 0.74, 0.78, 0.7))
 	var eff_sz: int = maxi(15, int(roundf(float(font_sz) * 1.12)))
 	btn.add_theme_font_size_override("font_size", eff_sz)
-	SegaUIAnim.bind_link(btn, 1.04, 0.96, hover_shift)
+	SegaUIAnim.bind_link(btn, 1.05, 0.88, hover_shift)
 
 
 func _get_grad_panel_tex(bg: Color, border: Color, bw: int, radius: int) -> ImageTexture:
-	var key: String = "%s_%s_%d_%d" % [bg.to_html(true), border.to_html(true), bw, radius]
+	var key: String = "v55_%s_%s_%d_%d" % [bg.to_html(true), border.to_html(true), bw, radius]
 	if _grad_box_cache.has(key):
 		return _grad_box_cache[key] as ImageTexture
 
-	var w: int = 44
-	var h: int = 44
+	var w: int = 48
+	var h: int = 48
 	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
-	# 多元素漸變：上方通透高光 + 中段主色調 + 右下冷暖層次陰影 (完全唔係死實單色！)
-	var eff_a: float = clampf(bg.a, 0.34, 0.88)
-	var c_top: Color = bg.lightened(0.24)
-	c_top.a = minf(0.92, eff_a + 0.06)
+	# ★ SEGA 2002 家用機手作運動直播銘牌：非對稱 45° 斜切角（左上＋右下切角）、立體金屬倒角高光與陰影、細膩斜紋光澤，徹底擺脫呆板 AI 圓角框！
+	var eff_a: float = clampf(bg.a, 0.42, 0.96)
+	var is_light_paper: bool = (bg.r + bg.g + bg.b) > 2.05
+	var c_top: Color = bg.lightened(0.14 if is_light_paper else 0.24)
+	c_top.a = minf(0.97, eff_a + 0.04)
 	var c_mid: Color = Color(bg.r, bg.g, bg.b, eff_a)
-	var c_bot: Color = bg.darkened(0.32)
-	c_bot.a = minf(0.92, eff_a + 0.04)
-	# 微妙對角多元素色彩偏移 (暖金 / 冰藍 / 暮紫層次感)
-	var c_diag: Color = Color(
-		clampf(bg.r * 0.84 + 0.14, 0.0, 1.0),
-		clampf(bg.g * 0.88 + 0.10, 0.0, 1.0),
-		clampf(bg.b * 1.15 + 0.12, 0.0, 1.0),
+	var c_bot: Color = bg.darkened(0.12 if is_light_paper else 0.30)
+	c_bot.a = minf(0.97, eff_a + 0.03)
+	var c_warm: Color = Color(
+		clampf(bg.r + 0.08, 0.0, 1.0),
+		clampf(bg.g + 0.05, 0.0, 1.0),
+		clampf(bg.b - 0.03, 0.0, 1.0),
 		eff_a
 	)
-	var rad_f: float = float(clampi(radius, 0, 10))
-	var bw_i: int = clampi(bw, 0, 3)
+	var cut: int = clampi(radius + 3, 5, 11)
+	var bw_i: int = clampi(bw, 1, 3)
 
 	for y: int in range(h):
 		var ty: float = float(y) / float(h - 1)
-		var v_col: Color = c_top.lerp(c_mid, ty / 0.48) if ty < 0.48 else c_mid.lerp(c_bot, (ty - 0.48) / 0.52)
-		var sheen: float = maxf(0.0, 1.0 - ty / 0.30) * 0.22
+		var v_col: Color = c_top.lerp(c_mid, ty / 0.42) if ty < 0.42 else c_mid.lerp(c_bot, (ty - 0.42) / 0.58)
+		var top_gloss: float = maxf(0.0, 1.0 - ty / 0.24) * (0.12 if is_light_paper else 0.24)
 		for x: int in range(w):
-			# 圓角距離裁切
-			var dx: float = 0.0
-			var dy: float = 0.0
-			if rad_f > 0.5:
-				if float(x) < rad_f:
-					dx = rad_f - float(x)
-				elif float(x) > float(w - 1) - rad_f:
-					dx = float(x) - (float(w - 1) - rad_f)
-				if float(y) < rad_f:
-					dy = rad_f - float(y)
-				elif float(y) > float(h - 1) - rad_f:
-					dy = float(y) - (float(h - 1) - rad_f)
-			var corner_d: float = sqrt(dx * dx + dy * dy)
-			if rad_f > 0.5 and corner_d > rad_f + 0.45:
+			# 非對稱 45° 運動斜切角：左上角(x+y < cut)與右下角((w-1-x)+(h-1-y) < cut)銳利切角，右上與左下保留 2px 俐落直角！
+			var d_tl: int = x + y
+			var d_br: int = (w - 1 - x) + (h - 1 - y)
+			if d_tl < cut or d_br < cut:
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
 
-			var edge_dist: int = mini(mini(x, w - 1 - x), mini(y, h - 1 - y))
-			var on_border: bool = (bw_i > 0) and (edge_dist < bw_i or (rad_f > 0.5 and corner_d >= rad_f - float(bw_i)))
-			if on_border:
-				var bc: Color = border.lightened(0.18 * (1.0 - ty))
-				bc.a = clampf(border.a, 0.55, 0.96)
-				img.set_pixel(x, y, bc)
+			var on_tl_chamfer: bool = d_tl < cut + bw_i + 1
+			var on_br_chamfer: bool = d_br < cut + bw_i + 1
+			var on_top: bool = y < bw_i
+			var on_left: bool = x < bw_i
+			var on_bot: bool = y >= h - bw_i - 1
+			var on_right: bool = x >= w - bw_i - 1
+
+			if on_top or on_left or on_tl_chamfer:
+				# 左上金屬立體高光邊
+				var hi_b: Color = border.lightened(0.28)
+				hi_b.a = clampf(border.a, 0.72, 0.98)
+				img.set_pixel(x, y, hi_b)
+			elif on_bot or on_right or on_br_chamfer:
+				# 右下深邃立體陰影倒角
+				var lo_b: Color = border.darkened(0.40)
+				lo_b.a = clampf(border.a, 0.75, 0.98)
+				img.set_pixel(x, y, lo_b)
 			else:
 				var tx: float = float(x) / float(w - 1)
-				var px_c: Color = v_col.lerp(c_diag, tx * 0.34)
-				if sheen > 0.001:
-					px_c.r = minf(1.0, px_c.r + (1.0 - px_c.r) * sheen)
-					px_c.g = minf(1.0, px_c.g + (1.0 - px_c.g) * sheen)
-					px_c.b = minf(1.0, px_c.b + (1.0 - px_c.b) * sheen)
-				if y == bw_i and x > bw_i and x < w - 1 - bw_i:
-					px_c = px_c.lerp(Color(1.0, 0.98, 0.92, px_c.a), 0.35)
+				var px_c: Color = v_col.lerp(c_warm, tx * 0.28)
+				# 左側運動賽事專屬 3px 強調色飾條
+				if x >= bw_i and x < bw_i + 3 and y > cut:
+					px_c = px_c.lerp(border, 0.42)
+				# 微妙斜向轉播速度斜紋質感
+				if ((x + y) % 9) < 2:
+					px_c = px_c.lightened(0.04 if is_light_paper else 0.06)
+				if top_gloss > 0.001:
+					px_c.r = minf(1.0, px_c.r + (1.0 - px_c.r) * top_gloss)
+					px_c.g = minf(1.0, px_c.g + (1.0 - px_c.g) * top_gloss)
+					px_c.b = minf(1.0, px_c.b + (1.0 - px_c.b) * top_gloss)
+				# 內層細金線頂光
+				if y == bw_i and x > cut:
+					px_c = px_c.lerp(Color(1.0, 0.98, 0.90, px_c.a), 0.38)
 				img.set_pixel(x, y, px_c)
 
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
@@ -539,7 +549,7 @@ func _make_box(
 ) -> StyleBox:
 	var st: StyleBoxTexture = StyleBoxTexture.new()
 	st.texture = _get_grad_panel_tex(bg, border, bw, maxi(radius, 3))
-	var m: float = float(clampi(maxi(radius, 3) + bw + 2, 6, 14))
+	var m: float = float(clampi(maxi(radius, 3) + bw + 5, 10, 16))
 	st.texture_margin_left = m
 	st.texture_margin_right = m
 	st.texture_margin_top = m
@@ -575,10 +585,12 @@ func _style_link_button(
 	radius: int = 4,
 	hover_shift: Vector2 = Vector2.ZERO
 ) -> void:
-	var n: StyleBox = _make_box(bg, border, 1, maxi(radius, 4), 8, 4)
-	var h: StyleBox = _make_box(bg_hi, COL_GOLD, 2, maxi(radius, 4), 8, 4)
-	var p: StyleBox = _make_box(bg.darkened(0.24), COL_GOLD, 2, maxi(radius, 4), 8, 4)
-	var d: StyleBox = _make_box(Color(0.20, 0.24, 0.30, 0.68), Color(0.50, 0.56, 0.64, 0.65), 1, maxi(radius, 4), 8, 4)
+	var n: StyleBox = _make_box(bg, border, 2, maxi(radius, 4), 10, 4)
+	var h: StyleBox = _make_box(bg_hi, COL_GOLD, 2, maxi(radius, 4), 10, 4)
+	var p: StyleBox = _make_box(bg_hi.lightened(0.12), Color(1.0, 0.92, 0.42, 1.0), 3, maxi(radius, 4), 10, 4)
+	p.content_margin_top = 6.0
+	p.content_margin_bottom = 2.0
+	var d: StyleBox = _make_box(Color(0.20, 0.24, 0.30, 0.68), Color(0.50, 0.56, 0.64, 0.65), 1, maxi(radius, 4), 10, 4)
 	btn.add_theme_stylebox_override("normal", n)
 	btn.add_theme_stylebox_override("hover", h)
 	btn.add_theme_stylebox_override("pressed", p)
@@ -586,11 +598,11 @@ func _style_link_button(
 	btn.add_theme_stylebox_override("disabled", d)
 	btn.add_theme_color_override("font_color", txt_col)
 	btn.add_theme_color_override("font_hover_color", COL_GOLD)
-	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", Color(1.0, 0.98, 0.80, 1.0))
 	btn.add_theme_color_override("font_disabled_color", Color(0.7, 0.74, 0.78, 0.7))
 	var eff_sz: int = maxi(15, int(roundf(float(font_sz) * 1.12)))
 	btn.add_theme_font_size_override("font_size", eff_sz)
-	SegaUIAnim.bind_link(btn, 1.04, 0.96, hover_shift)
+	SegaUIAnim.bind_link(btn, 1.05, 0.88, hover_shift)
 
 
 func _make_label(
@@ -1134,132 +1146,148 @@ func _build_office_layer() -> void:
 	fund_plate.add_child(_lbl_off_funds)
 	top_hb.add_child(fund_plate)
 
-	# 左側經典垂直拉絲金屬選單條 (比例錨點 0.01..0.255，完全貼合 960x540 唔會遮住正中 3D 秘書！)
-	var left_rail: PanelContainer = PanelContainer.new()
-	left_rail.anchor_left = 0.01
+	# 左側無框錯落手作家用機選單帶（打破呆板工整 AI 框，露出更多 3D 社長室與秘書辦公枱！）
+	var left_rail: MarginContainer = MarginContainer.new()
+	left_rail.anchor_left = 0.008
 	left_rail.anchor_right = 0.255
-	left_rail.anchor_top = 0.105
+	left_rail.anchor_top = 0.108
 	left_rail.anchor_bottom = 0.985
-	left_rail.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.10, 0.22, 0.56), Color(0.80, 0.86, 0.94, 0.62), 1, 5, 6, 8))
+	left_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_office_layer.add_child(left_rail)
 
 	_off_left_vb = VBoxContainer.new()
-	_off_left_vb.add_theme_constant_override("separation", 6)
+	_off_left_vb.add_theme_constant_override("separation", 7)
+	_off_left_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left_rail.add_child(_off_left_vb)
+
+	var _wrap_stagger: Callable = func(ctrl: Control, pad_r: int, stretch: float = 1.0) -> MarginContainer:
+		var mc: MarginContainer = MarginContainer.new()
+		mc.add_theme_constant_override("margin_right", pad_r)
+		mc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		mc.size_flags_stretch_ratio = stretch
+		mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		mc.add_child(ctrl)
+		return mc
 
 	_btn_off_advance = Button.new()
 	_btn_off_advance.text = "▶ 前進一週"
-	_btn_off_advance.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(_btn_off_advance, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 16)
+	_style_link_button(_btn_off_advance, Color(0.10, 0.44, 0.28, 0.94), Color(0.16, 0.60, 0.36, 0.98), COL_GOLD, Color(1.0, 0.98, 0.88, 1.0), 17, 6)
 	_btn_off_advance.pressed.connect(_on_office_advance_clicked)
-	_off_left_vb.add_child(_btn_off_advance)
+	_off_left_vb.add_child(_wrap_stagger.call(_btn_off_advance, 0, 1.32))
 
 	var btn_ht: Button = Button.new()
-	btn_ht.text = "練習・留學"
-	btn_ht.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(btn_ht, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 15)
+	btn_ht.text = "練習・海外留學"
+	_style_link_button(btn_ht, Color(0.11, 0.30, 0.58, 0.92), Color(0.18, 0.44, 0.78, 0.96), Color(0.68, 0.86, 1.0, 0.92), Color.WHITE, 15, 5)
 	btn_ht.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_practice_screen("training")
 	)
-	_off_left_vb.add_child(btn_ht)
+	_off_left_vb.add_child(_wrap_stagger.call(btn_ht, 14, 1.0))
 
 	var btn_tac: Button = Button.new()
-	btn_tac.text = "システム (3D陣型)"
-	btn_tac.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(btn_tac, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 15)
+	btn_tac.text = "戰術・3D陣型"
+	_style_link_button(btn_tac, Color(0.12, 0.40, 0.24, 0.92), Color(0.18, 0.54, 0.32, 0.96), Color(0.62, 0.94, 0.72, 0.90), Color.WHITE, 15, 5)
 	btn_tac.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_tactics_screen()
 	)
-	_off_left_vb.add_child(btn_tac)
+	_off_left_vb.add_child(_wrap_stagger.call(btn_tac, 5, 1.0))
 
 	var btn_hr: Button = Button.new()
-	btn_hr.text = "人事 (球探・移籍)"
-	btn_hr.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(btn_hr, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 15)
+	btn_hr.text = "球探・轉會交涉"
+	_style_link_button(btn_hr, Color(0.56, 0.32, 0.11, 0.92), Color(0.74, 0.44, 0.16, 0.96), COL_GOLD, Color(1.0, 0.97, 0.88, 1.0), 15, 5)
 	btn_hr.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_personnel_screen("scout")
 	)
-	_off_left_vb.add_child(btn_hr)
+	_off_left_vb.add_child(_wrap_stagger.call(btn_hr, 18, 1.0))
 
 	var btn_fac: Button = Button.new()
-	btn_fac.text = "施設 (3D球場擴建)"
-	btn_fac.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(btn_fac, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 15)
+	btn_fac.text = "球場・施設擴建"
+	_style_link_button(btn_fac, Color(0.46, 0.16, 0.22, 0.92), Color(0.64, 0.24, 0.30, 0.96), Color(0.96, 0.76, 0.58, 0.90), Color.WHITE, 15, 5)
 	btn_fac.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_facilities_screen("build")
 	)
-	_off_left_vb.add_child(btn_fac)
+	_off_left_vb.add_child(_wrap_stagger.call(btn_fac, 9, 1.0))
+
+	# 底部並排雙功能掣（聯賽數據＋系統設定），打破「7條一模一樣長方形疊羅漢」嘅死板排法！
+	var util_hb: HBoxContainer = HBoxContainer.new()
+	util_hb.add_theme_constant_override("separation", 6)
+	util_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	util_hb.size_flags_stretch_ratio = 0.88
+	_off_left_vb.add_child(util_hb)
 
 	var btn_data: Button = Button.new()
-	btn_data.text = "データ室 (聯賽數據)"
+	btn_data.text = "數據室"
+	btn_data.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_data.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(btn_data, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 15)
+	_style_link_button(btn_data, Color(0.18, 0.24, 0.38, 0.92), Color(0.28, 0.38, 0.56, 0.96), COL_CHROME_EDGE, Color.WHITE, 14, 4)
 	btn_data.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_data_screen("table")
 	)
-	_off_left_vb.add_child(btn_data)
+	util_hb.add_child(btn_data)
 
 	var btn_cfg: Button = Button.new()
-	btn_cfg.text = "設定 (儲存・視角)"
+	btn_cfg.text = "設定"
+	btn_cfg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_cfg.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_tex_button(btn_cfg, "dock_badge", "strip_blue_hi", Color(0.18, 0.24, 0.38, 0.84), Color.WHITE, 14)
+	_style_link_button(btn_cfg, Color(0.24, 0.20, 0.18, 0.92), Color(0.38, 0.30, 0.24, 0.96), Color(0.86, 0.76, 0.56, 0.88), Color(0.98, 0.95, 0.88, 1.0), 14, 4)
 	btn_cfg.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_settings_modal()
 	)
-	_off_left_vb.add_child(btn_cfg)
+	util_hb.add_child(btn_cfg)
 
-	# 右上秘書進場匯報牌 (即時退地 3D 秘書頭像，留空正中偏左 0.26..0.57 俾 3D 秘書步出敬禮！)
+	# 右上秘書進場匯報牌（暖米白日系紙本備忘便條風格，配立體 3D 秘書頭像，完全打破全深藍 AI 框！）
 	_off_sec_card = PanelContainer.new()
-	_off_sec_card.anchor_left = 0.565
-	_off_sec_card.anchor_right = 0.99
+	_off_sec_card.anchor_left = 0.560
+	_off_sec_card.anchor_right = 0.990
 	_off_sec_card.anchor_top = 0.105
-	_off_sec_card.anchor_bottom = 0.32
+	_off_sec_card.anchor_bottom = 0.320
 	_off_sec_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_off_sec_card.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.11, 0.24, 0.80), COL_GOLD, 2, 6, 8, 5))
+	_off_sec_card.add_theme_stylebox_override("panel", _make_box(Color(0.95, 0.91, 0.82, 0.94), Color(0.68, 0.44, 0.18, 0.95), 2, 6, 10, 6))
 	_office_layer.add_child(_off_sec_card)
 	var st_hb: HBoxContainer = HBoxContainer.new()
 	st_hb.add_theme_constant_override("separation", 8)
 	st_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_off_sec_card.add_child(st_hb)
 	st_hb.add_child(_make_3d_portrait("secretary", Vector2(74, 74), true))
-	_lbl_off_sec_note = _make_label("秘書 佐藤美咲：球會運作順利，請指示行程。", 14, Color(0.96, 0.97, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_off_sec_note = _make_label("秘書 佐藤美咲：球會運作順利，請指示行程。", 14, Color(0.18, 0.13, 0.09, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 0)
 	_lbl_off_sec_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_off_sec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	st_hb.add_child(_lbl_off_sec_note)
 
-	# 右中球會總實力六角形面板 (完全唔遮正中 3D 秘書，一眼睇晒進攻/防守/體能/技術/速度/戰術！)
+	# 右中球會總實力六角形面板（戰術草皮綠黑板質感，一眼睇晒六維能力！）
 	var hex_card: PanelContainer = PanelContainer.new()
-	hex_card.anchor_left = 0.725
-	hex_card.anchor_right = 0.99
-	hex_card.anchor_top = 0.335
-	hex_card.anchor_bottom = 0.82
+	hex_card.anchor_left = 0.728
+	hex_card.anchor_right = 0.990
+	hex_card.anchor_top = 0.338
+	hex_card.anchor_bottom = 0.818
 	hex_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hex_card.add_theme_stylebox_override("panel", _make_box(Color(0.07, 0.14, 0.28, 0.78), COL_DIGITAL_CYAN, 2, 6, 6, 4))
+	hex_card.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.25, 0.16, 0.86), COL_GOLD, 2, 6, 8, 5))
 	_office_layer.add_child(hex_card)
 	var hex_vb: VBoxContainer = VBoxContainer.new()
 	hex_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hex_vb.add_theme_constant_override("separation", 2)
 	hex_card.add_child(hex_vb)
-	hex_vb.add_child(_make_label("★ 球會總實力六角形", 12, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 1))
+	hex_vb.add_child(_make_label("★ 球會戰術六維評估", 12, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 1))
 	_off_team_hex = RadarChartControl.new()
 	_off_team_hex.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_off_team_hex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_off_team_hex.custom_minimum_size = Vector2(180, 155)
 	hex_vb.add_child(_off_team_hex)
 
-	# 中下「本週球會內部運作指令列」(每週 2 次指令：加操 / 戰術會 / 球迷青訓日 / 理療恢復！)
+	# 中下「本週球會內部運作指令列」（胡桃木配黃銅銘牌質感，與秘書辦公枱呼應！）
 	var ops_card: PanelContainer = PanelContainer.new()
-	ops_card.anchor_left = 0.265
-	ops_card.anchor_right = 0.715
-	ops_card.anchor_top = 0.675
-	ops_card.anchor_bottom = 0.832
-	ops_card.add_theme_stylebox_override("panel", _make_box(Color(0.10, 0.14, 0.28, 0.78), COL_DIGITAL_CYAN, 1, 6, 8, 4))
+	ops_card.anchor_left = 0.268
+	ops_card.anchor_right = 0.716
+	ops_card.anchor_top = 0.678
+	ops_card.anchor_bottom = 0.834
+	ops_card.add_theme_stylebox_override("panel", _make_box(Color(0.24, 0.15, 0.09, 0.86), Color(0.90, 0.74, 0.36, 0.92), 2, 5, 10, 5))
 	_office_layer.add_child(ops_card)
 	var ops_vb: VBoxContainer = VBoxContainer.new()
 	ops_vb.add_theme_constant_override("separation", 3)
@@ -1271,17 +1299,17 @@ func _build_office_layer() -> void:
 	_off_ops_hb.add_theme_constant_override("separation", 5)
 	ops_vb.add_child(_off_ops_hb)
 
-	# 底部原版 6 大拉絲金屬捷徑牌 (比例錨點 0.265..0.77，零重疊！)
-	var dock_box: PanelContainer = PanelContainer.new()
-	dock_box.anchor_left = 0.265
-	dock_box.anchor_right = 0.77
-	dock_box.anchor_top = 0.845
+	# 底部懸浮琺瑯捷徑徽章（無沉重外框，輕盈懸浮於 3D 辦公枱前！）
+	var dock_box: MarginContainer = MarginContainer.new()
+	dock_box.anchor_left = 0.268
+	dock_box.anchor_right = 0.768
+	dock_box.anchor_top = 0.852
 	dock_box.anchor_bottom = 0.985
-	dock_box.add_theme_stylebox_override("panel", _make_box(Color(0.07, 0.10, 0.22, 0.72), COL_GOLD, 1, 6, 6, 4))
+	dock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_office_layer.add_child(dock_box)
 
 	_off_dock_hb = HBoxContainer.new()
-	_off_dock_hb.add_theme_constant_override("separation", 5)
+	_off_dock_hb.add_theme_constant_override("separation", 6)
 	dock_box.add_child(_off_dock_hb)
 
 	var shortcuts: Array = [
@@ -3263,17 +3291,18 @@ func _build_match_layer() -> void:
 	g_vb.add_child(_lbl_goal_text)
 	g_vb.add_child(_lbl_goal_sub)
 
-	# 精彩鏡頭 / 快進比賽進程 廣播狀態條 (頂部中央清爽顯示！)
+	# 精彩鏡頭 / 快進比賽進程 廣播狀態條（置於左上比數牌正下方，與右上控球球員牌對稱呼應，絕唔遮住比數同計時錶！）
 	_hl_badge_panel = PanelContainer.new()
-	_hl_badge_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_hl_badge_panel.offset_left = -210
-	_hl_badge_panel.offset_top = 10
-	_hl_badge_panel.offset_right = 210
-	_hl_badge_panel.offset_bottom = 42
+	_hl_badge_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_hl_badge_panel.offset_left = 10
+	_hl_badge_panel.offset_top = 66
+	_hl_badge_panel.offset_right = 420
+	_hl_badge_panel.offset_bottom = 104
 	_hl_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.14, 0.30, 0.78), COL_DIGITAL_CYAN, 1, 8, 12, 4))
+	_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.16, 0.30, 0.84), COL_GOLD, 2, 5, 12, 4))
 	_match_layer.add_child(_hl_badge_panel)
-	_lbl_hl_badge = _make_label("▶ 快進比賽進程… 等待精彩鏡頭", 13, COL_DIGITAL_CYAN, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_lbl_hl_badge = _make_label("▶ 快進比賽進程… 等待精彩鏡頭", 13, Color(0.96, 0.98, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_hl_badge.clip_text = true
 	_hl_badge_panel.add_child(_lbl_hl_badge)
 
 	# 光プレイ特寫條

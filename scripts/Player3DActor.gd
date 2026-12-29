@@ -82,6 +82,7 @@ var _mat_jersey: StandardMaterial3D
 var _mat_stripe: StandardMaterial3D
 var _mat_shorts: StandardMaterial3D
 var _mat_face: StandardMaterial3D
+var _mat_skin: StandardMaterial3D
 var _mat_hair: StandardMaterial3D
 var _mat_select_ring: StandardMaterial3D
 var _mat_hikari_ring: StandardMaterial3D
@@ -302,7 +303,11 @@ func _ensure_built() -> void:
 	if def_face_tex != null:
 		_mat_face.albedo_texture = def_face_tex
 	else:
-		_mat_face.albedo_color = Color(0.95, 0.78, 0.64, 1.0)
+		_mat_face.albedo_color = RTWHeadBuilder.get_base_skin_color("face_jp_young")
+
+	_mat_skin = StandardMaterial3D.new()
+	_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color("face_jp_young")
+	_mat_skin.roughness = 0.66
 
 	_mat_bar_fill = StandardMaterial3D.new()
 	_mat_bar_fill.albedo_color = Color(0.18, 0.72, 1.0, 1.0)
@@ -376,11 +381,11 @@ func _ensure_built() -> void:
 	_l_arm = _build_arm("LeftArm", -0.30, true)
 	_r_arm = _build_arm("RightArm", 0.30, false)
 
-	# --- NECK + SCULPTED SEGA SAKATSUKU RTW 3D HEAD + SILKY HAIR ---
+	# --- NECK + SCULPTED SEGA SAKATSUKU RTW 3D HEAD + FULL-COVERAGE SILKY HAIR ---
 	var neck_mi: MeshInstance3D = MeshInstance3D.new()
 	neck_mi.name = "Neck"
 	neck_mi.mesh = _mesh_neck
-	neck_mi.material_override = _mat_skin_shared
+	neck_mi.material_override = _mat_skin
 	neck_mi.position = Vector3(0.0, 1.54, 0.0)
 	_body_root.add_child(neck_mi)
 
@@ -398,20 +403,11 @@ func _ensure_built() -> void:
 
 	_hair_mi = MeshInstance3D.new()
 	_hair_mi.name = "HairCap"
-	_hair_mi.mesh = _mesh_hair
+	_hair_mi.mesh = RTWHeadBuilder.get_pitch_hair_mesh()
+	_hair_mi.scale = Vector3(0.68, 0.68, 0.68)
 	_hair_mi.material_override = _mat_hair
-	_hair_mi.position = Vector3(0.0, 0.095, -0.042)
-	_hair_mi.scale = Vector3(1.18, 1.18, 1.18)
+	_hair_mi.position = Vector3.ZERO
 	_head_node.add_child(_hair_mi)
-
-	var bangs_mi: MeshInstance3D = MeshInstance3D.new()
-	bangs_mi.name = "HairBangs"
-	bangs_mi.mesh = _mesh_hair
-	bangs_mi.material_override = _mat_hair
-	bangs_mi.position = Vector3(0.0, 0.145, 0.085)
-	bangs_mi.scale = Vector3(0.95, 0.62, 0.65)
-	bangs_mi.rotation_degrees = Vector3(24.0, 0.0, 0.0)
-	_head_node.add_child(bangs_mi)
 
 	# --- GOLDEN FLOOR SELECTION RING (Formation View) ---
 	_select_ring = MeshInstance3D.new()
@@ -531,7 +527,7 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 
 	var forearm_mi: MeshInstance3D = MeshInstance3D.new()
 	forearm_mi.mesh = _mesh_forearm
-	forearm_mi.material_override = _mat_skin_shared
+	forearm_mi.material_override = _mat_skin
 	forearm_mi.position = Vector3(0.0, -0.34, 0.0)
 	arm_pivot.add_child(forearm_mi)
 
@@ -560,7 +556,7 @@ func _build_leg(leg_name: String, x_offset: float) -> Node3D:
 
 	var thigh_mi: MeshInstance3D = MeshInstance3D.new()
 	thigh_mi.mesh = _mesh_thigh
-	thigh_mi.material_override = _mat_skin_shared
+	thigh_mi.material_override = _mat_skin
 	thigh_mi.position = Vector3(0.0, -0.125, 0.0)
 	leg_pivot.add_child(thigh_mi)
 
@@ -660,6 +656,8 @@ func configure(
 		if f_tex != null:
 			_mat_face.albedo_texture = f_tex
 			_mat_face.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+		if _mat_skin != null:
+			_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color(fkey)
 
 	set_label_text(p_name, show_label and not p_name.is_empty())
 

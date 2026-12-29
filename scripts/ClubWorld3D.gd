@@ -343,6 +343,8 @@ var _tex_pitch: Texture2D = null
 var _tex_crowd: Texture2D = null
 var _tex_city_window: Texture2D = null
 var _tex_ad_boards: Texture2D = null
+var _tex_stadium_skyline: Texture2D = null
+var _tex_training_campus: Texture2D = null
 
 # Shared World Materials
 var _mat_club_accent: StandardMaterial3D
@@ -375,6 +377,7 @@ var _office_sec_l_arm: Node3D
 var _office_sec_r_arm: Node3D
 var _office_sec_walk_progress: float = 0.0
 var _office_sec_bow_timer: float = 0.0
+var _office_sec_greet_timer: float = 0.0
 var _office_bg_tex: Texture2D = null
 
 # A. Stadium (4 visual upgrade tiers: lv 0..3 with crowd_stands.jpg)
@@ -563,6 +566,8 @@ func _load_textures() -> void:
 	_tex_city_window = _load_tex_safe("res://assets/textures/city_window.jpg")
 	_office_bg_tex = _load_tex_safe("res://assets/textures/office_room_bg.jpg")
 	_tex_ad_boards = _load_tex_safe("res://assets/textures/ad_boards.jpg")
+	_tex_stadium_skyline = _load_tex_safe("res://assets/textures/stadium_skyline_bg.jpg")
+	_tex_training_campus = _load_tex_safe("res://assets/textures/training_campus_bg.jpg")
 
 
 func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> StandardMaterial3D:
@@ -745,8 +750,63 @@ func _build_office_interior() -> void:
 	sec_rim.omni_range = 10.0
 	_office_root.add_child(sec_rim)
 
-	# 3. Live Articulated 3D Secretary who walks out from the left open oak doorway!
+	# 3. Executive 3D Secretary Desk with PC monitor, club folders, coffee mug & brass nameplate!
+	_build_office_secretary_desk()
+
+	# 4. Live Articulated 3D Secretary who walks out from the left open oak doorway behind her desk!
 	_build_office_secretary()
+
+
+func _build_office_secretary_desk() -> void:
+	var desk: Node3D = Node3D.new()
+	desk.name = "SecretaryDesk3D"
+	desk.position = Vector3(-0.32, 0.02, 1.02)
+	desk.rotation_degrees = Vector3(0.0, 10.0, 0.0)
+	_office_root.add_child(desk)
+
+	var oak_top: StandardMaterial3D = _make_std_mat(Color(0.56, 0.36, 0.21, 1.0), 0.38)
+	var walnut_body: StandardMaterial3D = _make_std_mat(Color(0.35, 0.22, 0.13, 1.0), 0.56)
+	var leather_pad: StandardMaterial3D = _make_std_mat(Color(0.11, 0.20, 0.16, 1.0), 0.62)
+	var brass_mat: StandardMaterial3D = _make_std_mat(Color(0.92, 0.76, 0.28, 1.0), 0.24)
+	var pc_case: StandardMaterial3D = _make_std_mat(Color(0.84, 0.86, 0.88, 1.0), 0.44)
+	var pc_screen: StandardMaterial3D = _make_std_mat(Color(0.24, 0.66, 0.96, 1.0), 0.15, true)
+	var paper_mat: StandardMaterial3D = _make_std_mat(Color(0.97, 0.96, 0.92, 1.0), 0.75)
+	var folder_blue: StandardMaterial3D = _make_std_mat(Color(0.16, 0.36, 0.74, 1.0), 0.55)
+	var folder_red: StandardMaterial3D = _make_std_mat(Color(0.78, 0.20, 0.22, 1.0), 0.55)
+	var mug_mat: StandardMaterial3D = _make_std_mat(Color(0.96, 0.92, 0.84, 1.0), 0.32)
+
+	# Polished wooden desk top, front modesty panel & twin side drawer pedestals
+	_add_box(desk, Vector3(1.88, 0.075, 0.78), Vector3(0.0, 0.78, 0.0), oak_top)
+	_add_box(desk, Vector3(1.74, 0.72, 0.06), Vector3(0.0, 0.39, 0.30), walnut_body)
+	_add_box(desk, Vector3(0.42, 0.74, 0.70), Vector3(-0.68, 0.38, 0.0), walnut_body)
+	_add_box(desk, Vector3(0.42, 0.74, 0.70), Vector3(0.68, 0.38, 0.0), walnut_body)
+	# Brass drawer handles + front executive brass nameplate
+	for dy: float in [0.22, 0.44, 0.62]:
+		_add_box(desk, Vector3(0.12, 0.022, 0.028), Vector3(-0.68, dy, -0.36), brass_mat)
+		_add_box(desk, Vector3(0.12, 0.022, 0.028), Vector3(0.68, dy, -0.36), brass_mat)
+	_add_box(desk, Vector3(0.36, 0.085, 0.03), Vector3(0.0, 0.855, 0.28), brass_mat, Vector3(-16.0, 0.0, 0.0))
+
+	# Green executive leather blotter pad in center
+	_add_box(desk, Vector3(0.66, 0.012, 0.40), Vector3(0.0, 0.822, -0.02), leather_pad)
+
+	# 2002 Classic LCD Monitor on right side (angled slightly toward secretary)
+	var mon_pivot: Node3D = Node3D.new()
+	mon_pivot.position = Vector3(0.56, 0.82, -0.04)
+	mon_pivot.rotation_degrees = Vector3(0.0, -32.0, 0.0)
+	desk.add_child(mon_pivot)
+	_add_box(mon_pivot, Vector3(0.16, 0.025, 0.14), Vector3(0.0, 0.012, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.055, 0.14, 0.055), Vector3(0.0, 0.08, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.42, 0.30, 0.055), Vector3(0.0, 0.26, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.36, 0.24, 0.012), Vector3(0.0, 0.26, -0.028), pc_screen)
+
+	# Stacked club scouting folders + schedule sheets + desk calendar on left side
+	_add_box(desk, Vector3(0.28, 0.024, 0.34), Vector3(-0.56, 0.83, -0.06), folder_blue, Vector3(0.0, 8.0, 0.0))
+	_add_box(desk, Vector3(0.26, 0.020, 0.32), Vector3(-0.54, 0.852, -0.05), folder_red, Vector3(0.0, -6.0, 0.0))
+	_add_box(desk, Vector3(0.22, 0.014, 0.28), Vector3(-0.53, 0.870, -0.05), paper_mat, Vector3(0.0, -2.0, 0.0))
+	# Desk calendar & warm coffee mug
+	_add_box(desk, Vector3(0.16, 0.12, 0.09), Vector3(-0.34, 0.875, 0.16), paper_mat, Vector3(-18.0, 14.0, 0.0))
+	_add_cyl(desk, 0.045, 0.040, 0.10, Vector3(0.26, 0.87, 0.16), mug_mat, 10)
+	_add_cyl(desk, 0.036, 0.036, 0.012, Vector3(0.26, 0.916, 0.16), walnut_body, 10)
 
 
 func _build_office_secretary() -> void:
@@ -823,11 +883,13 @@ func _build_office_secretary() -> void:
 
 	_office_sec_walk_progress = 0.0
 	_office_sec_bow_timer = 0.0
+	_office_sec_greet_timer = 0.0
 
 
 func trigger_office_secretary_walk_in() -> void:
 	_office_sec_walk_progress = 0.0
 	_office_sec_bow_timer = 0.0
+	_office_sec_greet_timer = 0.0
 	if _office_secretary != null:
 		_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
 		_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
@@ -837,6 +899,8 @@ func trigger_office_secretary_walk_in() -> void:
 		_office_sec_l_leg.rotation = Vector3.ZERO
 	if _office_sec_r_leg != null:
 		_office_sec_r_leg.rotation = Vector3.ZERO
+	if _office_sec_l_arm != null:
+		_office_sec_l_arm.rotation = Vector3.ZERO
 	if _office_sec_r_arm != null:
 		_office_sec_r_arm.rotation = Vector3.ZERO
 
@@ -863,28 +927,65 @@ func _build_parklands_and_clouds() -> void:
 	_add_box(land_root, Vector3(24.0, 0.12, 3.6), Vector3(-6.0, -0.07, 24.5), path_mat)
 	_add_box(land_root, Vector3(26.0, 0.14, 18.0), Vector3(-23.5, -0.06, 24.5), curb_mat)
 
-	# Distant rolling Japanese hillside silhouettes & pastel city skyline along far horizon
-	var hill_mat: StandardMaterial3D = _make_std_mat(Color(0.18, 0.48, 0.28, 1.0), 0.95)
-	var hill_positions: Array[Vector3] = [
-		Vector3(-68.0, -4.0, -56.0),
-		Vector3(-24.0, -5.0, -64.0),
-		Vector3(28.0, -4.5, -62.0),
-		Vector3(72.0, -4.0, -52.0),
-		Vector3(-82.0, -4.5, 6.0),
-		Vector3(76.0, -4.5, 14.0),
-	]
-	for hp in hill_positions:
-		_add_sphere(land_root, 24.0, hp, hill_mat, 10, 6, Vector3(1.5, 0.55, 1.1))
+	# ★ Real Photographic 360° Japanese Stadium Horizon Panorama (Mt Fuji, Tokyo/Yokohama Skyline, Park Trees & Clouds!)
+	if _tex_stadium_skyline != null:
+		var sky_cyl: CylinderMesh = CylinderMesh.new()
+		sky_cyl.top_radius = 78.0
+		sky_cyl.bottom_radius = 78.0
+		sky_cyl.height = 46.0
+		sky_cyl.radial_segments = 40
+		sky_cyl.cap_top = false
+		sky_cyl.cap_bottom = false
+		var sky_mat: StandardMaterial3D = StandardMaterial3D.new()
+		sky_mat.albedo_texture = _tex_stadium_skyline
+		sky_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sky_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		sky_mat.uv1_scale = Vector3(2.0, 1.0, 1.0)
+		var sky_mi: MeshInstance3D = MeshInstance3D.new()
+		sky_mi.name = "StadiumSkylinePanorama360"
+		sky_mi.mesh = sky_cyl
+		sky_mi.material_override = sky_mat
+		sky_mi.position = Vector3(0.0, 16.5, 4.0)
+		land_root.add_child(sky_mi)
 
-	var bldg_mat_a: StandardMaterial3D = _make_std_mat(Color(0.76, 0.83, 0.92, 1.0), 0.80)
-	var bldg_mat_b: StandardMaterial3D = _make_std_mat(Color(0.84, 0.88, 0.94, 1.0), 0.80)
-	for i in range(12):
-		var bx: float = -54.0 + float(i) * 10.0
-		var bh: float = 8.0 + float((i * 7) % 13)
-		var bz: float = -54.0 - float((i * 3) % 7)
-		_add_box(land_root, Vector3(5.2, bh, 5.0), Vector3(bx, bh * 0.5 - 0.14, bz), bldg_mat_a if (i % 2 == 0) else bldg_mat_b)
+	# ★ Real Photographic Club & Training Campus Scenic Backdrop Wall behind Clubhouse & Practice Pitch
+	if _tex_training_campus != null:
+		var campus_mat: StandardMaterial3D = StandardMaterial3D.new()
+		campus_mat.albedo_texture = _tex_training_campus
+		campus_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		campus_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# South-West & South-East lush sunlit campus backdrop behind Clubhouse + Training Pitch
+		var q_south: QuadMesh = QuadMesh.new()
+		q_south.size = Vector2(92.0, 24.0)
+		var mi_south: MeshInstance3D = MeshInstance3D.new()
+		mi_south.name = "CampusBackdropSouth"
+		mi_south.mesh = q_south
+		mi_south.material_override = campus_mat
+		mi_south.position = Vector3(-4.0, 11.2, 52.0)
+		mi_south.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		land_root.add_child(mi_south)
 
-	# Fluffy floating 3D Sega clouds drifting in the blue sky
+		var q_east: QuadMesh = QuadMesh.new()
+		q_east.size = Vector2(68.0, 22.0)
+		var mi_east: MeshInstance3D = MeshInstance3D.new()
+		mi_east.name = "CampusBackdropEast"
+		mi_east.mesh = q_east
+		mi_east.material_override = campus_mat
+		mi_east.position = Vector3(42.0, 10.2, 26.0)
+		mi_east.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+		land_root.add_child(mi_east)
+
+		var q_west: QuadMesh = QuadMesh.new()
+		q_west.size = Vector2(68.0, 22.0)
+		var mi_west: MeshInstance3D = MeshInstance3D.new()
+		mi_west.name = "CampusBackdropWest"
+		mi_west.mesh = q_west
+		mi_west.material_override = campus_mat
+		mi_west.position = Vector3(-50.0, 10.2, 26.0)
+		mi_west.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		land_root.add_child(mi_west)
+
+	# Soft floating 3D foreground clouds drifting gently across the upper sky
 	var cloud_mat: StandardMaterial3D = _make_std_mat(Color(0.98, 0.99, 1.0, 1.0), 0.95, true)
 	var cloud_coords: Array[Vector3] = [
 		Vector3(-44.0, 26.0, -34.0),
@@ -2537,70 +2638,139 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_world_time += dt
 
-	# Live Articulated 3D Secretary walking out from the left oak doorway & greeting President!
+	# Live Articulated 3D Secretary walking out behind her desk with rich multi-stage gestures!
 	if _office_secretary != null and _camera_mode == "office":
 		if _office_sec_walk_progress < 1.0:
-			_office_sec_walk_progress = minf(1.0, _office_sec_walk_progress + dt * 0.68)
+			_office_sec_walk_progress = minf(1.0, _office_sec_walk_progress + dt * 0.62)
 			var p: float = _office_sec_walk_progress
 			var ease_p: float = 1.0 - pow(1.0 - p, 2.2)
-			var stride: float = sin(p * PI * 7.0)
-			var bob: float = absf(sin(p * PI * 7.0)) * 0.045
+			var stride: float = sin(p * PI * 7.5)
+			var bob: float = absf(sin(p * PI * 7.5)) * 0.048
 			_office_secretary.position = Vector3(
-				lerpf(-2.65, -0.35, ease_p),
+				lerpf(-2.65, -0.34, ease_p),
 				0.04 + bob,
-				lerpf(-0.25, 0.55, ease_p)
+				lerpf(-0.25, 0.42, ease_p)
 			)
-			# Walk facing right out of doorway, then turn gracefully to face the President
-			var turn_t: float = clampf((p - 0.72) / 0.28, 0.0, 1.0)
+			# Walk briskly behind desk, then turn gracefully to greet President across desk
+			var turn_t: float = clampf((p - 0.70) / 0.30, 0.0, 1.0)
 			var smooth_turn: float = turn_t * turn_t * (3.0 - 2.0 * turn_t)
-			_office_secretary.rotation_degrees.y = lerpf(76.0, 14.0, smooth_turn)
+			_office_secretary.rotation_degrees.y = lerpf(78.0, 12.0, smooth_turn)
 			var swing_amp: float = 1.0 - smooth_turn * 0.85
 			if _office_sec_l_leg != null:
-				_office_sec_l_leg.rotation.x = stride * 0.48 * swing_amp
+				_office_sec_l_leg.rotation.x = stride * 0.50 * swing_amp
 			if _office_sec_r_leg != null:
-				_office_sec_r_leg.rotation.x = -stride * 0.48 * swing_amp
+				_office_sec_r_leg.rotation.x = -stride * 0.50 * swing_amp
 			if _office_sec_r_arm != null:
-				_office_sec_r_arm.rotation.x = stride * 0.40 * swing_amp
+				_office_sec_r_arm.rotation.x = stride * 0.44 * swing_amp
 				_office_sec_r_arm.rotation.z = 0.0
 			if _office_sec_l_arm != null:
-				_office_sec_l_arm.rotation.x = -stride * 0.08 * swing_amp
-			_office_sec_body.position.y = 0.72 + bob * 0.4
-			_office_sec_body.rotation.x = 0.05 * swing_amp
-			_office_sec_head.rotation.y = lerpf(-0.18, 0.0, smooth_turn)
+				_office_sec_l_arm.rotation.x = -stride * 0.12 * swing_amp
+				_office_sec_l_arm.rotation.z = 0.0
+			_office_sec_body.position.y = 0.72 + bob * 0.45
+			_office_sec_body.rotation.x = 0.06 * swing_amp
+			_office_sec_body.rotation.z = stride * 0.03 * swing_amp
+			_office_sec_head.rotation.y = lerpf(-0.22, 0.0, smooth_turn)
 			_office_sec_head.rotation.x = 0.0
+			_office_sec_head.rotation.z = 0.0
 			if _office_sec_walk_progress >= 1.0:
-				_office_sec_bow_timer = 1.35
+				_office_sec_bow_timer = 1.25
+				_office_sec_greet_timer = 1.85
 		else:
-			# Arrived on Persian rug: settle stance, perform polite bow, then lively idle + gentle wave
 			_office_secretary.position.y = lerpf(_office_secretary.position.y, 0.04, clampf(dt * 8.0, 0.0, 1.0))
-			_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 14.0, clampf(dt * 6.0, 0.0, 1.0))
 			if _office_sec_l_leg != null:
 				_office_sec_l_leg.rotation.x = lerpf(_office_sec_l_leg.rotation.x, 0.0, clampf(dt * 8.0, 0.0, 1.0))
 			if _office_sec_r_leg != null:
 				_office_sec_r_leg.rotation.x = lerpf(_office_sec_r_leg.rotation.x, 0.0, clampf(dt * 8.0, 0.0, 1.0))
 			if _office_sec_bow_timer > 0.0:
+				# Stage 2: Graceful Japanese Bow (お辞儀)
 				_office_sec_bow_timer = maxf(0.0, _office_sec_bow_timer - dt)
-				var bow_phase: float = sin((_office_sec_bow_timer / 1.35) * PI)
-				_office_sec_body.rotation.x = bow_phase * 0.34
-				_office_sec_head.rotation.x = bow_phase * 0.16
+				var bow_phase: float = sin((_office_sec_bow_timer / 1.25) * PI)
+				_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 12.0, clampf(dt * 6.0, 0.0, 1.0))
+				_office_sec_body.rotation.x = bow_phase * 0.36
+				_office_sec_body.rotation.z = 0.0
+				_office_sec_head.rotation.x = bow_phase * 0.18
 				_office_sec_head.rotation.y = 0.0
+				_office_sec_head.rotation.z = 0.0
 				if _office_sec_r_arm != null:
-					_office_sec_r_arm.rotation.x = -bow_phase * 0.25
+					_office_sec_r_arm.rotation.x = -bow_phase * 0.28
 					_office_sec_r_arm.rotation.z = 0.0
-			else:
-				_office_sec_body.position.y = 0.72 + sin(_world_time * 2.2) * 0.014
-				_office_sec_body.rotation.x = lerpf(_office_sec_body.rotation.x, 0.0, clampf(dt * 6.0, 0.0, 1.0))
-				_office_sec_head.rotation.y = sin(_world_time * 0.75) * 0.18
-				_office_sec_head.rotation.x = sin(_world_time * 1.1) * 0.055
+				if _office_sec_l_arm != null:
+					_office_sec_l_arm.rotation.x = -bow_phase * 0.18
+			elif _office_sec_greet_timer > 0.0:
+				# Stage 3: Enthusiastic Welcome Wave + Presenting Schedule Clipboard
+				_office_sec_greet_timer = maxf(0.0, _office_sec_greet_timer - dt)
+				var g_t: float = 1.0 - (_office_sec_greet_timer / 1.85)
+				var g_env: float = sin(g_t * PI)
+				_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 12.0, clampf(dt * 6.0, 0.0, 1.0))
+				_office_sec_body.position.y = 0.72 + g_env * 0.025
+				_office_sec_body.rotation.x = -0.05 * g_env
+				_office_sec_body.rotation.z = 0.04 * g_env
+				_office_sec_head.rotation.x = -0.04 * g_env
+				_office_sec_head.rotation.y = sin(g_t * PI * 2.0) * 0.08
+				_office_sec_head.rotation.z = -0.10 * g_env
 				if _office_sec_r_arm != null:
-					var wave_cycle: float = fmod(_world_time, 6.5)
-					if wave_cycle < 1.4:
-						var w_env: float = sin((wave_cycle / 1.4) * PI)
-						_office_sec_r_arm.rotation.x = -0.35 * w_env
-						_office_sec_r_arm.rotation.z = (0.55 + sin(_world_time * 10.0) * 0.22) * w_env
-					else:
-						_office_sec_r_arm.rotation.x = lerpf(_office_sec_r_arm.rotation.x, sin(_world_time * 1.5) * 0.04, clampf(dt * 5.0, 0.0, 1.0))
-						_office_sec_r_arm.rotation.z = lerpf(_office_sec_r_arm.rotation.z, 0.0, clampf(dt * 5.0, 0.0, 1.0))
+					_office_sec_r_arm.rotation.x = -0.58 * g_env
+					_office_sec_r_arm.rotation.z = (0.78 + sin(_world_time * 12.0) * 0.26) * g_env
+				if _office_sec_l_arm != null:
+					_office_sec_l_arm.rotation.x = -0.32 * g_env
+			else:
+				# Stage 4: Lively 4-gesture Office Routine (Wave -> Check Clipboard -> Glance at PC Monitor -> Briefing Nod)
+				var cyc: float = fmod(_world_time, 14.0)
+				_office_sec_body.position.y = 0.72 + sin(_world_time * 2.3) * 0.014
+				var tgt_yaw: float = 12.0
+				var tgt_body_x: float = 0.0
+				var tgt_body_z: float = 0.0
+				var tgt_head_x: float = sin(_world_time * 1.1) * 0.04
+				var tgt_head_y: float = sin(_world_time * 0.75) * 0.14
+				var tgt_head_z: float = 0.0
+				var tgt_r_ax: float = sin(_world_time * 1.5) * 0.04
+				var tgt_r_az: float = 0.0
+				var tgt_l_ax: float = 0.0
+
+				if cyc < 2.4:
+					# (A) Cheerful Wave + Warm Head Tilt
+					var env_a: float = sin((cyc / 2.4) * PI)
+					tgt_head_z = -0.10 * env_a
+					tgt_body_z = 0.03 * env_a
+					tgt_r_ax = -0.48 * env_a
+					tgt_r_az = (0.68 + sin(_world_time * 11.0) * 0.24) * env_a
+				elif cyc < 5.6:
+					# (B) Inspecting Schedule Clipboard + Double Affirming Nod
+					var env_b: float = sin(((cyc - 2.4) / 3.2) * PI)
+					tgt_l_ax = -0.42 * env_b
+					tgt_r_ax = -0.26 * env_b
+					tgt_r_az = -0.18 * env_b
+					tgt_head_x = 0.24 * env_b + sin((cyc - 2.4) * 5.2) * 0.08 * env_b
+					tgt_head_y = -0.16 * env_b
+				elif cyc < 9.0:
+					# (C) Turning to check PC Monitor on desk & leaning slightly
+					var env_c: float = sin(((cyc - 5.6) / 3.4) * PI)
+					tgt_yaw = 12.0 - 28.0 * env_c
+					tgt_body_x = 0.10 * env_c
+					tgt_head_y = 0.22 * env_c
+					tgt_head_x = 0.10 * env_c
+					tgt_r_ax = -0.34 * env_c
+				elif cyc < 11.6:
+					# (D) Expressive Briefing Gesture ("社長，請下指示！")
+					var env_d: float = sin(((cyc - 9.0) / 2.6) * PI)
+					tgt_body_x = -0.04 * env_d
+					tgt_head_x = sin((cyc - 9.0) * 4.5) * 0.10 * env_d
+					tgt_r_ax = -0.44 * env_d
+					tgt_r_az = 0.24 * env_d
+					tgt_l_ax = -0.24 * env_d
+
+				var blend: float = clampf(dt * 6.0, 0.0, 1.0)
+				_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, tgt_yaw, blend)
+				_office_sec_body.rotation.x = lerpf(_office_sec_body.rotation.x, tgt_body_x, blend)
+				_office_sec_body.rotation.z = lerpf(_office_sec_body.rotation.z, tgt_body_z, blend)
+				_office_sec_head.rotation.x = lerpf(_office_sec_head.rotation.x, tgt_head_x, blend)
+				_office_sec_head.rotation.y = lerpf(_office_sec_head.rotation.y, tgt_head_y, blend)
+				_office_sec_head.rotation.z = lerpf(_office_sec_head.rotation.z, tgt_head_z, blend)
+				if _office_sec_r_arm != null:
+					_office_sec_r_arm.rotation.x = lerpf(_office_sec_r_arm.rotation.x, tgt_r_ax, blend)
+					_office_sec_r_arm.rotation.z = lerpf(_office_sec_r_arm.rotation.z, tgt_r_az, blend)
+				if _office_sec_l_arm != null:
+					_office_sec_l_arm.rotation.x = lerpf(_office_sec_l_arm.rotation.x, tgt_l_ax, blend)
 
 	# Ambient sky clouds & waving club flags
 	for i in range(_clouds.size()):
