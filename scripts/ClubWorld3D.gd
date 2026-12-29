@@ -679,18 +679,27 @@ func _build_environment_and_sun() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
 	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.08, 0.44, 0.92, 1.0)
-	sky_mat.sky_horizon_color = Color(0.64, 0.86, 1.0, 1.0)
-	sky_mat.ground_bottom_color = Color(0.16, 0.34, 0.18, 1.0)
-	sky_mat.ground_horizon_color = Color(0.56, 0.78, 0.88, 1.0)
-	sky_mat.sun_angle_max = 16.0
+	sky_mat.sky_top_color = Color(0.07, 0.36, 0.84, 1.0)
+	sky_mat.sky_horizon_color = Color(0.76, 0.86, 0.96, 1.0)
+	sky_mat.ground_bottom_color = Color(0.14, 0.30, 0.16, 1.0)
+	sky_mat.ground_horizon_color = Color(0.56, 0.76, 0.86, 1.0)
+	sky_mat.sun_angle_max = 18.0
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.84, 0.89, 0.96, 1.0)
-	env.ambient_light_energy = 0.62
+	env.ambient_light_color = Color(0.86, 0.90, 0.98, 1.0)
+	env.ambient_light_energy = 0.60
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = 1.04
+	env.glow_enabled = true
+	env.glow_intensity = 0.24
+	env.glow_bloom = 0.10
+	env.glow_hdr_threshold = 1.08
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.12
 	_world_env = env
 
 	var we: WorldEnvironment = WorldEnvironment.new()
@@ -698,14 +707,23 @@ func _build_environment_and_sun() -> void:
 	we.environment = env
 	add_child(we)
 
-	# Single warm afternoon DirectionalLight3D, shadowless for locked 60fps on iPhone Xogot
+	# Warm golden-afternoon DirectionalLight3D, shadowless for locked 60fps on iPhone Xogot
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "SunLight"
-	sun.light_color = Color(1.0, 0.95, 0.86, 1.0)
-	sun.light_energy = 1.28
+	sun.light_color = Color(1.0, 0.94, 0.84, 1.0)
+	sun.light_energy = 1.32
 	sun.shadow_enabled = false
-	sun.rotation_degrees = Vector3(-44.0, 36.0, 0.0)
+	sun.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
 	add_child(sun)
+
+	# Soft cool sky bounce fill so shadow sides of 3D players & jerseys stay luminous and crisp
+	var sky_fill: DirectionalLight3D = DirectionalLight3D.new()
+	sky_fill.name = "SkyBounceFill"
+	sky_fill.light_color = Color(0.76, 0.88, 1.0, 1.0)
+	sky_fill.light_energy = 0.34
+	sky_fill.shadow_enabled = false
+	sky_fill.rotation_degrees = Vector3(-24.0, -142.0, 0.0)
+	add_child(sky_fill)
 
 
 # ==============================================================================
@@ -735,37 +753,101 @@ func _build_office_interior() -> void:
 	bg_plane.position = Vector3(0.0, 1.38, -3.4)
 	_office_root.add_child(bg_plane)
 
-	# 2. Warm Studio Key Light & Soft Fill Light illuminating the 3D Secretary in foreground
+	# 2. Warm Studio Key Light, Golden Window Rim & Soft Sky Fill illuminating the 3D Secretary
 	var sec_key: OmniLight3D = OmniLight3D.new()
-	sec_key.position = Vector3(-0.8, 2.55, 2.45)
+	sec_key.position = Vector3(-0.9, 2.60, 2.50)
 	sec_key.light_color = Color(1.0, 0.96, 0.90, 1.0)
-	sec_key.light_energy = 1.55
+	sec_key.light_energy = 1.62
 	sec_key.omni_range = 12.0
 	_office_root.add_child(sec_key)
 
 	var sec_rim: OmniLight3D = OmniLight3D.new()
-	sec_rim.position = Vector3(1.8, 2.2, 0.9)
-	sec_rim.light_color = Color(0.86, 0.94, 1.0, 1.0)
-	sec_rim.light_energy = 0.72
+	sec_rim.position = Vector3(1.9, 2.35, 0.85)
+	sec_rim.light_color = Color(1.0, 0.90, 0.72, 1.0)
+	sec_rim.light_energy = 0.88
 	sec_rim.omni_range = 10.0
 	_office_root.add_child(sec_rim)
 
-	# 3. Live Articulated 3D Secretary in matching royal navy blazer (photo-4.jpg) standing cleanly by the sunlit stadium window without blocking photo-6.jpg's executive desk!
+	var sec_fill: OmniLight3D = OmniLight3D.new()
+	sec_fill.position = Vector3(-2.1, 1.65, 1.8)
+	sec_fill.light_color = Color(0.84, 0.92, 1.0, 1.0)
+	sec_fill.light_energy = 0.52
+	sec_fill.omni_range = 10.0
+	_office_root.add_child(sec_fill)
+
+	# 3. Executive 3D Secretary Desk with PC monitor, club folders, coffee mug & brass nameplate!
+	_build_office_secretary_desk()
+
+	# 4. Live Articulated 3D Secretary who walks out from the left open oak doorway behind her desk!
 	_build_office_secretary()
+
+
+func _build_office_secretary_desk() -> void:
+	var desk: Node3D = Node3D.new()
+	desk.name = "SecretaryDesk3D"
+	desk.position = Vector3(-0.32, 0.02, 1.02)
+	desk.rotation_degrees = Vector3(0.0, 10.0, 0.0)
+	_office_root.add_child(desk)
+
+	var oak_top: StandardMaterial3D = _make_std_mat(Color(0.58, 0.37, 0.21, 1.0), 0.28)
+	var walnut_body: StandardMaterial3D = _make_std_mat(Color(0.36, 0.22, 0.13, 1.0), 0.48)
+	var leather_pad: StandardMaterial3D = _make_std_mat(Color(0.10, 0.22, 0.17, 1.0), 0.54)
+	var brass_mat: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.30, 1.0), 0.18)
+	brass_mat.metallic = 0.75
+	var pc_case: StandardMaterial3D = _make_std_mat(Color(0.86, 0.88, 0.91, 1.0), 0.40)
+	var pc_screen: StandardMaterial3D = _make_std_mat(Color(0.24, 0.68, 0.98, 1.0), 0.12, true)
+	var paper_mat: StandardMaterial3D = _make_std_mat(Color(0.98, 0.96, 0.92, 1.0), 0.72)
+	var folder_blue: StandardMaterial3D = _make_std_mat(Color(0.16, 0.38, 0.78, 1.0), 0.50)
+	var folder_red: StandardMaterial3D = _make_std_mat(Color(0.80, 0.22, 0.24, 1.0), 0.50)
+	var mug_mat: StandardMaterial3D = _make_std_mat(Color(0.96, 0.92, 0.84, 1.0), 0.32)
+
+	# Polished wooden desk top, front modesty panel & twin side drawer pedestals
+	_add_box(desk, Vector3(1.88, 0.075, 0.78), Vector3(0.0, 0.78, 0.0), oak_top)
+	_add_box(desk, Vector3(1.74, 0.72, 0.06), Vector3(0.0, 0.39, 0.30), walnut_body)
+	_add_box(desk, Vector3(0.42, 0.74, 0.70), Vector3(-0.68, 0.38, 0.0), walnut_body)
+	_add_box(desk, Vector3(0.42, 0.74, 0.70), Vector3(0.68, 0.38, 0.0), walnut_body)
+	# Brass drawer handles + front executive brass nameplate
+	for dy: float in [0.22, 0.44, 0.62]:
+		_add_box(desk, Vector3(0.12, 0.022, 0.028), Vector3(-0.68, dy, -0.36), brass_mat)
+		_add_box(desk, Vector3(0.12, 0.022, 0.028), Vector3(0.68, dy, -0.36), brass_mat)
+	_add_box(desk, Vector3(0.36, 0.085, 0.03), Vector3(0.0, 0.855, 0.28), brass_mat, Vector3(-16.0, 0.0, 0.0))
+
+	# Green executive leather blotter pad in center
+	_add_box(desk, Vector3(0.66, 0.012, 0.40), Vector3(0.0, 0.822, -0.02), leather_pad)
+
+	# 2002 Classic LCD Monitor on right side (angled slightly toward secretary)
+	var mon_pivot: Node3D = Node3D.new()
+	mon_pivot.position = Vector3(0.56, 0.82, -0.04)
+	mon_pivot.rotation_degrees = Vector3(0.0, -32.0, 0.0)
+	desk.add_child(mon_pivot)
+	_add_box(mon_pivot, Vector3(0.16, 0.025, 0.14), Vector3(0.0, 0.012, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.055, 0.14, 0.055), Vector3(0.0, 0.08, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.42, 0.30, 0.055), Vector3(0.0, 0.26, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.36, 0.24, 0.012), Vector3(0.0, 0.26, -0.028), pc_screen)
+
+	# Stacked club scouting folders + schedule sheets + desk calendar on left side
+	_add_box(desk, Vector3(0.28, 0.024, 0.34), Vector3(-0.56, 0.83, -0.06), folder_blue, Vector3(0.0, 8.0, 0.0))
+	_add_box(desk, Vector3(0.26, 0.020, 0.32), Vector3(-0.54, 0.852, -0.05), folder_red, Vector3(0.0, -6.0, 0.0))
+	_add_box(desk, Vector3(0.22, 0.014, 0.28), Vector3(-0.53, 0.870, -0.05), paper_mat, Vector3(0.0, -2.0, 0.0))
+	# Desk calendar & warm coffee mug
+	_add_box(desk, Vector3(0.16, 0.12, 0.09), Vector3(-0.34, 0.875, 0.16), paper_mat, Vector3(-18.0, 14.0, 0.0))
+	_add_cyl(desk, 0.045, 0.040, 0.10, Vector3(0.26, 0.87, 0.16), mug_mat, 10)
+	_add_cyl(desk, 0.036, 0.036, 0.012, Vector3(0.26, 0.916, 0.16), walnut_body, 10)
 
 
 func _build_office_secretary() -> void:
 	_office_secretary = Node3D.new()
 	_office_secretary.name = "OfficeSecretary3D"
-	_office_secretary.position = Vector3(-2.45, 0.04, -0.20)
+	_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
 	_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
-	_office_secretary.scale = Vector3(0.96, 0.96, 0.96)
+	_office_secretary.scale = Vector3(1.10, 1.10, 1.10)
 	_office_root.add_child(_office_secretary)
 
-	var blazer_charcoal: StandardMaterial3D = _make_std_mat(Color(0.14, 0.24, 0.46, 1.0), 0.48)
-	var skirt_charcoal: StandardMaterial3D = _make_std_mat(Color(0.11, 0.19, 0.38, 1.0), 0.54)
-	var blouse_cream: StandardMaterial3D = _make_std_mat(Color(0.98, 0.98, 1.0, 1.0), 0.44)
-	var gold_btn: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.30, 1.0), 0.24)
+	var blazer_charcoal: StandardMaterial3D = _make_std_mat(Color(0.20, 0.24, 0.34, 1.0), 0.46)
+	var skirt_charcoal: StandardMaterial3D = _make_std_mat(Color(0.15, 0.19, 0.28, 1.0), 0.52)
+	var blouse_cream: StandardMaterial3D = _make_std_mat(Color(0.98, 0.96, 0.91, 1.0), 0.40)
+	var gold_btn: StandardMaterial3D = _make_std_mat(Color(0.98, 0.84, 0.34, 1.0), 0.20)
+	gold_btn.metallic = 0.78
 	var skin_mat: StandardMaterial3D = RTWHeadBuilder.make_skin_material("face_secretary", Color.WHITE, 0.96)
 	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.16, 1.0), 0.36)
 	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.46, 0.28, 0.16, 1.0), 0.58)
@@ -2562,9 +2644,9 @@ func _process(delta: float) -> void:
 			var stride: float = sin(p * PI * 7.5)
 			var bob: float = absf(sin(p * PI * 7.5)) * 0.048
 			_office_secretary.position = Vector3(
-				lerpf(-2.45, 0.42, ease_p),
+				lerpf(-2.65, -0.34, ease_p),
 				0.04 + bob,
-				lerpf(-0.20, 0.25, ease_p)
+				lerpf(-0.25, 0.42, ease_p)
 			)
 			# Walk briskly behind desk, then turn gracefully to greet President across desk
 			var turn_t: float = clampf((p - 0.70) / 0.30, 0.0, 1.0)
