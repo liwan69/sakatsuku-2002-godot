@@ -369,9 +369,34 @@ func _process(delta: float) -> void:
 				adv_b.modulate = Color(g, g * 0.97, 0.90, 1.0)
 
 
-func _load_assets() -> void:
+func _load_bulletproof_cjk_font() -> Font:
+	var base_font: Font = null
 	if ResourceLoader.exists(FONT_PATH):
-		_font = load(FONT_PATH) as Font
+		var loaded: Font = load(FONT_PATH) as Font
+		if loaded != null and loaded.has_char(0x7403) and loaded.has_char(0x6703):
+			base_font = loaded
+	if base_font == null:
+		var raw_ff: FontFile = FontFile.new()
+		if raw_ff.load_dynamic_font(FONT_PATH) == OK and raw_ff.has_char(0x7403):
+			base_font = raw_ff
+	var sys_fb: SystemFont = SystemFont.new()
+	sys_fb.font_names = PackedStringArray([
+		"PingFang HK", "PingFang TC", "Hiragino Sans", "Heiti TC",
+		"Noto Sans CJK HK", "Noto Sans CJK TC", "Noto Sans CJK SC", "sans-serif"
+	])
+	sys_fb.font_weight = 700
+	sys_fb.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	if base_font != null:
+		var fv: FontVariation = FontVariation.new()
+		fv.base_font = base_font
+		var fbs: Array[Font] = [sys_fb]
+		fv.fallbacks = fbs
+		return fv
+	return sys_fb
+
+
+func _load_assets() -> void:
+	_font = _load_bulletproof_cjk_font()
 	if ResourceLoader.exists(SECRETARY_TEX_PATH):
 		_sec_tex = load(SECRETARY_TEX_PATH) as Texture2D
 	if ResourceLoader.exists(COACH_TEX_PATH):
@@ -416,6 +441,8 @@ func _build_root_theme() -> void:
 	if _font != null:
 		th.default_font = _font
 		th.default_font_size = 18
+		for ctrl_type: StringName in [&"Label", &"Button", &"RichTextLabel", &"LineEdit", &"OptionButton", &"TabBar"]:
+			th.set_font(&"font", ctrl_type, _font)
 	_root.theme = th
 	add_child(_root)
 	_apply_safe_area()
