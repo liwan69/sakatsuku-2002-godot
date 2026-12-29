@@ -253,6 +253,8 @@ var _m_away_flag: Control
 var _lbl_m_home_score: Label
 var _lbl_m_away_score: Label
 var _m_clock_dial: MatchClockControl
+var _hl_badge_panel: PanelContainer
+var _lbl_hl_badge: Label
 var _carrier_bar: PanelContainer
 var _carrier_portrait: Control
 var _carrier_pos_badge: PanelContainer
@@ -408,6 +410,8 @@ func _connect_world_signals() -> void:
 		world_3d.match_finished.connect(_on_match_finished)
 	if world_3d.has_signal("carrier_changed") and not world_3d.is_connected("carrier_changed", _on_match_carrier_changed):
 		world_3d.connect("carrier_changed", _on_match_carrier_changed)
+	if world_3d.has_signal("highlight_state_changed") and not world_3d.is_connected("highlight_state_changed", _on_match_highlight_state_changed):
+		world_3d.connect("highlight_state_changed", _on_match_highlight_state_changed)
 
 
 # ==============================================================================
@@ -2252,6 +2256,34 @@ func _open_personnel_screen(sub: String = "scout") -> void:
 	_refresh_personnel_screen()
 
 
+func _make_skills_summary_box(p: Dictionary) -> PanelContainer:
+	var box: PanelContainer = PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.13, 0.28, 0.84), COL_GOLD, 1, 5, 8, 5))
+	var vb: VBoxContainer = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	box.add_child(vb)
+
+	var awakened: Array[Dictionary] = GameState.get_player_awakened_skills(p)
+	if not awakened.is_empty():
+		var names: Array[String] = []
+		for sd: Dictionary in awakened:
+			names.append("【%s】" % String(sd["name"]))
+		var lbl_a: Label = _make_label("★ 已覺醒絕招：%s" % " ".join(names), 12, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 1)
+		lbl_a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(lbl_a)
+	else:
+		vb.add_child(_make_label("★ 已覺醒絕招：尚未覺醒（需透過訓練提升六角能力）", 12, Color(0.76, 0.82, 0.90, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1))
+
+	var nxt: Dictionary = GameState.get_next_unlockable_skill(p)
+	if not nxt.is_empty():
+		var lbl_n: Label = _make_label("下一個覺醒目標：%s（門檻：%s）" % [
+			String(nxt["name"]), String(nxt.get("req_text", ""))
+		], 11, COL_DIGITAL_CYAN, HORIZONTAL_ALIGNMENT_LEFT, 1)
+		lbl_n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(lbl_n)
+	return box
+
+
 func _refresh_personnel_screen() -> void:
 	_lbl_per_funds.text = GameState.format_yen(state.funds)
 	_clear_container(_per_tabs_hb)
@@ -2282,6 +2314,17 @@ func _refresh_personnel_screen() -> void:
 
 	var pool: Array[Dictionary] = state.scout_list if _personnel_sub == "scout" else state.squad
 	if _personnel_sub == "scout":
+		# 球會聲望階段橫條（清晰展示點樣隨球季推進解鎖全國名將與世界級巨星！）
+		var pinfo: Dictionary = state.get_prestige_stage_info()
+		var p_card: PanelContainer = PanelContainer.new()
+		p_card.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.14, 0.30, 0.86), Color.html(String(pinfo["col"])), 1, 5, 8, 5))
+		var p_lbl: Label = _make_label("球會聲望 Lv.%d【%s】— %s" % [
+			int(pinfo["stage"]), String(pinfo["name"]), String(pinfo["desc"])
+		], 11, Color.html(String(pinfo["col"])), HORIZONTAL_ALIGNMENT_LEFT, 1)
+		p_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p_card.add_child(p_lbl)
+		_per_left_body.add_child(p_card)
+
 		var cur_sc: Dictionary = GameState.SCOUTS_DEF[clampi(state.scout_level - 1, 0, 2)] as Dictionary
 		var sc_hb: HBoxContainer = HBoxContainer.new()
 		sc_hb.add_theme_constant_override("separation", 6)
@@ -2299,11 +2342,17 @@ func _refresh_personnel_screen() -> void:
 		)
 		sc_hb.add_child(b_ref)
 		if state.scout_level < 3:
-			var nxt: Dictionary = GameState.SCOUTS_DEF[state.scout_level] as Dictionary
-			var b_up: Button = Button.new()
-			b_up.text = "聘請 %s (%s)" % [String(nxt["name"]), GameState.format_yen(int(nxt["hire_cost"]))]
-			_style_link_button(b_up, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 12)
 			var nlv: int = state.scout_level + 1
+			var nxt: Dictionary = GameState.SCOUTS_DEF[state.scout_level] as Dictionary
+			var ulk: Dictionary = state.get_scout_unlock_status(nlv)
+			var is_ulk: bool = bool(ulk.get("unlocked", false))
+			var b_up: Button = Button.new()
+			if is_ulk:
+				b_up.text = "聘請 %s (%s)" % [String(nxt["name"]), GameState.format_yen(int(nxt["hire_cost"]))]
+				_style_link_button(b_up, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 12)
+			else:
+				b_up.text = "【鎖定】%s (未達聲望)" % String(nxt["name"])
+				_style_link_button(b_up, Color(0.24, 0.26, 0.34, 0.90), Color(0.32, 0.34, 0.44, 0.95), Color(0.55, 0.58, 0.66), Color(0.84, 0.86, 0.92), 11)
 			b_up.pressed.connect(func() -> void:
 				var r: Dictionary = state.hire_scout(nlv)
 				_play_sfx("hikari" if bool(r.get("ok", false)) else "fail")
@@ -2330,7 +2379,9 @@ func _refresh_personnel_screen() -> void:
 		hb.add_child(_make_3d_portrait("player", Vector2(34, 34), false, p, p_kit))
 		hb.add_child(_make_pos_badge(String(p["pos"])))
 		var ovr: int = GameState.calc_overall(p)
-		var nl: Label = _make_label("%s  (%d歲・%s)" % [String(p["name"]), int(p["age"]), String(p["growth"])], 14, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1)
+		var sk_cnt: int = GameState.get_player_awakened_skills(p).size()
+		var sk_tag: String = (" ★%d技" % sk_cnt) if sk_cnt > 0 else ""
+		var nl: Label = _make_label("%s  (%d歲・%s)%s" % [String(p["name"]), int(p["age"]), String(p["growth"]), sk_tag], 13, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1)
 		nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hb.add_child(nl)
 		hb.add_child(_make_label("總%d" % ovr, 13, _get_rank_color(ovr)))
@@ -2384,6 +2435,9 @@ func _refresh_personnel_screen() -> void:
 	]
 	_per_right_body.add_child(_make_label(fee_line, 13, COL_DIGITAL_CYAN))
 
+	# 顯示該球員已覺醒絕招與下一個覺醒門檻！
+	_per_right_body.add_child(_make_skills_summary_box(sp))
+
 	var st: Array = sp.get("stats", [50, 50, 50, 50, 50, 50]) as Array
 	var cp_a: Array = sp.get("cap", [80, 80, 80, 80, 80, 80]) as Array
 	for k: int in range(6):
@@ -2406,12 +2460,21 @@ func _refresh_personnel_screen() -> void:
 		bh.add_child(_make_label("%2d/%2d" % [v, cv], 12, Color.WHITE))
 
 	var btn_act: Button = Button.new()
-	btn_act.text = "★ 開始移籍交涉 (一次付清)" if _personnel_sub == "scout" else "★ 合約續約交涉"
-	btn_act.custom_minimum_size = Vector2(0, 44)
-	_style_link_button(btn_act, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15)
-	var cap_sp: Dictionary = sp
 	var is_ren: bool = (_personnel_sub != "scout")
+	var elig: Dictionary = {"eligible": true, "reason": ""} if is_ren else state.get_player_sign_eligibility(sp)
+	if bool(elig.get("eligible", true)):
+		btn_act.text = "★ 開始移籍交涉 (一次付清)" if _personnel_sub == "scout" else "★ 合約續約交涉"
+		_style_link_button(btn_act, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15)
+	else:
+		btn_act.text = "【聲望不足・後期解鎖】無法洽談"
+		_style_link_button(btn_act, Color(0.24, 0.26, 0.34, 0.90), Color(0.32, 0.34, 0.44, 0.95), Color(0.55, 0.58, 0.66), Color(0.84, 0.86, 0.92), 14)
+	btn_act.custom_minimum_size = Vector2(0, 44)
+	var cap_sp: Dictionary = sp
 	btn_act.pressed.connect(func() -> void:
+		if not bool(elig.get("eligible", true)):
+			_play_sfx("fail")
+			_show_toast(String(elig.get("reason", "球會聲望不足")))
+			return
 		_play_sfx("click")
 		_open_negotiation_modal(cap_sp, is_ren)
 	)
@@ -3200,6 +3263,19 @@ func _build_match_layer() -> void:
 	g_vb.add_child(_lbl_goal_text)
 	g_vb.add_child(_lbl_goal_sub)
 
+	# 精彩鏡頭 / 快進比賽進程 廣播狀態條 (頂部中央清爽顯示！)
+	_hl_badge_panel = PanelContainer.new()
+	_hl_badge_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_hl_badge_panel.offset_left = -210
+	_hl_badge_panel.offset_top = 10
+	_hl_badge_panel.offset_right = 210
+	_hl_badge_panel.offset_bottom = 42
+	_hl_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.14, 0.30, 0.78), COL_DIGITAL_CYAN, 1, 8, 12, 4))
+	_match_layer.add_child(_hl_badge_panel)
+	_lbl_hl_badge = _make_label("▶ 快進比賽進程… 等待精彩鏡頭", 13, COL_DIGITAL_CYAN, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_hl_badge_panel.add_child(_lbl_hl_badge)
+
 	# 光プレイ特寫條
 	_hikari_banner = PanelContainer.new()
 	_hikari_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -3516,6 +3592,21 @@ func _on_match_commentary(tag: String, text_str: String) -> void:
 	_lbl_m_comm_text.text = text_str
 
 
+func _on_match_highlight_state_changed(active: bool, pattern_name: String, detail_text: String) -> void:
+	if _hl_badge_panel == null or _lbl_hl_badge == null:
+		return
+	if active:
+		_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.56, 0.12, 0.18, 0.88), COL_GOLD, 2, 8, 12, 4))
+		_lbl_hl_badge.text = "★ 精彩鏡頭【%s】%s" % [pattern_name, detail_text]
+		_lbl_hl_badge.add_theme_color_override("font_color", COL_GOLD)
+		SegaUIAnim.punch_banner(_hl_badge_panel, 1.15, 0.20)
+	else:
+		_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.14, 0.30, 0.78), COL_DIGITAL_CYAN, 1, 8, 12, 4))
+		var prefix: String = ("【%s】" % pattern_name) if pattern_name != "" else "▶ "
+		_lbl_hl_badge.text = "%s%s" % [prefix, detail_text]
+		_lbl_hl_badge.add_theme_color_override("font_color", COL_DIGITAL_CYAN)
+
+
 func _on_match_hikari(title: String, subtitle: String) -> void:
 	_lbl_hikari_title.text = "★ %s ★" % title
 	_lbl_hikari_sub.text = subtitle
@@ -3584,7 +3675,7 @@ func _on_office_advance_clicked() -> void:
 
 func _open_player_detail_modal(p: Dictionary) -> void:
 	var ovr: int = GameState.calc_overall(p)
-	var vb: VBoxContainer = _open_modal("選手詳細能力 — %s (%s)" % [String(p["name"]), String(p["pos"])], 680, 470)
+	var vb: VBoxContainer = _open_modal("選手詳細能力 — %s (%s)" % [String(p["name"]), String(p["pos"])], 690, 520)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
 	top_hb.add_theme_constant_override("separation", 10)
@@ -3635,6 +3726,7 @@ func _open_player_detail_modal(p: Dictionary) -> void:
 		bh.add_child(pb)
 		bh.add_child(_make_label("%2d/%2d" % [val, int(cp[k])], 12, Color.WHITE))
 
+	vb.add_child(_make_skills_summary_box(p))
 	var cmt: Dictionary = GameState.get_sega_comment(ovr)
 	vb.add_child(_make_label("球探評語：「%s」" % String(cmt["text"]), 13, COL_DIGITAL_CYAN))
 
@@ -4046,6 +4138,7 @@ func _play_signing_ceremony(p: Dictionary, offer_salary: int, offer_years: int) 
 	sp_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sp_card.add_child(sp_lbl)
 	bio_vb.add_child(sp_card)
+	bio_vb.add_child(_make_skills_summary_box(p))
 
 	var hex_card: PanelContainer = PanelContainer.new()
 	hex_card.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.14, 0.28, 0.82), COL_GOLD, 1, 6, 6, 4))

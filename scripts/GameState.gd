@@ -432,6 +432,98 @@ const CLUB_OPS_DEF: Array = [
 	{"id": "medical_spa", "name": "醫療理療恢復", "tag": "RECOVERY", "cost": 0, "desc": "安排運動科學水療復健！全隊疲勞大幅下降、狀態回復並加速傷兵康復", "col": "#9a5a26"},
 ]
 
+# 8 大能力值覺醒絕招 (必須達到指定六角數值門檻先會覺醒，覺醒後先可於3D比賽發動光プレイ！)
+const SPECIAL_SKILLS_DEF: Array = [
+	{
+		"id": "tiger_shot",
+		"name": "猛虎重砲射門",
+		"pos_filter": ["FW", "MF"],
+		"req": {0: 76, 2: 70},
+		"any_two_min": 0,
+		"is_defensive": false,
+		"attack_types": ["long_range_screamer", "through_ball", "counter_attack", "rebound_tap_in"],
+		"req_text": "進攻≥76・體能≥70",
+		"desc": "雷霆萬鈞的猛虎抽射，射門威力與穿網率大幅飆升",
+	},
+	{
+		"id": "banana_fk",
+		"name": "黃金香蕉罰球",
+		"pos_filter": [],
+		"req": {3: 78, 5: 72},
+		"any_two_min": 0,
+		"is_defensive": false,
+		"attack_types": ["free_kick_curve", "corner_header", "penalty_kick"],
+		"req_text": "技術≥78・戰術≥72",
+		"desc": "極致外旋香蕉球路，繞過人牆直掛龍門死角",
+	},
+	{
+		"id": "sonic_dribble",
+		"name": "音速邊路強突",
+		"pos_filter": ["FW", "MF", "DF"],
+		"req": {4: 78, 3: 72},
+		"any_two_min": 0,
+		"is_defensive": false,
+		"attack_types": ["dribble_chip", "wing_cross_header", "cutback_finish", "counter_attack"],
+		"req_text": "速度≥78・技術≥72",
+		"desc": "閃電般變向突破防線，強行撕開邊路與禁區缺口",
+	},
+	{
+		"id": "phantom_pass",
+		"name": "幻影直塞殺機",
+		"pos_filter": ["MF", "FW", "DF"],
+		"req": {5: 78, 3: 76},
+		"any_two_min": 0,
+		"is_defensive": false,
+		"attack_types": ["through_ball", "one_two_tiki_taka", "cutback_finish"],
+		"req_text": "戰術≥78・技術≥76",
+		"desc": "洞穿整條後防線的鬼魅直塞，製造致命單刀機會",
+	},
+	{
+		"id": "sky_bicycle",
+		"name": "空中霸王倒掛",
+		"pos_filter": ["FW", "MF"],
+		"req": {0: 80, 2: 76},
+		"any_two_min": 0,
+		"is_defensive": false,
+		"attack_types": ["bicycle_volley", "wing_cross_header", "corner_header"],
+		"req_text": "進攻≥80・體能≥76",
+		"desc": "驚天滯空倒掛金鉤與霸王頭槌，令門將望塵莫及",
+	},
+	{
+		"id": "iron_wall",
+		"name": "神級鐵壁攔截",
+		"pos_filter": ["DF", "MF"],
+		"req": {1: 78, 5: 72},
+		"any_two_min": 0,
+		"is_defensive": true,
+		"attack_types": [],
+		"req_text": "防守≥78・戰術≥72",
+		"desc": "預判對手傳射路線的鐵壁封堵，瓦解對方絕殺攻勢",
+	},
+	{
+		"id": "miracle_save",
+		"name": "炎之奇蹟撲救",
+		"pos_filter": ["GK"],
+		"req": {1: 78, 4: 70},
+		"any_two_min": 0,
+		"is_defensive": true,
+		"attack_types": [],
+		"req_text": "防守≥78・速度≥70",
+		"desc": "超越人類極限的飛身神撲，單手托出必入死角球",
+	},
+	{
+		"id": "king_awakening",
+		"name": "球王降臨・光極",
+		"pos_filter": [],
+		"req": {},
+		"any_two_min": 86,
+		"is_defensive": false,
+		"attack_types": ["through_ball", "long_range_screamer", "dribble_chip", "bicycle_volley", "free_kick_curve", "one_two_tiki_taka"],
+		"req_text": "任意兩項≥86",
+		"desc": "世界頂級球王專屬奧義，任何進攻模式皆可爆發超必殺光技",
+	},
+]
+
 # 球會核心狀態欄位
 var club_name: String = "九龍FC"
 var hometown: String = "九龍・旺角"
@@ -672,7 +764,7 @@ func _create_player_dict(
 	for i: int in range(6):
 		stats_copy.append(clampi(int(p_stats[i]), 1, 99))
 		cap_copy.append(clampi(int(p_cap[i]), int(p_stats[i]), 99))
-	return {
+	var p_dict: Dictionary = {
 		"id": pid,
 		"name": p_name,
 		"pos": p_pos,
@@ -698,7 +790,10 @@ func _create_player_dict(
 		"chem": {},
 		"transfer_fee": p_transfer_fee,
 		"tier": p_tier,
+		"skills": [],
 	}
+	p_dict["skills"] = _compute_eligible_skill_ids(p_dict)
+	return p_dict
 
 
 func _init_all_chemistry() -> void:
@@ -795,6 +890,186 @@ static func get_cond_tag(cond: int) -> String:
 	return "不調"
 
 
+static func _player_meets_skill_req(p: Dictionary, sdef: Dictionary) -> bool:
+	var pos_filter: Array = sdef.get("pos_filter", []) as Array
+	var pos: String = String(p.get("pos", "MF"))
+	if not pos_filter.is_empty() and not pos_filter.has(pos):
+		return false
+	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	if st.size() < 6:
+		return false
+	var any_two: int = int(sdef.get("any_two_min", 0))
+	if any_two > 0:
+		var hi_cnt: int = 0
+		for k: int in range(6):
+			if int(st[k]) >= any_two:
+				hi_cnt += 1
+		if hi_cnt < 2:
+			return false
+	var req: Dictionary = sdef.get("req", {}) as Dictionary
+	for k_var: Variant in req.keys():
+		var idx: int = int(k_var)
+		var min_v: int = int(req[k_var])
+		if idx >= 0 and idx < st.size() and int(st[idx]) < min_v:
+			return false
+	return true
+
+
+static func _compute_eligible_skill_ids(p: Dictionary) -> Array:
+	var out: Array = []
+	for item: Variant in SPECIAL_SKILLS_DEF:
+		var sdef: Dictionary = item as Dictionary
+		if _player_meets_skill_req(p, sdef):
+			out.append(String(sdef["id"]))
+	return out
+
+
+static func get_skill_def(skill_id: String) -> Dictionary:
+	for item: Variant in SPECIAL_SKILLS_DEF:
+		var sdef: Dictionary = item as Dictionary
+		if String(sdef["id"]) == skill_id:
+			return sdef
+	return {}
+
+
+static func get_player_awakened_skills(p: Dictionary) -> Array[Dictionary]:
+	var ids: Array = p.get("skills", []) as Array
+	if ids.is_empty():
+		ids = _compute_eligible_skill_ids(p)
+	var out: Array[Dictionary] = []
+	for sid_v: Variant in ids:
+		var sdef: Dictionary = get_skill_def(String(sid_v))
+		if not sdef.is_empty():
+			out.append(sdef)
+	return out
+
+
+static func get_next_unlockable_skill(p: Dictionary) -> Dictionary:
+	var pos: String = String(p.get("pos", "MF"))
+	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	var cur_ids: Array = p.get("skills", []) as Array
+	var best: Dictionary = {}
+	var best_gap: int = 9999
+	for item: Variant in SPECIAL_SKILLS_DEF:
+		var sdef: Dictionary = item as Dictionary
+		var sid: String = String(sdef["id"])
+		if cur_ids.has(sid):
+			continue
+		var pos_filter: Array = sdef.get("pos_filter", []) as Array
+		if not pos_filter.is_empty() and not pos_filter.has(pos):
+			continue
+		var gap: int = 0
+		var any_two: int = int(sdef.get("any_two_min", 0))
+		if any_two > 0:
+			var sorted_st: Array[int] = []
+			for k: int in range(mini(6, st.size())):
+				sorted_st.append(int(st[k]))
+			sorted_st.sort()
+			sorted_st.reverse()
+			if sorted_st.size() >= 2:
+				gap += maxi(0, any_two - sorted_st[0]) + maxi(0, any_two - sorted_st[1])
+		var req: Dictionary = sdef.get("req", {}) as Dictionary
+		for k_var: Variant in req.keys():
+			var idx: int = int(k_var)
+			var min_v: int = int(req[k_var])
+			if idx >= 0 and idx < st.size():
+				gap += maxi(0, min_v - int(st[idx]))
+		if gap < best_gap:
+			best_gap = gap
+			best = sdef.duplicate(true)
+			best["gap"] = gap
+	return best
+
+
+func check_skill_awakenings(p: Dictionary) -> Array[String]:
+	var newly_awakened: Array[String] = []
+	var cur_ids: Array = p.get("skills", []) as Array
+	for item: Variant in SPECIAL_SKILLS_DEF:
+		var sdef: Dictionary = item as Dictionary
+		var sid: String = String(sdef["id"])
+		if cur_ids.has(sid):
+			continue
+		if _player_meets_skill_req(p, sdef):
+			cur_ids.append(sid)
+			newly_awakened.append("★ 絕招覺醒！%s 領悟【%s】！" % [String(p.get("name", "球員")), String(sdef["name"])])
+	p["skills"] = cur_ids
+	return newly_awakened
+
+
+func get_total_facility_levels() -> int:
+	var total: int = 0
+	for k: Variant in facilities.keys():
+		total += int(facilities[k])
+	return total
+
+
+func get_club_prestige_stage() -> int:
+	# Stage 1: 草根初創期 (第1年 J2 — 僅可挖掘本地新星與 J2/Tier1 實用戰力)
+	# Stage 2: 全國勁旅期 (第2年起 或 已升班 J1 — 解鎖全國名星 Tier 2)
+	# Stage 3: 亞洲豪門期 (身處 J1 且 第3年起/曾奪冠/設施總等級≥6 — 解鎖世界級巨星 Tier 3!)
+	if division == "J1" and (year >= 3 or not trophies.is_empty() or get_total_facility_levels() >= 6):
+		return 3
+	if year >= 2 or division == "J1":
+		return 2
+	return 1
+
+
+func get_prestige_stage_info() -> Dictionary:
+	var stg: int = get_club_prestige_stage()
+	if stg == 3:
+		return {
+			"stage": 3,
+			"name": "亞洲豪門期",
+			"desc": "已獲世界足壇認可！可聘請世界名探並簽約世界級傳奇巨星 (Tier 3)",
+			"col": "#ffd24d",
+		}
+	elif stg == 2:
+		return {
+			"stage": 2,
+			"name": "全國勁旅期",
+			"desc": "可網羅日本國腳級名將 (Tier 2)；升班 J1 並達第 3 年或奪冠即可引進世界巨星！",
+			"col": "#58d8ff",
+		}
+	return {
+		"stage": 1,
+		"name": "草根初創期",
+		"desc": "球會仍在起步階段，球探以本地潛力新星與實戰派為主；進入第 2 年或升班 J1 將逐步解鎖大牌球星！",
+		"col": "#9ce8a8",
+	}
+
+
+func get_scout_unlock_status(target_level: int) -> Dictionary:
+	if target_level <= 1:
+		return {"unlocked": true, "reason": ""}
+	if target_level == 2:
+		# 第2年、升班 J1、或球會基建達 2 級即可聘請全國名探
+		if year >= 2 or division == "J1" or get_total_facility_levels() >= 2:
+			return {"unlocked": true, "reason": ""}
+		return {"unlocked": false, "reason": "需達第 2 年、升班 J1 或升級任意 2 項球會設施後解鎖"}
+	if target_level == 3:
+		# 世界名探僅於後期豪門期解鎖
+		if get_club_prestige_stage() >= 3:
+			return {"unlocked": true, "reason": ""}
+		return {"unlocked": false, "reason": "需升班 J1 並達第 3 年（或奪冠／設施總等級≥6）方能延攬世界名探"}
+	return {"unlocked": false, "reason": "無效球探等級"}
+
+
+func get_player_sign_eligibility(p: Dictionary) -> Dictionary:
+	var tier: int = int(p.get("tier", 1))
+	var stg: int = get_club_prestige_stage()
+	if tier >= 3 and stg < 3:
+		return {
+			"eligible": false,
+			"reason": "世界級巨星只願加盟豪門！請升班 J1 並達第 3 年（或奪冠／設施總等級≥6）後再洽談。",
+		}
+	if tier == 2 and stg < 2:
+		return {
+			"eligible": false,
+			"reason": "球會聲望仍未足以吸引全國級名將！請先打好根基，進入第 2 年或升班 J1 後再招攬。",
+		}
+	return {"eligible": true, "reason": ""}
+
+
 func get_stadium_capacity() -> int:
 	var lv: int = clampi(int(facilities.get("stadium", 0)), 0, 3)
 	var def: Dictionary = FACILITIES_DEF[0] as Dictionary
@@ -819,6 +1094,7 @@ func run_club_operation(op_id: String) -> Dictionary:
 
 	if op_id == "extra_drill":
 		var boosted_names: Array[String] = []
+		var awaken_notes: Array[String] = []
 		var axes: Array[int] = get_training_boost_axes()
 		if axes.is_empty():
 			axes = [0, 1, 2, 3, 4, 5]
@@ -847,8 +1123,12 @@ func run_club_operation(op_id: String) -> Dictionary:
 			if int(st[ax]) < int(cp[ax]):
 				st[ax] = mini(int(cp[ax]), int(st[ax]) + add_v)
 				boosted_names.append("%s(%s+%d)" % [String(p["name"]), ax_names[ax], add_v])
+				for an: String in check_skill_awakenings(p):
+					awaken_notes.append(an)
 			p["fatigue"] = clampi(int(p["fatigue"]) + 4, 0, 100)
 		var m1: String = "★ 球場專項加操完成！突破：%s" % (", ".join(boosted_names) if not boosted_names.is_empty() else "全隊狀態維持良好")
+		if not awaken_notes.is_empty():
+			m1 += " / " + " / ".join(awaken_notes)
 		secretary_msg = m1
 		return {"ok": true, "msg": m1}
 
@@ -878,6 +1158,7 @@ func run_club_operation(op_id: String) -> Dictionary:
 		funds += bonus_rev
 		_record_ledger("球迷青訓開放日活動收益", bonus_rev)
 		var y_cnt: int = 0
+		var y_awaken: Array[String] = []
 		for p: Dictionary in squad:
 			if int(p["age"]) <= 23 and int(p.get("study_left", 0)) == 0:
 				var st: Array = p["stats"] as Array
@@ -886,7 +1167,11 @@ func run_club_operation(op_id: String) -> Dictionary:
 				if int(st[ax]) < int(cp[ax]):
 					st[ax] = mini(int(cp[ax]), int(st[ax]) + (1 + (1 if youth_lv >= 2 and randf() < 0.35 else 0)))
 					y_cnt += 1
+					for an: String in check_skill_awakenings(p):
+						y_awaken.append(an)
 		var m3: String = "★ 球迷青訓開放日大成功！支持者 +%d人、收益 +%s、%d 名U23新星能力成長！" % [fan_gain, format_yen(bonus_rev), y_cnt]
+		if not y_awaken.is_empty():
+			m3 += " / " + " / ".join(y_awaken)
 		secretary_msg = m3
 		return {"ok": true, "msg": m3}
 
@@ -1280,6 +1565,7 @@ func run_camp(camp_id: String) -> Dictionary:
 	var gym_lv: int = int(facilities.get("gym", 0))
 	var active_ids: Array[int] = []
 
+	var camp_awaken: Array[String] = []
 	for p: Dictionary in squad:
 		if int(p["study_left"]) > 0 or int(p["injured_left"]) > 0:
 			continue
@@ -1289,6 +1575,8 @@ func run_camp(camp_id: String) -> Dictionary:
 		for k: int in range(6):
 			var gain: int = int(bonuses[k]) + (1 if (gym_lv >= 2 and randf() < 0.35) else 0)
 			st[k] = mini(int(cp[k]), int(st[k]) + gain)
+		for an: String in check_skill_awakenings(p):
+			camp_awaken.append(an)
 		p["fatigue"] = clampi(int(p["fatigue"]) + fat_add, 0, 100)
 		p["cond"] = clampi(int(p["cond"]) + 6, 0, 100)
 
@@ -1307,6 +1595,8 @@ func run_camp(camp_id: String) -> Dictionary:
 			cj[ki] = nxt_val
 
 	var msg: String = "全隊圓滿結束「%s」！球員能力與連攜大幅提升！" % String(camp["name"])
+	if not camp_awaken.is_empty():
+		msg += " / " + " / ".join(camp_awaken)
 	secretary_msg = msg
 	return {"ok": true, "msg": msg}
 
@@ -1317,6 +1607,10 @@ func hire_scout(target_level: int) -> Dictionary:
 	if target_level <= scout_level:
 		return {"ok": false, "msg": "目前球探等級已達標或更高。"}
 
+	var unlock_st: Dictionary = get_scout_unlock_status(target_level)
+	if not bool(unlock_st.get("unlocked", false)):
+		return {"ok": false, "msg": "尚未解鎖：%s" % String(unlock_st.get("reason", "球會聲望不足"))}
+
 	var def: Dictionary = SCOUTS_DEF[target_level - 1] as Dictionary
 	var cost: int = int(def["hire_cost"])
 	if funds < cost:
@@ -1326,7 +1620,7 @@ func hire_scout(target_level: int) -> Dictionary:
 	scout_level = target_level
 	_record_ledger("聘請球探：%s" % String(def["name"]), -cost)
 	refresh_scout_list(false)
-	var msg: String = "成功延攬「%s」加盟！已立即更新高素質球探名單。" % String(def["name"])
+	var msg: String = "成功延攬「%s」加盟！已立即更新球探名單。" % String(def["name"])
 	secretary_msg = msg
 	return {"ok": true, "msg": msg}
 
@@ -1366,37 +1660,56 @@ func refresh_scout_list(paid: bool = false) -> Dictionary:
 
 	scout_list.clear()
 	var youth_lv: int = int(facilities.get("youth", 0))
+	var prestige: int = get_club_prestige_stage()
 	var slots_target: int = 6
 
-	# 依球探等級決定抽中各 Tier 比例
+	# 依【球會聲望階段】與【球探等級】嚴格控制可發現的球員級別！
+	# 前期草根期 (Stage 1) 只會出現本地潛力新星＋Tier 1 實用戰力；中後期才逐步解鎖全國名星與世界級巨星！
 	for i: int in range(slots_target):
 		var chosen: Dictionary = {}
 		var roll: float = randf()
-		if scout_level == 1:
-			if roll < 0.25 + float(youth_lv) * 0.06 and not t2.is_empty():
-				chosen = t2.pop_back()
-			elif not t1.is_empty():
+		if prestige == 1:
+			# 草根初創期：絕不出現 Tier 2 / Tier 3 巨星，主打本地青訓與 Tier 1
+			var t1_rate: float = 0.45 if scout_level == 1 else 0.72
+			if roll < t1_rate and not t1.is_empty():
 				chosen = t1.pop_back()
-			elif not t2.is_empty():
-				chosen = t2.pop_back()
-		elif scout_level == 2:
-			if roll < 0.28 + float(youth_lv) * 0.06 and not t3.is_empty():
-				chosen = t3.pop_back()
-			elif roll < 0.80 and not t2.is_empty():
-				chosen = t2.pop_back()
-			elif not t1.is_empty():
-				chosen = t1.pop_back()
-			elif not t3.is_empty():
-				chosen = t3.pop_back()
+		elif prestige == 2:
+			# 全國勁旅期：開放 Tier 2 國腳名將，世界級 Tier 3 仍須待豪門期！
+			if scout_level == 1:
+				if roll < 0.25 + float(youth_lv) * 0.05 and not t2.is_empty():
+					chosen = t2.pop_back()
+				elif not t1.is_empty():
+					chosen = t1.pop_back()
+			else:
+				if roll < 0.65 + float(youth_lv) * 0.06 and not t2.is_empty():
+					chosen = t2.pop_back()
+				elif not t1.is_empty():
+					chosen = t1.pop_back()
+				elif not t2.is_empty():
+					chosen = t2.pop_back()
 		else:
-			if roll < 0.72 and not t3.is_empty():
-				chosen = t3.pop_back()
-			elif not t2.is_empty():
-				chosen = t2.pop_back()
-			elif not t3.is_empty():
-				chosen = t3.pop_back()
-			elif not t1.is_empty():
-				chosen = t1.pop_back()
+			# 亞洲豪門期 (Stage 3)：全面開放 Tier 3 世界級傳奇巨星！
+			if scout_level == 1:
+				if roll < 0.45 and not t2.is_empty():
+					chosen = t2.pop_back()
+				elif not t1.is_empty():
+					chosen = t1.pop_back()
+			elif scout_level == 2:
+				if roll < 0.30 + float(youth_lv) * 0.06 and not t3.is_empty():
+					chosen = t3.pop_back()
+				elif roll < 0.85 and not t2.is_empty():
+					chosen = t2.pop_back()
+				elif not t1.is_empty():
+					chosen = t1.pop_back()
+			else:
+				if roll < 0.74 and not t3.is_empty():
+					chosen = t3.pop_back()
+				elif not t2.is_empty():
+					chosen = t2.pop_back()
+				elif not t3.is_empty():
+					chosen = t3.pop_back()
+				elif not t1.is_empty():
+					chosen = t1.pop_back()
 
 		if not chosen.is_empty():
 			var p: Dictionary = _create_player_dict(
@@ -1417,7 +1730,7 @@ func refresh_scout_list(paid: bool = false) -> Dictionary:
 			)
 			scout_list.append(p)
 		else:
-			scout_list.append(_generate_procedural_prospect(scout_level, youth_lv))
+			scout_list.append(_generate_procedural_prospect(mini(scout_level, prestige), youth_lv))
 
 	var msg: String = "%s 帶回了最新 %d 名推薦球員名單！" % [String(sdef["name"]), scout_list.size()]
 	if paid:
@@ -1432,24 +1745,26 @@ func _generate_procedural_prospect(s_lv: int, y_lv: int) -> Dictionary:
 	var growths: Array[String] = ["早熟", "普通", "晚成", "超晚成"]
 	var pers: Array[String] = ["熱血", "冷靜", "努力", "天才", "自信"]
 
+	var eff_lv: int = clampi(s_lv, 1, 3)
 	var p_name: String = "%s%s" % [surnames[randi() % surnames.size()], given_names[randi() % given_names.size()]]
 	var p_pos: String = positions[randi() % positions.size()]
 	var p_growth: String = growths[randi() % growths.size()]
 	var p_pers: String = pers[randi() % pers.size()]
-	var base: int = 50 + s_lv * 7 + y_lv * 2 + randi_range(-3, 5)
+	var base: int = 46 + eff_lv * 6 + y_lv * 2 + randi_range(-3, 4)
+	var stat_cap_hi: int = 64 if eff_lv == 1 else (75 if eff_lv == 2 else 82)
 	var st: Array = []
 	var cp: Array = []
 	for k: int in range(6):
-		var v: int = clampi(base + randi_range(-8, 10), 30, 82)
+		var v: int = clampi(base + randi_range(-6, 7), 28, stat_cap_hi)
 		if p_pos == "GK" and k == 0:
-			v = clampi(v - 25, 20, 45)
+			v = clampi(v - 22, 18, 42)
 		st.append(v)
-		cp.append(clampi(v + randi_range(12, 24), v, 95))
-	var sal: int = clampi(600 + s_lv * 750 + randi_range(0, 500), 600, 4500)
+		cp.append(clampi(v + randi_range(12, 24), v, 92 if eff_lv >= 2 else 82))
+	var sal: int = clampi(500 + eff_lv * 600 + randi_range(0, 400), 500, 3800)
 	var fee: int = sal * 2
 	return _create_player_dict(
 		p_name, p_pos, "日本", randi_range(18, 22), p_growth, p_pers, "青訓潛力新星",
-		st, cp, sal, 2, false, fee, s_lv
+		st, cp, sal, 2, false, fee, eff_lv
 	)
 
 
@@ -1464,6 +1779,18 @@ func negotiate_offer(
 	var clean_salary: int = maxi(100, offer_salary)
 	var transfer_fee: int = 0 if is_renewal else int(player.get("transfer_fee", 0))
 	var total_cost: int = transfer_fee + clean_salary * clean_years
+
+	if not is_renewal:
+		var elig: Dictionary = get_player_sign_eligibility(player)
+		if not bool(elig.get("eligible", true)):
+			return {
+				"status": "prestige_locked",
+				"ok": false,
+				"accepted": false,
+				"total_cost": total_cost,
+				"counter_salary": int(player.get("salary", 1000)),
+				"msg": String(elig.get("reason", "球會聲望未達該球員要求，請先升班並累積實績！")),
+			}
 
 	if not is_renewal and squad.size() >= MAX_SQUAD_SIZE:
 		return {
@@ -1813,6 +2140,8 @@ func apply_match_result(
 				var inc: int = 2 if (bool(p.get("is_edit", false)) and randf() < 0.35) else 1
 				st[stat_idx] = mini(int(cp[stat_idx]), int(st[stat_idx]) + inc)
 				growth_notes.append("%s 透過實戰獲得成長！" % String(p["name"]))
+				for an: String in check_skill_awakenings(p):
+					growth_notes.append(an)
 
 		# 高疲勞受傷判定
 		if int(p["fatigue"]) >= 78 and int(p["injured_left"]) == 0:
@@ -1921,6 +2250,8 @@ func advance_half_month() -> Dictionary:
 				p["cond"] = clampi(int(p["cond"]) + 15, 0, 100)
 				p["fatigue"] = 10
 				toasts.append("★ %s 結束 %s 留學凱旋歸隊！能力大幅覺醒！" % [String(p["name"]), dest_done])
+				for an: String in check_skill_awakenings(p):
+					toasts.append(an)
 			continue
 
 		# 傷兵康復
@@ -1967,6 +2298,8 @@ func advance_half_month() -> Dictionary:
 					if is_focus_p:
 						var ax_names: Array[String] = ["進攻", "防守", "體能", "技術", "速度", "戰術"]
 						toasts.append("★ 個別特訓突破：%s %s +%d！" % [String(p["name"]), ax_names[stat_i], gain])
+					for an: String in check_skill_awakenings(p):
+						toasts.append(an)
 
 		# 狀態自然波動
 		var cond_val: int = int(p["cond"])
@@ -2635,7 +2968,7 @@ func _sanitize_players_array(raw_val: Variant) -> Array[Dictionary]:
 		if raw_chem is Dictionary:
 			for k: Variant in (raw_chem as Dictionary).keys():
 				chem_clean[str(k)] = int((raw_chem as Dictionary)[k])
-		out.append({
+		var p_clean: Dictionary = {
 			"id": int(d.get("id", _next_player_id)),
 			"name": String(d.get("name", "球員")),
 			"pos": String(d.get("pos", "MF")),
@@ -2661,7 +2994,20 @@ func _sanitize_players_array(raw_val: Variant) -> Array[Dictionary]:
 			"chem": chem_clean,
 			"transfer_fee": int(d.get("transfer_fee", 0)),
 			"tier": int(d.get("tier", 1)),
-		})
+			"skills": [],
+		}
+		var raw_sk: Variant = d.get("skills", [])
+		var sk_clean: Array = []
+		if raw_sk is Array:
+			for sv: Variant in (raw_sk as Array):
+				var sid: String = String(sv)
+				if not sid.is_empty() and not sk_clean.has(sid):
+					sk_clean.append(sid)
+		for elig_id: Variant in _compute_eligible_skill_ids(p_clean):
+			if not sk_clean.has(String(elig_id)):
+				sk_clean.append(String(elig_id))
+		p_clean["skills"] = sk_clean
+		out.append(p_clean)
 	return out
 
 
