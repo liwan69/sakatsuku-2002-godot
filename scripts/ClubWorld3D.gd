@@ -586,6 +586,21 @@ var _awaiting_halftime_talk: bool = false
 var _awaiting_penalties: bool = false
 var _halftime_atk_bonus: float = 0.0
 var _halftime_def_bonus: float = 0.0
+# v8.0 Real 3D MultiMesh Crowd, Office Stadium Tier Preview & Home/Weather Modifiers
+var _crowd_torso_mm: MultiMeshInstance3D = null
+var _crowd_head_mm: MultiMeshInstance3D = null
+var _crowd_seats: Array[Dictionary] = []
+var _crowd_roar_timer: float = 0.0
+var _crowd_anim_tick: float = 0.0
+var _crowd_flash_particles: CPUParticles3D = null
+var _office_stadium_tiers: Array[Node3D] = []
+var _is_home_match: bool = true
+var _home_crowd_fill: float = 0.65
+var _match_home_boost: float = 0.0
+var _ball_shot_is_long: bool = false
+var _last_stadium_lv: int = 0
+var _coach_match_atk_bonus: float = 0.0
+var _coach_match_sta_mult: float = 1.0
 
 
 func _ready() -> void:
@@ -860,9 +875,81 @@ func _build_office_interior() -> void:
 	# 3. Executive 3D Secretary Desk + President's Desk + 3D Championship Trophy Display Case!
 	_build_office_secretary_desk()
 	_build_office_trophy_cabinet()
+	_build_office_stadium_model()
 
 	# 4. Live Articulated 3D Secretary who walks out from the left open oak doorway behind her desk!
 	_build_office_secretary()
+
+
+func _build_office_stadium_model() -> void:
+	# 社長室窗前 3D 主場球場縮影模型 — 隨球場擴建 Lv0(地方小看台)→Lv1(四塔擴建)→Lv2(雙層大看台)→Lv3(頂棚夜間巨蛋) 實時外觀大升級！
+	var base: Node3D = Node3D.new()
+	base.name = "OfficeStadiumVista3D"
+	base.position = Vector3(0.76, 1.06, -1.68)
+	base.rotation_degrees = Vector3(8.0, -24.0, 0.0)
+	_office_root.add_child(base)
+
+	var plinth_mat: StandardMaterial3D = _make_std_mat(Color(0.28, 0.16, 0.10, 1.0), 0.32)
+	var grass_mat: StandardMaterial3D = _make_std_mat(Color(0.18, 0.58, 0.24, 1.0), 0.85)
+	var concrete_m: StandardMaterial3D = _make_std_mat(Color(0.84, 0.87, 0.92, 1.0), 0.55)
+	var dome_m: StandardMaterial3D = _make_std_mat(Color(0.96, 0.98, 1.0, 1.0), 0.26)
+	var glow_m: StandardMaterial3D = _make_std_mat(Color(1.0, 0.95, 0.65, 1.0), 0.1, true)
+
+	_add_box(base, Vector3(1.18, 0.08, 0.86), Vector3(0.0, -0.04, 0.0), plinth_mat)
+	_add_box(base, Vector3(0.92, 0.03, 0.62), Vector3(0.0, 0.015, 0.0), grass_mat)
+
+	_office_stadium_tiers.clear()
+	for lv: int in range(4):
+		var t: Node3D = Node3D.new()
+		t.name = "OfficeStadTier_%d" % lv
+		base.add_child(t)
+		_office_stadium_tiers.append(t)
+
+	# Lv0: 小型露天看台 (單邊看台 + 矮圍欄)
+	var t0: Node3D = _office_stadium_tiers[0]
+	_add_box(t0, Vector3(0.82, 0.14, 0.14), Vector3(0.0, 0.08, -0.34), concrete_m)
+	_add_box(t0, Vector3(0.84, 0.03, 0.10), Vector3(0.0, 0.16, -0.34), _mat_club_accent)
+	_add_box(t0, Vector3(0.10, 0.09, 0.50), Vector3(-0.48, 0.055, 0.0), concrete_m)
+	_add_box(t0, Vector3(0.10, 0.09, 0.50), Vector3(0.48, 0.055, 0.0), concrete_m)
+
+	# Lv1: 擴建三面看台 + 四角照明燈塔
+	var t1: Node3D = _office_stadium_tiers[1]
+	_add_box(t1, Vector3(0.92, 0.22, 0.18), Vector3(0.0, 0.12, -0.36), concrete_m)
+	_add_box(t1, Vector3(0.94, 0.04, 0.18), Vector3(0.0, 0.25, -0.34), dome_m)
+	_add_box(t1, Vector3(0.15, 0.16, 0.56), Vector3(-0.50, 0.09, 0.0), concrete_m)
+	_add_box(t1, Vector3(0.15, 0.16, 0.56), Vector3(0.50, 0.09, 0.0), concrete_m)
+	for cx: float in [-0.52, 0.52]:
+		for cz: float in [-0.36, 0.34]:
+			_add_box(t1, Vector3(0.025, 0.38, 0.025), Vector3(cx, 0.19, cz), _mat_steel)
+			_add_box(t1, Vector3(0.07, 0.04, 0.04), Vector3(cx, 0.39, cz), glow_m)
+
+	# Lv2: 雙層環形看台 + 懸臂頂棚 + 巨型記分牌
+	var t2: Node3D = _office_stadium_tiers[2]
+	_add_box(t2, Vector3(1.02, 0.34, 0.22), Vector3(0.0, 0.18, -0.38), _mat_club_dark)
+	_add_box(t2, Vector3(1.04, 0.05, 0.28), Vector3(0.0, 0.37, -0.32), dome_m)
+	_add_box(t2, Vector3(1.04, 0.03, 0.06), Vector3(0.0, 0.35, -0.18), _mat_club_accent)
+	for sx: float in [-1.0, 1.0]:
+		_add_box(t2, Vector3(0.20, 0.28, 0.64), Vector3(sx * 0.52, 0.15, 0.0), _mat_club_dark)
+		_add_box(t2, Vector3(0.22, 0.04, 0.66), Vector3(sx * 0.48, 0.31, 0.0), dome_m)
+	_add_box(t2, Vector3(0.84, 0.14, 0.12), Vector3(0.0, 0.08, 0.34), concrete_m)
+	_add_box(t2, Vector3(0.22, 0.14, 0.04), Vector3(0.42, 0.38, -0.34), glow_m)
+
+	# Lv3: 頂棚夜間巨蛋 (拱形屋頂骨架 + 全圈發光光環 + 巨型場館!)
+	var t3: Node3D = _office_stadium_tiers[3]
+	for arch_x: float in [-0.36, -0.12, 0.12, 0.36]:
+		_add_box(t3, Vector3(0.045, 0.46, 0.045), Vector3(arch_x, 0.24, -0.42), dome_m)
+		_add_box(t3, Vector3(0.045, 0.045, 0.72), Vector3(arch_x, 0.46, -0.06), dome_m)
+		_add_box(t3, Vector3(0.045, 0.40, 0.045), Vector3(arch_x, 0.22, 0.30), dome_m)
+	_add_box(t3, Vector3(1.12, 0.06, 0.26), Vector3(0.0, 0.48, -0.26), dome_m)
+	_add_box(t3, Vector3(1.12, 0.06, 0.22), Vector3(0.0, 0.45, 0.20), dome_m)
+	_add_box(t3, Vector3(1.10, 0.035, 0.06), Vector3(0.0, 0.44, -0.10), glow_m)
+	_add_box(t3, Vector3(1.10, 0.035, 0.06), Vector3(0.0, 0.43, 0.08), _mat_club_accent)
+	for sx3: float in [-1.0, 1.0]:
+		_add_box(t3, Vector3(0.24, 0.38, 0.74), Vector3(sx3 * 0.54, 0.20, -0.04), _mat_club_dark)
+		_add_box(t3, Vector3(0.26, 0.05, 0.76), Vector3(sx3 * 0.50, 0.43, -0.04), dome_m)
+
+	for lv2: int in range(4):
+		_office_stadium_tiers[lv2].visible = (lv2 == 0)
 
 
 func _build_office_trophy_cabinet() -> void:
@@ -1353,6 +1440,252 @@ func _build_stadium_complex() -> void:
 
 	# 3D Match Weather Rain Streaks & Slide-Tackle Turf Spray + Ball Shot Trail
 	_build_match_vfx_nodes(_stadium_root)
+
+	# v8.0 真實 3D 立體觀眾群 (MultiMeshInstance3D: 軀幹球衣＋頭像＋人浪歡呼＋入波閃光燈)
+	_build_live_3d_crowd(_stadium_root)
+
+
+func _build_live_3d_crowd(parent: Node3D) -> void:
+	_crowd_seats.clear()
+	var rng_c: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng_c.seed = 20020808
+
+	# 1. North Main Stand Lower (tier 0: 6 rows x 44 seats)
+	for r: int in range(6):
+		var t: float = float(r) / 5.0
+		var z_row: float = lerpf(-13.8, -19.5, t)
+		var y_row: float = lerpf(1.45, 4.95, t)
+		for c: int in range(44):
+			var x_seat: float = lerpf(-20.4, 20.4, float(c) / 43.0) + rng_c.randf_range(-0.18, 0.18)
+			_crowd_seats.append({
+				"pos": Vector3(x_seat, y_row, z_row),
+				"yaw": 0.0,
+				"tier": 0,
+				"away": false,
+				"phase": float(c) * 0.22 + float(r) * 0.55 + rng_c.randf_range(0.0, 1.5),
+				"seed": rng_c.randf(),
+				"active": true,
+			})
+
+	# 2. North Main Stand Upper (tier 2: 4 rows x 42 seats)
+	for r2: int in range(4):
+		var t2: float = float(r2) / 3.0
+		var z_row2: float = lerpf(-22.2, -26.2, t2)
+		var y_row2: float = lerpf(7.85, 10.65, t2)
+		for c2: int in range(42):
+			var x_seat2: float = lerpf(-20.6, 20.6, float(c2) / 41.0) + rng_c.randf_range(-0.18, 0.18)
+			_crowd_seats.append({
+				"pos": Vector3(x_seat2, y_row2, z_row2),
+				"yaw": 0.0,
+				"tier": 2,
+				"away": false,
+				"phase": float(c2) * 0.24 + float(r2) * 0.60 + rng_c.randf_range(0.0, 1.5),
+				"seed": rng_c.randf(),
+				"active": true,
+			})
+
+	# 3. West Behind-Goal Stand Lower (tier 0: Home Ultras! 5 rows x 24 seats)
+	for rw: int in range(5):
+		var tw: float = float(rw) / 4.0
+		var x_roww: float = lerpf(-20.1, -24.5, tw)
+		var y_roww: float = lerpf(1.45, 4.10, tw)
+		for cw: int in range(24):
+			var z_sw: float = lerpf(-11.8, 11.8, float(cw) / 23.0) + rng_c.randf_range(-0.16, 0.16)
+			_crowd_seats.append({
+				"pos": Vector3(x_roww, y_roww, z_sw),
+				"yaw": PI * 0.5,
+				"tier": 0,
+				"away": false,
+				"phase": float(cw) * 0.28 + float(rw) * 0.50 + rng_c.randf_range(0.0, 1.5),
+				"seed": rng_c.randf(),
+				"active": true,
+			})
+
+	# 4. East Behind-Goal Stand Lower (tier 0: Away Fan Section! 5 rows x 24 seats)
+	for re: int in range(5):
+		var te: float = float(re) / 4.0
+		var x_rowe: float = lerpf(20.1, 24.5, te)
+		var y_rowe: float = lerpf(1.45, 4.10, te)
+		for ce: int in range(24):
+			var z_se: float = lerpf(-11.8, 11.8, float(ce) / 23.0) + rng_c.randf_range(-0.16, 0.16)
+			_crowd_seats.append({
+				"pos": Vector3(x_rowe, y_rowe, z_se),
+				"yaw": -PI * 0.5,
+				"tier": 0,
+				"away": (ce >= 4 and ce <= 20),
+				"phase": float(ce) * 0.28 + float(re) * 0.50 + rng_c.randf_range(0.0, 1.5),
+				"seed": rng_c.randf(),
+				"active": true,
+			})
+
+	# 5. West & East Upper Decks (tier 2: 3 rows x 20 seats each)
+	for side_s: float in [-1.0, 1.0]:
+		for ru: int in range(3):
+			var tu: float = float(ru) / 2.0
+			var x_ru: float = side_s * lerpf(27.3, 30.1, tu)
+			var y_ru: float = lerpf(7.15, 9.15, tu)
+			for cu: int in range(20):
+				var z_su: float = lerpf(-11.4, 11.4, float(cu) / 19.0) + rng_c.randf_range(-0.16, 0.16)
+				_crowd_seats.append({
+					"pos": Vector3(x_ru, y_ru, z_su),
+					"yaw": -side_s * PI * 0.5,
+					"tier": 2,
+					"away": (side_s > 0.0 and cu >= 5 and cu <= 15),
+					"phase": float(cu) * 0.30 + float(ru) * 0.65 + rng_c.randf_range(0.0, 1.5),
+					"seed": rng_c.randf(),
+					"active": true,
+				})
+
+	var total_n: int = _crowd_seats.size()
+
+	# Torso MultiMesh (jersey/jacket silhouette with vertex instance colors)
+	var torso_mesh: BoxMesh = BoxMesh.new()
+	torso_mesh.size = Vector3(0.42, 0.52, 0.24)
+	var torso_mat: StandardMaterial3D = StandardMaterial3D.new()
+	torso_mat.vertex_color_use_as_albedo = true
+	torso_mat.roughness = 0.78
+	torso_mesh.material = torso_mat
+
+	var mm_torso: MultiMesh = MultiMesh.new()
+	mm_torso.transform_format = MultiMesh.TRANSFORM_3D
+	mm_torso.use_colors = true
+	mm_torso.mesh = torso_mesh
+	mm_torso.instance_count = total_n
+
+	_crowd_torso_mm = MultiMeshInstance3D.new()
+	_crowd_torso_mm.name = "LiveCrowdTorsos3D"
+	_crowd_torso_mm.multimesh = mm_torso
+	parent.add_child(_crowd_torso_mm)
+
+	# Head MultiMesh (human head spheres with varied skin/hair tones)
+	var head_mesh: SphereMesh = SphereMesh.new()
+	head_mesh.radius = 0.145
+	head_mesh.height = 0.29
+	head_mesh.radial_segments = 6
+	head_mesh.rings = 4
+	var head_mat: StandardMaterial3D = StandardMaterial3D.new()
+	head_mat.vertex_color_use_as_albedo = true
+	head_mat.roughness = 0.72
+	head_mesh.material = head_mat
+
+	var mm_head: MultiMesh = MultiMesh.new()
+	mm_head.transform_format = MultiMesh.TRANSFORM_3D
+	mm_head.use_colors = true
+	mm_head.mesh = head_mesh
+	mm_head.instance_count = total_n
+
+	_crowd_head_mm = MultiMeshInstance3D.new()
+	_crowd_head_mm.name = "LiveCrowdHeads3D"
+	_crowd_head_mm.multimesh = mm_head
+	parent.add_child(_crowd_head_mm)
+
+	# Stadium Camera Flashes in stands during goals & Hikari moments!
+	var flash_quad: BoxMesh = BoxMesh.new()
+	flash_quad.size = Vector3(0.32, 0.32, 0.32)
+	var flash_mat: StandardMaterial3D = StandardMaterial3D.new()
+	flash_mat.albedo_color = Color(1.0, 0.99, 0.88, 1.0)
+	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash_quad.material = flash_mat
+	_crowd_flash_particles = CPUParticles3D.new()
+	_crowd_flash_particles.name = "CrowdCameraFlashes"
+	_crowd_flash_particles.position = Vector3(0.0, 4.6, -16.8)
+	_crowd_flash_particles.emitting = false
+	_crowd_flash_particles.amount = 28
+	_crowd_flash_particles.lifetime = 0.22
+	_crowd_flash_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_crowd_flash_particles.emission_box_extents = Vector3(20.0, 2.8, 3.2)
+	_crowd_flash_particles.gravity = Vector3.ZERO
+	_crowd_flash_particles.initial_velocity_min = 0.0
+	_crowd_flash_particles.initial_velocity_max = 0.2
+	_crowd_flash_particles.mesh = flash_quad
+	parent.add_child(_crowd_flash_particles)
+
+	_sync_live_crowd(0.72, 0, Color(0.10, 0.38, 0.86, 1.0), Color(0.84, 0.16, 0.20, 1.0))
+
+
+func _sync_live_crowd(fill_ratio: float, stad_lv: int, home_col: Color, away_col: Color) -> void:
+	if _crowd_torso_mm == null or _crowd_head_mm == null:
+		return
+	var mm_t: MultiMesh = _crowd_torso_mm.multimesh
+	var mm_h: MultiMesh = _crowd_head_mm.multimesh
+	var clamped_fill: float = clampf(fill_ratio, 0.28, 1.0)
+	var civ_palette: Array[Color] = [
+		Color(0.92, 0.93, 0.96, 1.0),
+		Color(0.22, 0.26, 0.34, 1.0),
+		Color(0.86, 0.72, 0.22, 1.0),
+		Color(0.32, 0.48, 0.38, 1.0),
+		Color(0.74, 0.32, 0.28, 1.0),
+		Color(0.55, 0.62, 0.74, 1.0),
+	]
+	var head_palette: Array[Color] = [
+		Color(0.95, 0.79, 0.66, 1.0),
+		Color(0.88, 0.70, 0.56, 1.0),
+		Color(0.22, 0.16, 0.13, 1.0),
+		Color(0.12, 0.11, 0.12, 1.0),
+		Color(0.68, 0.48, 0.34, 1.0),
+	]
+	for i: int in range(_crowd_seats.size()):
+		var sd: Dictionary = _crowd_seats[i]
+		var tier_req: int = int(sd["tier"])
+		var s_val: float = float(sd["seed"])
+		var visible_seat: bool = (stad_lv >= tier_req) and (s_val <= clamped_fill)
+		sd["active"] = visible_seat
+		if not visible_seat:
+			var hide_xf: Transform3D = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), Vector3(0.0, -50.0, 0.0))
+			mm_t.set_instance_transform(i, hide_xf)
+			mm_h.set_instance_transform(i, hide_xf)
+			continue
+		var is_away: bool = bool(sd["away"])
+		var torso_c: Color
+		var r_pick: float = fmod(s_val * 17.31, 1.0)
+		if is_away:
+			torso_c = away_col.lightened(0.08) if r_pick < 0.72 else civ_palette[i % civ_palette.size()]
+		else:
+			if r_pick < 0.56:
+				torso_c = home_col.lightened(fmod(s_val * 3.7, 0.18))
+			elif r_pick < 0.74:
+				torso_c = Color(0.97, 0.98, 1.0, 1.0)
+			else:
+				torso_c = civ_palette[i % civ_palette.size()]
+		mm_t.set_instance_color(i, torso_c)
+		mm_h.set_instance_color(i, head_palette[i % head_palette.size()])
+	_update_live_crowd(0.016, true)
+
+
+func _update_live_crowd(dt: float, force: bool = false) -> void:
+	if _crowd_torso_mm == null or _crowd_head_mm == null or _crowd_seats.is_empty():
+		return
+	if _crowd_roar_timer > 0.0:
+		_crowd_roar_timer = maxf(0.0, _crowd_roar_timer - dt)
+		if _crowd_flash_particles != null:
+			_crowd_flash_particles.emitting = (_crowd_roar_timer > 0.6)
+	elif _crowd_flash_particles != null and _crowd_flash_particles.emitting:
+		_crowd_flash_particles.emitting = false
+
+	_crowd_anim_tick += dt
+	# 15Hz smooth crowd update keeps iPhone locked at 60fps with zero CPU spike!
+	if not force and _crowd_anim_tick < 0.065:
+		return
+	_crowd_anim_tick = 0.0
+	var mm_t: MultiMesh = _crowd_torso_mm.multimesh
+	var mm_h: MultiMesh = _crowd_head_mm.multimesh
+	var roaring: bool = _crowd_roar_timer > 0.0
+	var roar_amp: float = 0.34 if roaring else 0.08
+	var freq: float = 11.5 if roaring else 3.2
+	for i: int in range(_crowd_seats.size()):
+		var sd: Dictionary = _crowd_seats[i]
+		if not bool(sd["active"]):
+			continue
+		var bp: Vector3 = sd["pos"] as Vector3
+		var ph: float = float(sd["phase"])
+		var yaw: float = float(sd["yaw"])
+		# Stadium Mexican wave + enthusiastic jump during goals!
+		var wave: float = maxf(0.0, sin(_world_time * freq + ph))
+		var jump_y: float = wave * roar_amp
+		var sway_z: float = sin(_world_time * (freq * 0.5) + ph) * (0.14 if roaring else 0.04)
+		var b_rot: Basis = Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, sway_z)
+		mm_t.set_instance_transform(i, Transform3D(b_rot, Vector3(bp.x, bp.y + 0.26 + jump_y, bp.z)))
+		mm_h.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(bp.x, bp.y + 0.66 + jump_y * 1.08, bp.z)))
 
 
 func _build_stadium_jumbotron(parent: Node3D) -> void:
@@ -2550,11 +2883,18 @@ func sync_club_visuals(state: GameState) -> void:
 
 func _apply_facility_tiers(fac: Dictionary) -> void:
 	var stad_lv: int = clampi(int(fac.get("stadium", 0)), 0, 3)
+	_last_stadium_lv = stad_lv
 	if _stadium_tiers.size() >= 4:
 		_stadium_tiers[0].visible = (stad_lv == 0)
 		_stadium_tiers[1].visible = (stad_lv >= 1)
 		_stadium_tiers[2].visible = (stad_lv >= 2)
 		_stadium_tiers[3].visible = (stad_lv >= 3)
+	if _office_stadium_tiers.size() >= 4:
+		for oi: int in range(4):
+			_office_stadium_tiers[oi].visible = (oi == stad_lv)
+	if not _running:
+		var hc: Color = _mat_club_accent.albedo_color if _mat_club_accent != null else Color(0.10, 0.38, 0.86, 1.0)
+		_sync_live_crowd(0.72, stad_lv, hc, _away_kit_color)
 
 	var ch_lv: int = clampi(int(fac.get("clubhouse", 0)), 0, 3)
 	for i in range(_clubhouse_tiers.size()):
@@ -2811,6 +3151,21 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 
 	_attendance = _compute_attendance(state, fix)
 	fix["last_attendance"] = _attendance
+	_is_home_match = bool(fix.get("is_home", fix.get("home", true)))
+	var stad_cap: int = 10000
+	if state.has_method("get_stadium_capacity"):
+		stad_cap = maxi(1000, int(state.call("get_stadium_capacity")))
+	_home_crowd_fill = clampf(float(_attendance) / float(stad_cap), 0.28, 1.0)
+	_match_home_boost = 0.0
+	if _is_home_match:
+		if _home_crowd_fill >= 0.85:
+			_match_home_boost = 6.5
+		elif _home_crowd_fill >= 0.65:
+			_match_home_boost = 3.2
+	_coach_match_atk_bonus = float(state.call("get_staff_match_atk_bonus")) if state.has_method("get_staff_match_atk_bonus") else 0.0
+	_coach_match_sta_mult = float(state.call("get_staff_stamina_drain_mult")) if state.has_method("get_staff_stamina_drain_mult") else 1.0
+	_sync_live_crowd(_home_crowd_fill, _last_stadium_lv, home_col, away_col)
+	_crowd_roar_timer = 1.6 if (_is_home_match and _home_crowd_fill >= 0.80) else 0.0
 
 	var form_name: String = String(state.formation)
 	var home_slots: Array = FORMATIONS_FALLBACK.get(form_name, FORMATIONS_FALLBACK["4-4-2"]) as Array
@@ -2835,6 +3190,7 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 	var away_pats: Array[String] = ["stripes", "hoops", "sash", "halves", "solid"]
 	var away_pat: String = away_pats[absi(_opp_name.hash()) % away_pats.size()]
 
+	var home_sta_bonus: float = 9.0 if (_is_home_match and _home_crowd_fill >= 0.80) else (4.0 if _is_home_match else 0.0)
 	for i in range(11):
 		var a_home: Dictionary = _agents[i] as Dictionary
 		var h_slot: Dictionary = home_slots[i] as Dictionary
@@ -2843,7 +3199,7 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 		a_home["role"] = String(h_slot.get("role", "MF"))
 		a_home["player"] = hp
 		a_home["base_pos"] = _formation_to_world(h_slot, 0)
-		a_home["stamina"] = clampf(100.0 - h_fat * 0.45, 58.0, 100.0)
+		a_home["stamina"] = clampf(100.0 - h_fat * 0.45 + home_sta_bonus, 62.0, 100.0)
 		a_home["yellow_cards"] = 0
 		a_home["sent_off"] = false
 		var h_actor: Player3DActor = a_home["actor"] as Player3DActor
@@ -2870,11 +3226,11 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 	var w_roll: float = _rng.randf()
 	if bool(fix.get("is_cup", false)):
 		_match_weather = "night" if w_roll < 0.72 else "rain"
-	elif w_roll < 0.42:
+	elif w_roll < 0.40:
 		_match_weather = "sunny"
-	elif w_roll < 0.64:
+	elif w_roll < 0.60:
 		_match_weather = "dusk"
-	elif w_roll < 0.84:
+	elif w_roll < 0.78:
 		_match_weather = "night"
 	else:
 		_match_weather = "rain"
@@ -2918,15 +3274,41 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 	clock_changed.emit(0, "上半場")
 	score_changed.emit(0, 0, [], [])
 	var w_info: Dictionary = get_match_weather()
+	var env_info: Dictionary = get_match_env_summary()
 	var mode_hint: String = "全場直擊・實時比賽進行中" if _match_view_mode == "full" else "精彩精華・中場推進中…"
 	highlight_state_changed.emit(false, "", mode_hint)
 	sfx_requested.emit("whistle")
-	commentary_posted.emit("實況", "球證鳴笛！%s 迎戰 %s 正式開波！（%s｜%s）" % [
-		_club_name, _opp_name, String(w_info["label"]), "全場直擊" if _match_view_mode == "full" else "精彩精華"
+	var env_note: String = String(env_info.get("effect_text", ""))
+	commentary_posted.emit("實況", "球證鳴笛！%s 迎戰 %s 正式開波！（%s｜%s%s）" % [
+		_club_name, _opp_name, String(w_info["label"]),
+		"主場 %d人" % _attendance if _is_home_match else "作客 %d人" % _attendance,
+		("｜" + env_note) if not env_note.is_empty() else ""
 	])
 
 	if _match_view_mode == "instant":
 		skip_to_fulltime()
+
+
+func get_match_env_summary() -> Dictionary:
+	var effects: Array[String] = []
+	if _match_weather == "rain":
+		effects.append("雨戰：短傳略滑・遠射更易令門將脫手")
+	elif _match_weather == "night":
+		effects.append("夜戰射燈：雙方節奏加快")
+	if _is_home_match and _home_crowd_fill >= 0.85:
+		effects.append("主場爆棚：士氣大振＋體力加成")
+	elif _is_home_match and _home_crowd_fill >= 0.65:
+		effects.append("主場氣勢：士氣＋小幅體力加成")
+	elif not _is_home_match:
+		effects.append("作客遠征：全場噓聲考驗抗壓")
+	return {
+		"is_home": _is_home_match,
+		"attendance": _attendance,
+		"fill_pct": int(roundf(_home_crowd_fill * 100.0)),
+		"weather": _match_weather,
+		"packed_home": _is_home_match and _home_crowd_fill >= 0.85,
+		"effect_text": " ／ ".join(effects),
+	}
 
 
 func get_match_weather() -> Dictionary:
@@ -3508,6 +3890,10 @@ func _process(delta: float) -> void:
 		for cm in _chem_pulse_mats:
 			cm.albedo_color = Color(1.0, 0.14 * pulse + 0.08, 0.22, 0.88 + 0.12 * pulse)
 
+	# Live 3D MultiMesh Stadium Crowd (Mexican wave + goal jump surges!)
+	if _stadium_root != null and _stadium_root.visible:
+		_update_live_crowd(dt)
+
 	# Active 3D Stadium Match Simulation
 	if _running and not _finished:
 		var slow_factor: float = 0.42 if _hikari_timer > 0.85 else 1.0
@@ -3554,6 +3940,8 @@ func _drain_match_stamina(min_delta: float) -> void:
 	if min_delta <= 0.0:
 		return
 	var ment_mult: float = 1.18 if _mentality == "attack" else (0.94 if _mentality == "defend" else 1.0)
+	var rain_mult: float = 1.10 if _match_weather == "rain" else 1.0
+	var home_sta_mult: float = 0.84 if (_is_home_match and _home_crowd_fill >= 0.85) else (0.92 if _is_home_match else 1.0)
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
 		if bool(a.get("sent_off", false)):
@@ -3567,12 +3955,12 @@ func _drain_match_stamina(min_delta: float) -> void:
 		if stats_v is Array and (stats_v as Array).size() >= 3:
 			sta_stat = clampf(float((stats_v as Array)[2]), 20.0, 99.0)
 		var team: int = int(a.get("team", 0))
-		var t_mult: float = ment_mult if team == 0 else 1.0
+		var t_mult: float = (ment_mult * home_sta_mult * _coach_match_sta_mult) if team == 0 else 1.0
 		var red_burden: float = 1.0 + float(_my_reds if team == 0 else _opp_reds) * 0.14
-		var drain_per_min: float = (0.76 - (sta_stat - 50.0) * 0.0055) * t_mult * red_burden
+		var drain_per_min: float = (0.76 - (sta_stat - 50.0) * 0.0055) * t_mult * red_burden * rain_mult
 		if i == _ball_owner_idx or i == _active_marker_idx:
 			drain_per_min *= 1.25
-		a["stamina"] = clampf(float(a.get("stamina", 100.0)) - min_delta * maxf(0.28, drain_per_min), 12.0, 100.0)
+		a["stamina"] = clampf(float(a.get("stamina", 100.0)) - min_delta * maxf(0.24, drain_per_min), 12.0, 100.0)
 
 
 func _issue_card_to_agent(idx: int, straight_red: bool = false) -> void:
@@ -4831,6 +5219,10 @@ func _launch_highlight_pass(from_idx: int, to_idx: int, target_pos: Vector3, pat
 	elif pat_id == "one_two_tiki_taka":
 		loft_y = 0.35
 		flight_t = 0.62
+		if _match_weather == "rain":
+			# 雨戰短傳草皮濕滑，準繩度略降
+			diff.z += _rng.randf_range(-0.95, 0.95)
+			flight_t = 0.70
 
 	_ball_owner_idx = -1
 	_ball_is_shot = false
@@ -4860,6 +5252,7 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 			is_hikari = true
 			_hl_cur["hikari_used"] = true
 			_hl_cur["skill_name"] = String(shot_sk["name"])
+			_crowd_roar_timer = maxf(_crowd_roar_timer, 1.8)
 			_trigger_hikari(
 				shooter_idx,
 				"★ 絕招發動・%s！" % String(shot_sk["name"]),
@@ -4875,7 +5268,11 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 		var spread: float = 1.50 if is_hikari else (2.05 - (tec / 100.0) * 0.45)
 		target_z = _rng.randf_range(-spread, spread)
 
+	var shot_dist: float = absf(target_x - pos.x)
+	_ball_shot_is_long = (shot_dist >= 8.2) or (pat_id == "long_range_screamer") or (pat_id == "free_kick_curve")
 	var shot_spd: float = float(pat.get("shot_spd", 19.5)) + (atk / 100.0) * 3.6 + (3.0 if is_hikari else 0.0)
+	if _match_weather == "rain" and _ball_shot_is_long:
+		shot_spd += 2.2
 	var loft: float = float(pat.get("loft", 2.4))
 	var curve_z: float = float(pat.get("curve_z", 0.0)) * (-flank)
 	if is_rebound_setup:
@@ -4892,9 +5289,19 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	var shooter_sta: float = float(a.get("stamina", 85.0))
 	var sta_pen: float = -7.5 if shooter_sta < 35.0 else (2.0 if shooter_sta > 80.0 else 0.0)
 	var late_drama: float = _rng.randf_range(-5.5, 6.5) + (3.5 if _minute >= 80.0 else 0.0)
-	_ball_shot_power = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 2.0)) + sta_pen + late_drama + (16.0 if is_hikari else 0.0)
+	var rain_shot_mod: float = 0.0
+	if _match_weather == "rain":
+		if _ball_shot_is_long:
+			# 雨戰遠射落地加速彈跳，極難接穩！
+			rain_shot_mod = 7.5
+		elif pat_id == "one_two_tiki_taka":
+			# 雨戰短傳配合略受積水影響
+			rain_shot_mod = -4.2
+	_ball_shot_power = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 2.0)) + sta_pen + late_drama + rain_shot_mod + (16.0 if is_hikari else 0.0)
 	if team == 0:
-		_ball_shot_power += (_my_avg_chem - 45.0) * 0.12
+		_ball_shot_power += (_my_avg_chem - 45.0) * 0.12 + _match_home_boost + _coach_match_atk_bonus + _halftime_atk_bonus
+	else:
+		_ball_shot_power -= _halftime_def_bonus
 	_ball_last_team = team
 	_ball_last_toucher_idx = shooter_idx
 	_ball_vel = Vector3(to_goal.x * shot_spd, loft, to_goal.z * shot_spd)
@@ -5127,6 +5534,9 @@ func _try_gk_save(gk_idx: int, fast_skip: bool) -> bool:
 		save_roll += 6.0
 	if _ball_shot_hikari:
 		shot_roll += 10.0
+	if _match_weather == "rain" and _ball_shot_is_long:
+		# 暴雨濕地遠射滑手：門將撲救難度大增！
+		save_roll -= 6.5
 
 	var gk_sk: Dictionary = _find_matching_awakened_skill(gk_p, "", true)
 	if not gk_sk.is_empty():
@@ -5135,7 +5545,7 @@ func _try_gk_save(gk_idx: int, fast_skip: bool) -> bool:
 	if save_roll >= shot_roll:
 		_hl_saves_count += 1
 		_ball_is_shot = false
-		var parry_out: bool = (_rng.randf() < 0.55)
+		var parry_out: bool = (_rng.randf() < (0.72 if _match_weather == "rain" else 0.55))
 		if parry_out:
 			var dir_s: float = -1.0 if int(gk_a["team"]) == 1 else 1.0
 			_ball_owner_idx = -1
@@ -5148,6 +5558,7 @@ func _try_gk_save(gk_idx: int, fast_skip: bool) -> bool:
 		_ball_assist_idx = -1
 		_emit_carrier_if_changed()
 		if not fast_skip:
+			_crowd_roar_timer = maxf(_crowd_roar_timer, 1.5)
 			(gk_a["actor"] as Player3DActor).trigger_dive(1.0 if _ball_pos.z >= 0.0 else -1.0)
 			sfx_requested.emit("crowd_roar")
 			if not gk_sk.is_empty() and _rng.randf() < 0.72:
@@ -5167,6 +5578,8 @@ func _resolve_goal_mouth(conceding_team: int, fast_skip: bool) -> void:
 	var gk_idx: int = 0 if conceding_team == 0 else 11
 	if _try_gk_save(gk_idx, fast_skip):
 		return
+	if not fast_skip and _match_weather == "rain" and _ball_shot_is_long:
+		commentary_posted.emit("暴雨滑手", "暴雨濕地皮球落地加速！門將撲到指尖都照樣脫手入網！！")
 	_record_goal_for_team(1 - conceding_team, fast_skip)
 
 
@@ -5184,6 +5597,19 @@ func _record_goal_for_team(scoring_team: int, fast_skip: bool) -> void:
 			var sc_pos: Vector3 = sa["pos"] as Vector3
 			celeb_pos = Vector3(clampf(sc_pos.x, -GOAL_X + 1.5, GOAL_X - 1.5), 1.05, clampf(sc_pos.z, -7.5, 7.5))
 			(sa["actor"] as Player3DActor).trigger_celebrate()
+			var team_start: int = 0 if scoring_team == 0 else 11
+			var mates_celeb: int = 0
+			for ti: int in range(team_start + 1, mini(team_start + 11, _agents.size())):
+				if ti == _ball_last_toucher_idx:
+					continue
+				var ta: Dictionary = _agents[ti] as Dictionary
+				if bool(ta.get("sent_off", false)):
+					continue
+				if (ta["pos"] as Vector3).distance_to(sc_pos) < 11.5:
+					(ta["actor"] as Player3DActor).trigger_celebrate()
+					mates_celeb += 1
+					if mates_celeb >= 3:
+						break
 
 	if scoring_team == 0:
 		_my_goals += 1
@@ -5204,6 +5630,7 @@ func _record_goal_for_team(scoring_team: int, fast_skip: bool) -> void:
 		_stadium_jumbotron_label.text = "%s  %d - %d  %s" % [_club_name, _my_goals, _opp_goals, _opp_name]
 
 	if not fast_skip:
+		_crowd_roar_timer = 3.2
 		sfx_requested.emit("goal")
 		sfx_requested.emit("crowd_roar")
 		_goal_zoom_timer = 1.65
@@ -5351,19 +5778,25 @@ func _sync_match_visuals(dt: float) -> void:
 
 		var pos: Vector3 = a["pos"] as Vector3
 		var vel: Vector3 = a["vel"] as Vector3
-		actor.position = Vector3(pos.x, 0.0, pos.z)
+		var target_p: Vector3 = Vector3(pos.x, 0.0, pos.z)
+		if actor.position.distance_squared_to(target_p) > 16.0:
+			actor.position = target_p
+		else:
+			actor.position = actor.position.lerp(target_p, clampf(dt * 18.0, 0.0, 1.0))
 
 		var speed: float = vel.length()
 		if speed > 0.35:
 			var desired_yaw: float = atan2(vel.x, vel.z)
-			actor.rotation.y = lerp_angle(actor.rotation.y, desired_yaw, clampf(dt * 10.0, 0.0, 1.0))
+			actor.rotation.y = lerp_angle(actor.rotation.y, desired_yaw, clampf(dt * 10.5, 0.0, 1.0))
 		else:
 			var to_ball: Vector3 = _ball_pos - pos
 			if to_ball.length() > 0.2:
 				var ball_yaw: float = atan2(to_ball.x, to_ball.z)
-				actor.rotation.y = lerp_angle(actor.rotation.y, ball_yaw, clampf(dt * 6.0, 0.0, 1.0))
+				actor.rotation.y = lerp_angle(actor.rotation.y, ball_yaw, clampf(dt * 6.5, 0.0, 1.0))
 
-		actor.animate_move(dt, clampf(speed / 6.5, 0.0, 1.35))
+		var is_drib: bool = (i == _ball_owner_idx) and (speed > 0.5)
+		var is_gk_slot: bool = (int(a.get("slot", 0)) == 0)
+		actor.animate_move(dt, clampf(speed / 6.2, 0.0, 1.38), is_drib, is_gk_slot)
 
 		# ★ 只喺「拎波球員」同「對位防守球員」頭頂顯示名牌＋體力條＋紅黃牌，全場乾淨闊落！
 		var show_tag: bool = (i == carrier_idx) or (i == _active_marker_idx)

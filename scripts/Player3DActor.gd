@@ -57,14 +57,19 @@ static var _mat_bar_bg_shared: StandardMaterial3D
 
 var _built: bool = false
 
-# Articulated 3D hierarchy
+# Articulated 3D hierarchy (Hip -> Pelvis/Legs+Knees, Waist -> UpperBody/Arms+Elbows/Head)
 var _shadow_disc: MeshInstance3D
 var _body_root: Node3D
+var _upper_body: Node3D
 var _head_node: Node3D
 var _l_arm: Node3D
 var _r_arm: Node3D
+var _l_elbow: Node3D
+var _r_elbow: Node3D
 var _l_leg: Node3D
 var _r_leg: Node3D
+var _l_knee: Node3D
+var _r_knee: Node3D
 
 # Re-colorable mesh instances & per-actor materials
 var _torso_mi: MeshInstance3D
@@ -115,16 +120,21 @@ var _stat_bar_fill: MeshInstance3D
 
 # Animation runtime state
 var _is_selected: bool = false
+var _is_gk_actor: bool = false
 var _select_phase: float = 0.0
 var _run_phase: float = 0.0
 var _idle_phase: float = 0.0
+var _smooth_spd: float = 0.0
+var _prev_yaw: float = 0.0
+var _turn_bank: float = 0.0
 var _kick_timer: float = 0.0
-var _kick_duration: float = 0.36
+var _kick_duration: float = 0.42
 var _dive_timer: float = 0.0
-var _dive_duration: float = 0.85
+var _dive_duration: float = 0.90
 var _dive_dir: float = 1.0
 var _celebrate_timer: float = 0.0
-var _celebrate_duration: float = 1.75
+var _celebrate_duration: float = 1.85
+var _celebrate_style: int = 0
 var _hikari_timer: float = 0.0
 var _hikari_duration: float = 1.55
 var _action_type: String = ""
@@ -418,61 +428,67 @@ func _ensure_built() -> void:
 	_shorts_mi.scale = Vector3(1.0, 1.0, 0.72)
 	_body_root.add_child(_shorts_mi)
 
+	# --- WAIST / SPINE PIVOT (allows natural torso counter-twist, sprint lean & kick coil!) ---
+	_upper_body = Node3D.new()
+	_upper_body.name = "UpperBody"
+	_upper_body.position = Vector3(0.0, 0.94, 0.0)
+	_body_root.add_child(_upper_body)
+
 	# --- JERSEY TORSO (athletic V-taper chest-to-waist + rounded deltoid shoulders + knit torus collar) ---
 	_torso_mi = MeshInstance3D.new()
 	_torso_mi.name = "Torso"
 	_torso_mi.mesh = _mesh_torso
 	_torso_mi.material_override = _mat_jersey
-	_torso_mi.position = Vector3(0.0, 1.23, 0.0)
+	_torso_mi.position = Vector3(0.0, 0.29, 0.0)
 	_torso_mi.scale = Vector3(1.0, 1.0, 0.68)
-	_body_root.add_child(_torso_mi)
+	_upper_body.add_child(_torso_mi)
 
 	for s_side: float in [-1.0, 1.0]:
 		var sh_mi: MeshInstance3D = MeshInstance3D.new()
 		sh_mi.mesh = _mesh_shoulder
 		sh_mi.material_override = _mat_jersey
-		sh_mi.position = Vector3(s_side * 0.215, 1.43, 0.0)
+		sh_mi.position = Vector3(s_side * 0.215, 0.49, 0.0)
 		sh_mi.scale = Vector3(1.0, 0.92, 0.88)
-		_body_root.add_child(sh_mi)
+		_upper_body.add_child(sh_mi)
 
 	_stripe_horiz_mi = MeshInstance3D.new()
 	_stripe_horiz_mi.name = "ChestStripe"
 	_stripe_horiz_mi.mesh = _mesh_stripe_horiz
 	_stripe_horiz_mi.material_override = _mat_stripe
-	_stripe_horiz_mi.position = Vector3(0.0, 1.26, 0.0)
+	_stripe_horiz_mi.position = Vector3(0.0, 0.32, 0.0)
 	_stripe_horiz_mi.scale = Vector3(1.01, 1.0, 0.70)
-	_body_root.add_child(_stripe_horiz_mi)
+	_upper_body.add_child(_stripe_horiz_mi)
 
 	_stripe_vert_l_mi = MeshInstance3D.new()
 	_stripe_vert_l_mi.name = "VertStripeL"
 	_stripe_vert_l_mi.mesh = _mesh_stripe_vert
 	_stripe_vert_l_mi.material_override = _mat_stripe
-	_stripe_vert_l_mi.position = Vector3(-0.095, 1.23, 0.0)
+	_stripe_vert_l_mi.position = Vector3(-0.095, 0.29, 0.0)
 	_stripe_vert_l_mi.scale = Vector3(1.0, 1.0, 2.95)
 	_stripe_vert_l_mi.visible = false
-	_body_root.add_child(_stripe_vert_l_mi)
+	_upper_body.add_child(_stripe_vert_l_mi)
 
 	_stripe_vert_r_mi = MeshInstance3D.new()
 	_stripe_vert_r_mi.name = "VertStripeR"
 	_stripe_vert_r_mi.mesh = _mesh_stripe_vert
 	_stripe_vert_r_mi.material_override = _mat_stripe
-	_stripe_vert_r_mi.position = Vector3(0.095, 1.23, 0.0)
+	_stripe_vert_r_mi.position = Vector3(0.095, 0.29, 0.0)
 	_stripe_vert_r_mi.scale = Vector3(1.0, 1.0, 2.95)
 	_stripe_vert_r_mi.visible = false
-	_body_root.add_child(_stripe_vert_r_mi)
+	_upper_body.add_child(_stripe_vert_r_mi)
 
 	var collar_mi: MeshInstance3D = MeshInstance3D.new()
 	collar_mi.name = "WhiteCollar"
 	collar_mi.mesh = _mesh_collar
 	collar_mi.material_override = _mat_white_shared
-	collar_mi.position = Vector3(0.0, 1.48, 0.0)
+	collar_mi.position = Vector3(0.0, 0.54, 0.0)
 	collar_mi.scale = Vector3(1.0, 0.85, 0.92)
-	_body_root.add_child(collar_mi)
+	_upper_body.add_child(collar_mi)
 
 	# --- CRISP BACK JERSEY NUMBER (波衫背號 1..99) ---
 	_back_num_label = Label3D.new()
 	_back_num_label.name = "BackJerseyNum"
-	_back_num_label.position = Vector3(0.0, 1.24, -0.156)
+	_back_num_label.position = Vector3(0.0, 0.30, -0.156)
 	_back_num_label.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	_back_num_label.font_size = 44
 	_back_num_label.outline_size = 12
@@ -483,9 +499,9 @@ func _ensure_built() -> void:
 		_back_num_label.font = _shared_font
 	_back_num_label.text = ""
 	_back_num_label.visible = false
-	_body_root.add_child(_back_num_label)
+	_upper_body.add_child(_back_num_label)
 
-	# --- ARMS (natural athletic shoulder pivot y = 1.43) ---
+	# --- ARMS (natural athletic shoulder pivot y = 0.49 relative to waist) ---
 	_l_arm = _build_arm("LeftArm", -0.245, true)
 	_r_arm = _build_arm("RightArm", 0.245, false)
 
@@ -494,13 +510,13 @@ func _ensure_built() -> void:
 	neck_mi.name = "Neck"
 	neck_mi.mesh = _mesh_neck
 	neck_mi.material_override = _mat_skin
-	neck_mi.position = Vector3(0.0, 1.53, 0.0)
-	_body_root.add_child(neck_mi)
+	neck_mi.position = Vector3(0.0, 0.59, 0.0)
+	_upper_body.add_child(neck_mi)
 
 	_head_node = Node3D.new()
 	_head_node.name = "HeadNode"
-	_head_node.position = Vector3(0.0, 1.66, 0.0)
-	_body_root.add_child(_head_node)
+	_head_node.position = Vector3(0.0, 0.72, 0.0)
+	_upper_body.add_child(_head_node)
 
 	_head_mi = MeshInstance3D.new()
 	_head_mi.name = "HeadMesh"
@@ -668,8 +684,8 @@ func _ensure_built() -> void:
 func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	var arm_pivot: Node3D = Node3D.new()
 	arm_pivot.name = arm_name
-	arm_pivot.position = Vector3(x_offset, 1.43, 0.0)
-	_body_root.add_child(arm_pivot)
+	arm_pivot.position = Vector3(x_offset, 0.49, 0.0)
+	_upper_body.add_child(arm_pivot)
 
 	var sleeve_mi: MeshInstance3D = MeshInstance3D.new()
 	sleeve_mi.mesh = _mesh_sleeve
@@ -677,30 +693,37 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	sleeve_mi.position = Vector3(0.0, -0.10, 0.0)
 	arm_pivot.add_child(sleeve_mi)
 
+	# Articulated Elbow Joint (y = -0.22 below shoulder)
+	var elbow_pivot: Node3D = Node3D.new()
+	elbow_pivot.name = arm_name + "Elbow"
+	elbow_pivot.position = Vector3(0.0, -0.22, 0.0)
+	arm_pivot.add_child(elbow_pivot)
+
 	var forearm_mi: MeshInstance3D = MeshInstance3D.new()
 	forearm_mi.mesh = _mesh_forearm
 	forearm_mi.material_override = _mat_skin
-	forearm_mi.position = Vector3(0.0, -0.33, 0.01)
-	arm_pivot.add_child(forearm_mi)
+	forearm_mi.position = Vector3(0.0, -0.11, 0.01)
+	elbow_pivot.add_child(forearm_mi)
 
 	var hand_mi: MeshInstance3D = MeshInstance3D.new()
 	hand_mi.mesh = _mesh_hand
 	hand_mi.material_override = _mat_skin
-	hand_mi.position = Vector3(0.0, -0.49, 0.02)
+	hand_mi.position = Vector3(0.0, -0.27, 0.02)
 	hand_mi.scale = Vector3(0.90, 1.12, 0.85)
-	arm_pivot.add_child(hand_mi)
+	elbow_pivot.add_child(hand_mi)
 
 	var glove_mi: MeshInstance3D = MeshInstance3D.new()
 	glove_mi.mesh = _mesh_glove
 	glove_mi.material_override = _mat_glove_shared
-	glove_mi.position = Vector3(0.0, -0.49, 0.02)
+	glove_mi.position = Vector3(0.0, -0.27, 0.02)
 	glove_mi.scale = Vector3(1.0, 1.05, 1.15)
 	glove_mi.visible = false
-	arm_pivot.add_child(glove_mi)
+	elbow_pivot.add_child(glove_mi)
 
 	if is_left:
 		_l_sleeve_mi = sleeve_mi
 		_l_glove_mi = glove_mi
+		_l_elbow = elbow_pivot
 		# 隊長黃金臂章 (Captain Armband)
 		var cb_mesh: CylinderMesh = CylinderMesh.new()
 		cb_mesh.top_radius = 0.068
@@ -723,6 +746,7 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	else:
 		_r_sleeve_mi = sleeve_mi
 		_r_glove_mi = glove_mi
+		_r_elbow = elbow_pivot
 
 	return arm_pivot
 
@@ -746,30 +770,38 @@ func _build_leg(leg_name: String, x_offset: float) -> Node3D:
 	thigh_mi.position = Vector3(0.0, -0.14, 0.0)
 	leg_pivot.add_child(thigh_mi)
 
+	# Articulated Knee Joint (y = -0.29 below hip -> bends naturally backwards on stride & kick!)
+	var knee_pivot: Node3D = Node3D.new()
+	knee_pivot.name = leg_name + "Knee"
+	knee_pivot.position = Vector3(0.0, -0.29, 0.0)
+	leg_pivot.add_child(knee_pivot)
+
 	# Club-colored sock top trim cuff (Sakatsuku football sock detail)
 	var cuff_mi: MeshInstance3D = MeshInstance3D.new()
 	cuff_mi.mesh = _mesh_sock_cuff
 	cuff_mi.material_override = _mat_jersey
-	cuff_mi.position = Vector3(0.0, -0.285, 0.0)
-	leg_pivot.add_child(cuff_mi)
+	cuff_mi.position = Vector3(0.0, 0.005, 0.0)
+	knee_pivot.add_child(cuff_mi)
 	if x_offset < 0.0:
 		_l_sock_cuff_mi = cuff_mi
+		_l_knee = knee_pivot
 	else:
 		_r_sock_cuff_mi = cuff_mi
+		_r_knee = knee_pivot
 
 	var sock_mi: MeshInstance3D = MeshInstance3D.new()
 	sock_mi.mesh = _mesh_sock
 	sock_mi.material_override = _mat_white_shared
-	sock_mi.position = Vector3(0.0, -0.475, 0.0)
-	leg_pivot.add_child(sock_mi)
+	sock_mi.position = Vector3(0.0, -0.185, 0.0)
+	knee_pivot.add_child(sock_mi)
 
 	var boot_mi: MeshInstance3D = MeshInstance3D.new()
 	boot_mi.mesh = _mesh_boot
 	boot_mi.material_override = _mat_boot
-	boot_mi.position = Vector3(0.0, -0.665, 0.05)
+	boot_mi.position = Vector3(0.0, -0.375, 0.05)
 	boot_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	boot_mi.scale = Vector3(1.12, 1.0, 0.85)
-	leg_pivot.add_child(boot_mi)
+	knee_pivot.add_child(boot_mi)
 	if x_offset < 0.0:
 		_l_boot_mi = boot_mi
 	else:
@@ -831,6 +863,7 @@ func configure(
 	kit_pattern: String = ""
 ) -> void:
 	_ensure_built()
+	_is_gk_actor = is_gk
 
 	_mat_shorts.albedo_color = shorts_col
 
@@ -1030,42 +1063,121 @@ func hide_stat_bar() -> void:
 	show_stat_bar(-1.0)
 
 
-func animate_move(delta: float, speed_norm: float) -> void:
+func animate_move(delta: float, speed_norm: float, is_dribbling: bool = false, is_gk_ready: bool = false) -> void:
 	_ensure_built()
 	var dt: float = minf(delta, 0.05)
-	var spd: float = clampf(speed_norm, 0.0, 1.6)
+	var target_spd: float = clampf(speed_norm, 0.0, 1.6)
+	_smooth_spd = lerpf(_smooth_spd, target_spd, clampf(dt * 10.5, 0.0, 1.0))
+	var spd: float = _smooth_spd
+
+	# Compute smooth angular turn velocity for natural corner banking lean!
+	var yaw_diff: float = wrapf(rotation.y - _prev_yaw, -PI, PI)
+	_prev_yaw = rotation.y
+	var raw_bank: float = clampf((yaw_diff / maxf(dt, 0.008)) * 0.055 * clampf(spd, 0.0, 1.1), -0.26, 0.26)
+	_turn_bank = lerpf(_turn_bank, raw_bank, clampf(dt * 9.0, 0.0, 1.0))
 
 	if _dive_timer > 0.0 or _celebrate_timer > 0.0 or _action_timer > 0.0:
 		return
 
-	if spd > 0.06:
-		_run_phase += dt * (8.2 + spd * 7.8)
-		var amp: float = clampf(spd, 0.0, 1.2) * 0.84
-		var bob: float = absf(sin(_run_phase)) * 0.14 * clampf(spd, 0.0, 1.0)
-		_body_root.position.y = lerpf(_body_root.position.y, bob, clampf(dt * 15.0, 0.0, 1.0))
-		_body_root.rotation.x = lerpf(_body_root.rotation.x, 0.14 * clampf(spd, 0.0, 1.0), clampf(dt * 12.0, 0.0, 1.0))
-		_body_root.rotation.z = lerpf(_body_root.rotation.z, sin(_run_phase) * 0.05 * clampf(spd, 0.0, 1.0), clampf(dt * 12.0, 0.0, 1.0))
+	var blend: float = clampf(dt * 13.0, 0.0, 1.0)
+	if spd > 0.08:
+		var cadence: float = (8.8 + spd * 6.8) * (1.14 if is_dribbling else 1.0)
+		_run_phase += dt * cadence
+		var stride_mag: float = clampf(spd, 0.0, 1.25)
+		var hip_amp: float = stride_mag * (0.76 if is_dribbling else 0.92)
+		var s_l: float = sin(_run_phase)
+		var s_r: float = -s_l
+		# Pelvis vertical bounce: slight dip on foot strike, springy lift on push-off
+		var pelvis_y: float = -0.045 * stride_mag + absf(sin(_run_phase)) * 0.11 * minf(stride_mag, 1.0)
+		if is_dribbling:
+			pelvis_y -= 0.045
+		_body_root.position.y = lerpf(_body_root.position.y, pelvis_y, blend)
+		# Forward athletic acceleration lean + corner banking lean
+		var fwd_lean: float = (0.16 + 0.10 * minf(stride_mag, 1.0)) + (0.08 if is_dribbling else 0.0)
+		_body_root.rotation.x = lerpf(_body_root.rotation.x, fwd_lean * 0.45, blend)
+		_body_root.rotation.z = lerpf(_body_root.rotation.z, _turn_bank + s_l * 0.035 * stride_mag, blend)
+		_body_root.rotation.y = lerpf(_body_root.rotation.y, -s_l * 0.10 * stride_mag, blend)
 
-		_l_leg.rotation.x = sin(_run_phase) * amp
+		# Upper torso leans forward and counter-twists smoothly opposite to hips!
+		if _upper_body != null:
+			_upper_body.rotation.x = lerpf(_upper_body.rotation.x, fwd_lean * 0.58, blend)
+			_upper_body.rotation.y = lerpf(_upper_body.rotation.y, s_l * 0.22 * stride_mag, blend)
+			_upper_body.rotation.z = lerpf(_upper_body.rotation.z, -_turn_bank * 0.35, blend)
+
+		# Legs: asymmetric forward swing + real knee bend (tucks back on recovery, straightens on plant!)
+		# In Godot +Z forward, negative X rotation lifts thigh forward, positive X bends shin backward.
+		var l_hip_x: float = -s_l * hip_amp + 0.06 * stride_mag
+		var r_hip_x: float = -s_r * hip_amp + 0.06 * stride_mag
+		_l_leg.rotation.x = lerpf(_l_leg.rotation.x, l_hip_x, clampf(dt * 18.0, 0.0, 1.0))
+		_l_leg.rotation.z = lerpf(_l_leg.rotation.z, 0.03, blend)
+		# Knee flexes most when leg swings backward & transitions forward (0.18..1.25 rad)
+		var l_knee_flex: float = clampf(0.18 + maxf(0.0, -cos(_run_phase - 0.55)) * 1.08 * minf(stride_mag, 1.15), 0.12, 1.32)
+		var r_knee_flex: float = clampf(0.18 + maxf(0.0, cos(_run_phase - 0.55)) * 1.08 * minf(stride_mag, 1.15), 0.12, 1.32)
+		if _l_knee != null:
+			_l_knee.rotation.x = lerpf(_l_knee.rotation.x, l_knee_flex, clampf(dt * 18.0, 0.0, 1.0))
 		if _kick_timer <= 0.0:
-			_r_leg.rotation.x = -sin(_run_phase) * amp
-		_l_arm.rotation.x = -sin(_run_phase) * amp * 0.92
-		_r_arm.rotation.x = sin(_run_phase) * amp * 0.92
-		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, 0.10, clampf(dt * 10.0, 0.0, 1.0))
-		_r_arm.rotation.z = lerpf(_r_arm.rotation.z, -0.10, clampf(dt * 10.0, 0.0, 1.0))
+			_r_leg.rotation.x = lerpf(_r_leg.rotation.x, r_hip_x, clampf(dt * 18.0, 0.0, 1.0))
+			_r_leg.rotation.z = lerpf(_r_leg.rotation.z, -0.03, blend)
+			if _r_knee != null:
+				_r_knee.rotation.x = lerpf(_r_knee.rotation.x, r_knee_flex, clampf(dt * 18.0, 0.0, 1.0))
+
+		# Arms: opposite counter-swing with realistic bent elbows (~65-95 deg forward bend)
+		var arm_amp: float = stride_mag * (0.68 if is_dribbling else 0.85)
+		_l_arm.rotation.x = lerpf(_l_arm.rotation.x, s_l * arm_amp - 0.12, clampf(dt * 16.0, 0.0, 1.0))
+		_r_arm.rotation.x = lerpf(_r_arm.rotation.x, s_r * arm_amp - 0.12, clampf(dt * 16.0, 0.0, 1.0))
+		var arm_spread: float = 0.24 if is_dribbling else 0.15
+		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, arm_spread + absf(_turn_bank) * 0.4, blend)
+		_r_arm.rotation.z = lerpf(_r_arm.rotation.z, -arm_spread - absf(_turn_bank) * 0.4, blend)
+		if _l_elbow != null:
+			_l_elbow.rotation.x = lerpf(_l_elbow.rotation.x, -0.95 - maxf(0.0, -s_l) * 0.35 * minf(stride_mag, 1.0), blend)
+		if _r_elbow != null:
+			_r_elbow.rotation.x = lerpf(_r_elbow.rotation.x, -0.95 - maxf(0.0, -s_r) * 0.35 * minf(stride_mag, 1.0), blend)
 	else:
-		_run_phase += dt * 2.4
-		var idle_t: float = clampf(dt * 10.0, 0.0, 1.0)
-		_body_root.position.y = lerpf(_body_root.position.y, sin(_run_phase) * 0.02, idle_t)
-		_body_root.rotation.x = lerpf(_body_root.rotation.x, 0.0, idle_t)
-		_body_root.rotation.z = lerpf(_body_root.rotation.z, 0.0, idle_t)
-		_l_leg.rotation.x = lerpf(_l_leg.rotation.x, 0.0, idle_t)
-		if _kick_timer <= 0.0:
-			_r_leg.rotation.x = lerpf(_r_leg.rotation.x, 0.0, idle_t)
-		_l_arm.rotation.x = lerpf(_l_arm.rotation.x, 0.0, idle_t)
-		_r_arm.rotation.x = lerpf(_r_arm.rotation.x, 0.0, idle_t)
-		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, 0.06, idle_t)
-		_r_arm.rotation.z = lerpf(_r_arm.rotation.z, -0.06, idle_t)
+		# Athletic idle: GK ready crouch OR natural footballer breathing/weight-shift stance
+		_run_phase += dt * (3.1 if (is_gk_ready or _is_gk_actor) else 2.2)
+		var idle_t: float = clampf(dt * 8.5, 0.0, 1.0)
+		var breath: float = sin(_run_phase + float(get_instance_id() % 11))
+		if is_gk_ready or _is_gk_actor:
+			# Authentic goalkeeper ready-set crouch (knees bent, hands poised forward!)
+			_body_root.position.y = lerpf(_body_root.position.y, -0.14 + breath * 0.025, idle_t)
+			_body_root.rotation.x = lerpf(_body_root.rotation.x, 0.12, idle_t)
+			_body_root.rotation.z = lerpf(_body_root.rotation.z, sin(_run_phase * 0.7) * 0.03, idle_t)
+			_body_root.rotation.y = lerpf(_body_root.rotation.y, 0.0, idle_t)
+			if _upper_body != null:
+				_upper_body.rotation = _upper_body.rotation.lerp(Vector3(0.20, 0.0, 0.0), idle_t)
+			_l_leg.rotation = _l_leg.rotation.lerp(Vector3(-0.34, 0.0, 0.14), idle_t)
+			if _kick_timer <= 0.0:
+				_r_leg.rotation = _r_leg.rotation.lerp(Vector3(-0.34, 0.0, -0.14), idle_t)
+			if _l_knee != null:
+				_l_knee.rotation.x = lerpf(_l_knee.rotation.x, 0.58, idle_t)
+			if _r_knee != null and _kick_timer <= 0.0:
+				_r_knee.rotation.x = lerpf(_r_knee.rotation.x, 0.58, idle_t)
+			_l_arm.rotation = _l_arm.rotation.lerp(Vector3(-0.55, 0.0, 0.34), idle_t)
+			_r_arm.rotation = _r_arm.rotation.lerp(Vector3(-0.55, 0.0, -0.34), idle_t)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = lerpf(_l_elbow.rotation.x, -0.92, idle_t)
+			if _r_elbow != null:
+				_r_elbow.rotation.x = lerpf(_r_elbow.rotation.x, -0.92, idle_t)
+		else:
+			# Relaxed athletic ready stance (subtle knee flex, breathing chest, weight shift)
+			var shift: float = sin(_run_phase * 0.55 + float(get_instance_id() % 7)) * 0.025
+			_body_root.position.y = lerpf(_body_root.position.y, -0.025 + breath * 0.015, idle_t)
+			_body_root.rotation = _body_root.rotation.lerp(Vector3(0.03, shift * 2.0, shift), idle_t)
+			if _upper_body != null:
+				_upper_body.rotation = _upper_body.rotation.lerp(Vector3(0.04 + breath * 0.015, -shift * 1.6, 0.0), idle_t)
+			_l_leg.rotation = _l_leg.rotation.lerp(Vector3(-0.08, 0.0, 0.05), idle_t)
+			if _kick_timer <= 0.0:
+				_r_leg.rotation = _r_leg.rotation.lerp(Vector3(-0.06, 0.0, -0.05), idle_t)
+			if _l_knee != null:
+				_l_knee.rotation.x = lerpf(_l_knee.rotation.x, 0.14, idle_t)
+			if _r_knee != null and _kick_timer <= 0.0:
+				_r_knee.rotation.x = lerpf(_r_knee.rotation.x, 0.12, idle_t)
+			_l_arm.rotation = _l_arm.rotation.lerp(Vector3(0.06 + breath * 0.03, 0.0, 0.10), idle_t)
+			_r_arm.rotation = _r_arm.rotation.lerp(Vector3(0.06 - breath * 0.03, 0.0, -0.10), idle_t)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = lerpf(_l_elbow.rotation.x, -0.26, idle_t)
+			if _r_elbow != null:
+				_r_elbow.rotation.x = lerpf(_r_elbow.rotation.x, -0.26, idle_t)
 
 
 func trigger_kick() -> void:
@@ -1076,35 +1188,35 @@ func trigger_kick() -> void:
 func trigger_header() -> void:
 	_ensure_built()
 	_action_type = "header"
-	_action_duration = 0.68
+	_action_duration = 0.72
 	_action_timer = _action_duration
 
 
 func trigger_header_clearance() -> void:
 	_ensure_built()
 	_action_type = "header_clear"
-	_action_duration = 0.72
+	_action_duration = 0.75
 	_action_timer = _action_duration
 
 
 func trigger_volley() -> void:
 	_ensure_built()
 	_action_type = "volley"
-	_action_duration = 0.74
+	_action_duration = 0.78
 	_action_timer = _action_duration
 
 
 func trigger_power_shot() -> void:
 	_ensure_built()
 	_action_type = "power_shot"
-	_action_duration = 0.62
+	_action_duration = 0.68
 	_action_timer = _action_duration
 
 
 func trigger_slide_tackle() -> void:
 	_ensure_built()
 	_action_type = "slide_tackle"
-	_action_duration = 0.76
+	_action_duration = 0.80
 	_action_timer = _action_duration
 
 
@@ -1117,6 +1229,7 @@ func trigger_dive(dir_z: float) -> void:
 func trigger_celebrate() -> void:
 	_ensure_built()
 	_celebrate_timer = _celebrate_duration
+	_celebrate_style = (int(Time.get_ticks_msec() / 137) + absi(get_instance_id())) % 3
 
 
 func trigger_hikari_aura() -> void:
@@ -1135,6 +1248,12 @@ func _process(delta: float) -> void:
 	if not _built:
 		return
 	var dt: float = minf(delta, 0.05)
+
+	# Keep grounded shadow responsive to jump height
+	if _shadow_disc != null and _body_root != null:
+		var lift: float = maxf(0.0, _body_root.position.y)
+		var sh_sc: float = clampf(1.0 - lift * 0.28, 0.56, 1.05)
+		_shadow_disc.scale = Vector3(1.12 * sh_sc, 1.0, 0.88 * sh_sc)
 
 	if _is_selected and _select_ring != null and _select_ring.visible:
 		_select_phase += dt * 4.2
@@ -1156,36 +1275,91 @@ func _process(delta: float) -> void:
 
 	if _dive_timer > 0.0:
 		_dive_timer = maxf(0.0, _dive_timer - dt)
-		var dive_fac: float = sin(clampf(_dive_timer / _dive_duration, 0.0, 1.0) * PI)
-		_body_root.position.y = dive_fac * 0.58
-		_body_root.rotation.z = _dive_dir * dive_fac * 1.32
-		_body_root.rotation.x = 0.0
-		_l_arm.rotation.x = -2.2 * dive_fac
-		_r_arm.rotation.x = -2.2 * dive_fac
-		_l_arm.rotation.z = -0.35 * dive_fac
-		_r_arm.rotation.z = 0.35 * dive_fac
-		_l_leg.rotation.x = 0.25 * dive_fac
-		_r_leg.rotation.x = -0.25 * dive_fac
-		if _dive_timer <= 0.0:
-			_body_root.position.y = 0.0
-			_body_root.rotation = Vector3.ZERO
+		var p_d: float = clampf(1.0 - (_dive_timer / _dive_duration), 0.0, 1.0)
+		var dive_fac: float = sin(p_d * PI)
+		var smooth_end: float = clampf((1.0 - p_d) * 3.8, 0.0, 1.0)
+		var env: float = dive_fac * smooth_end if p_d > 0.72 else dive_fac
+		_body_root.position.y = env * 0.56
+		_body_root.rotation.z = _dive_dir * env * 1.38
+		_body_root.rotation.x = 0.08 * env
+		if _upper_body != null:
+			_upper_body.rotation = Vector3(-0.18 * env, _dive_dir * 0.24 * env, _dive_dir * 0.16 * env)
+		_l_arm.rotation = Vector3(-2.35 * env, 0.0, -0.25 * env)
+		_r_arm.rotation = Vector3(-2.35 * env, 0.0, 0.25 * env)
+		if _l_elbow != null:
+			_l_elbow.rotation.x = -0.15 * env
+		if _r_elbow != null:
+			_r_elbow.rotation.x = -0.15 * env
+		_l_leg.rotation.x = 0.28 * env
+		_r_leg.rotation.x = -0.22 * env
+		if _l_knee != null:
+			_l_knee.rotation.x = 0.42 * env
+		if _r_knee != null:
+			_r_knee.rotation.x = 0.28 * env
 		return
 
 	if _celebrate_timer > 0.0:
 		_celebrate_timer = maxf(0.0, _celebrate_timer - dt)
-		var bounce: float = absf(sin(_celebrate_timer * 9.5))
-		_body_root.position.y = bounce * 0.54
-		_body_root.rotation.z = sin(_celebrate_timer * 9.5) * 0.12
-		_body_root.rotation.x = -0.06
-		_l_arm.rotation.x = -2.55
-		_r_arm.rotation.x = -2.55
-		_l_arm.rotation.z = 0.32
-		_r_arm.rotation.z = -0.32
-		_l_leg.rotation.x = -bounce * 0.35
-		_r_leg.rotation.x = bounce * 0.35
-		if _celebrate_timer <= 0.0:
-			_body_root.position.y = 0.0
-			_body_root.rotation = Vector3.ZERO
+		var p_c: float = clampf(1.0 - (_celebrate_timer / _celebrate_duration), 0.0, 1.0)
+		var fade_out: float = clampf((1.0 - p_c) * 4.5, 0.0, 1.0)
+		if _celebrate_style == 0:
+			# 滑跪揮拳慶祝 (Knee slide + double fist pump!)
+			var slide_env: float = sin(minf(p_c * 1.35, 1.0) * PI) * fade_out
+			_body_root.position.y = lerpf(0.0, -0.34, slide_env)
+			_body_root.rotation = Vector3(-0.26 * slide_env, 0.0, 0.0)
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(-0.22 * slide_env, sin(p_c * 14.0) * 0.18 * slide_env, 0.0)
+			_l_leg.rotation.x = -0.78 * slide_env
+			_r_leg.rotation.x = -0.78 * slide_env
+			if _l_knee != null:
+				_l_knee.rotation.x = 1.65 * slide_env
+			if _r_knee != null:
+				_r_knee.rotation.x = 1.65 * slide_env
+			var pump: float = absf(sin(p_c * 18.0))
+			_l_arm.rotation = Vector3(-2.1 * slide_env + pump * 0.45, 0.0, 0.48 * slide_env)
+			_r_arm.rotation = Vector3(-2.1 * slide_env + pump * 0.45, 0.0, -0.48 * slide_env)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -1.15 * slide_env
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -1.15 * slide_env
+		elif _celebrate_style == 1:
+			# 展翅飛機狂奔慶祝 (Airplane arms sprint!)
+			var run_c: float = p_c * 14.0
+			_body_root.position.y = absf(sin(run_c)) * 0.18 * fade_out
+			_body_root.rotation = Vector3(0.18 * fade_out, 0.0, sin(run_c * 0.5) * 0.16 * fade_out)
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(0.14 * fade_out, 0.0, sin(run_c * 0.5) * 0.12 * fade_out)
+			_l_arm.rotation = Vector3(-0.15 * fade_out, 0.0, 1.38 * fade_out)
+			_r_arm.rotation = Vector3(-0.15 * fade_out, 0.0, -1.38 * fade_out)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -0.15 * fade_out
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -0.15 * fade_out
+			_l_leg.rotation.x = sin(run_c) * 0.85 * fade_out
+			_r_leg.rotation.x = -sin(run_c) * 0.85 * fade_out
+			if _l_knee != null:
+				_l_knee.rotation.x = maxf(0.15, -cos(run_c) * 0.95) * fade_out
+			if _r_knee != null:
+				_r_knee.rotation.x = maxf(0.15, cos(run_c) * 0.95) * fade_out
+		else:
+			# 騰空躍起雙拳振臂 (Jumping fist punch!)
+			var bounce: float = absf(sin(_celebrate_timer * 8.5)) * fade_out
+			_body_root.position.y = bounce * 0.56
+			_body_root.rotation = Vector3(-0.08 * fade_out, sin(_celebrate_timer * 6.0) * 0.18 * fade_out, sin(_celebrate_timer * 8.5) * 0.10 * fade_out)
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(-0.12 * bounce, 0.0, 0.0)
+			_l_arm.rotation = Vector3(-2.55 * fade_out, 0.0, 0.36 * fade_out)
+			_r_arm.rotation = Vector3(-2.55 * fade_out, 0.0, -0.36 * fade_out)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -0.55 * fade_out
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -0.55 * fade_out
+			_l_leg.rotation.x = -bounce * 0.45
+			_r_leg.rotation.x = bounce * 0.35
+			if _l_knee != null:
+				_l_knee.rotation.x = bounce * 0.85
+			if _r_knee != null:
+				_r_knee.rotation.x = bounce * 0.65
 		return
 
 	if _action_timer > 0.0:
@@ -1193,85 +1367,138 @@ func _process(delta: float) -> void:
 		var ap: float = clampf(1.0 - (_action_timer / maxf(0.01, _action_duration)), 0.0, 1.0)
 		var arc: float = sin(ap * PI)
 		if _action_type == "header" or _action_type == "header_clear":
-			# 騰空跳起甩頭攻門 / 高空頭槌解圍！
+			# 騰空跳起反弓蓄力＋甩頭攻門 / 高空頭槌解圍！
 			var leap_h: float = 1.05 if _action_type == "header_clear" else 0.92
 			_body_root.position.y = arc * leap_h
-			var whip: float = lerpf(-0.34, 0.52, clampf((ap - 0.32) / 0.28, 0.0, 1.0)) if ap < 0.72 else lerpf(0.52, 0.0, (ap - 0.72) / 0.28)
-			_body_root.rotation.x = whip
+			var whip: float = lerpf(-0.42, 0.54, clampf((ap - 0.30) / 0.28, 0.0, 1.0)) if ap < 0.72 else lerpf(0.54, 0.0, (ap - 0.72) / 0.28)
+			_body_root.rotation.x = whip * 0.45
 			_body_root.rotation.z = (0.16 if _action_type == "header_clear" else -0.10) * arc
-			_l_arm.rotation.z = 0.85 * arc
-			_r_arm.rotation.z = -0.85 * arc
-			_l_arm.rotation.x = -0.45 * arc
-			_r_arm.rotation.x = -0.45 * arc
-			_l_leg.rotation.x = 0.42 * arc
-			_r_leg.rotation.x = -0.32 * arc
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(whip * 0.72, -0.22 * arc if ap < 0.45 else 0.26 * arc, 0.0)
+			if _head_node != null:
+				_head_node.rotation.x = whip * 0.55
+			_l_arm.rotation = Vector3(-0.35 * arc, 0.0, 0.92 * arc)
+			_r_arm.rotation = Vector3(-0.35 * arc, 0.0, -0.92 * arc)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -0.82 * arc
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -0.82 * arc
+			_l_leg.rotation.x = 0.32 * arc
+			_r_leg.rotation.x = -0.26 * arc
+			if _l_knee != null:
+				_l_knee.rotation.x = 0.95 * arc
+			if _r_knee != null:
+				_r_knee.rotation.x = 0.78 * arc
 		elif _action_type == "volley":
-			# 凌空側身窩利抽射！
-			_body_root.position.y = arc * 0.76
+			# 凌空側身窩利抽射（屈膝蓄力＋爆抽伸直！）
+			_body_root.position.y = arc * 0.74
 			_body_root.rotation.z = -0.78 * arc
-			_body_root.rotation.x = -0.42 * arc
-			var swing: float = lerpf(1.05, -1.68, clampf((ap - 0.24) / 0.36, 0.0, 1.0)) if ap < 0.70 else lerpf(-1.68, 0.0, (ap - 0.70) / 0.30)
+			_body_root.rotation.x = -0.34 * arc
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(-0.22 * arc, lerpf(0.45, -0.52, clampf((ap - 0.22) / 0.40, 0.0, 1.0)) * arc, -0.18 * arc)
+			var swing: float = lerpf(1.08, -1.65, clampf((ap - 0.24) / 0.34, 0.0, 1.0)) if ap < 0.70 else lerpf(-1.65, 0.0, (ap - 0.70) / 0.30)
 			_r_leg.rotation.x = swing
-			_l_leg.rotation.x = 0.58 * arc
-			_l_arm.rotation.z = 1.05 * arc
-			_r_arm.rotation.z = -0.92 * arc
+			if _r_knee != null:
+				_r_knee.rotation.x = lerpf(1.25, 0.08, clampf((ap - 0.24) / 0.34, 0.0, 1.0)) * arc
+			_l_leg.rotation.x = 0.48 * arc
+			if _l_knee != null:
+				_l_knee.rotation.x = 0.85 * arc
+			_l_arm.rotation = Vector3(-0.45 * arc, 0.0, 1.12 * arc)
+			_r_arm.rotation = Vector3(0.35 * arc, 0.0, -0.95 * arc)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -0.65 * arc
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -0.55 * arc
 		elif _action_type == "power_shot":
-			# 禁區外大腳拉弓勁射！
+			# 禁區外大腳拉弓勁射（拉腿屈膝→上身扭轉爆射→跟進擺腿！）
 			_body_root.position.y = arc * 0.14
 			var p_ang: float = 0.0
+			var knee_ang: float = 0.15
+			var twist_y: float = 0.0
 			if ap < 0.34:
-				p_ang = (ap / 0.34) * 1.42
-				_body_root.rotation.x = -0.16 * (ap / 0.34)
+				var wp: float = ap / 0.34
+				p_ang = wp * 1.38
+				knee_ang = wp * 1.35
+				twist_y = -0.45 * wp
+				_body_root.rotation.x = -0.14 * wp
 			elif ap < 0.64:
 				var sp2: float = (ap - 0.34) / 0.30
-				p_ang = lerpf(1.42, -1.62, sp2)
-				_body_root.rotation.x = lerpf(-0.16, 0.28, sp2)
+				p_ang = lerpf(1.38, -1.58, sp2)
+				knee_ang = lerpf(1.35, 0.08, sp2)
+				twist_y = lerpf(-0.45, 0.52, sp2)
+				_body_root.rotation.x = lerpf(-0.14, 0.24, sp2)
 			else:
 				var rp2: float = (ap - 0.64) / 0.36
-				p_ang = lerpf(-1.62, 0.0, rp2)
-				_body_root.rotation.x = lerpf(0.28, 0.0, rp2)
+				p_ang = lerpf(-1.58, 0.0, rp2)
+				knee_ang = lerpf(0.08, 0.15, rp2)
+				twist_y = lerpf(0.52, 0.0, rp2)
+				_body_root.rotation.x = lerpf(0.24, 0.0, rp2)
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(_body_root.rotation.x * 0.6, twist_y, -0.18 * arc)
 			_r_leg.rotation.x = p_ang
-			_l_leg.rotation.x = 0.35 * arc
-			_l_arm.rotation.x = -0.95 * arc
-			_r_arm.rotation.x = 0.72 * arc
-			_l_arm.rotation.z = 0.55 * arc
+			if _r_knee != null:
+				_r_knee.rotation.x = knee_ang
+			_l_leg.rotation.x = -0.28 * arc
+			if _l_knee != null:
+				_l_knee.rotation.x = 0.42 * arc
+			_l_arm.rotation = Vector3(-0.98 * arc, 0.0, 0.68 * arc)
+			_r_arm.rotation = Vector3(0.68 * arc, 0.0, -0.35 * arc)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -0.78 * arc
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -0.62 * arc
 		elif _action_type == "slide_tackle":
-			# 低身貼草皮飛剷攔截！
-			var slide_env: float = sin(clampf(ap * 1.15, 0.0, 1.0) * PI)
-			_body_root.position.y = lerpf(0.0, -0.58, slide_env)
-			_body_root.rotation.x = -1.18 * slide_env
-			_body_root.rotation.z = 0.22 * slide_env
-			_r_leg.rotation.x = -1.25 * slide_env
-			_l_leg.rotation.x = 0.62 * slide_env
-			_l_arm.rotation.x = 0.55 * slide_env
-			_r_arm.rotation.x = -0.45 * slide_env
-			_l_arm.rotation.z = 0.65 * slide_env
-			_r_arm.rotation.z = -0.55 * slide_env
+			# 低身貼草皮飛剷攔截（前腿伸直掃球＋後腿屈膝貼地！）
+			var slide_env: float = sin(clampf(ap * 1.12, 0.0, 1.0) * PI)
+			_body_root.position.y = lerpf(0.0, -0.56, slide_env)
+			_body_root.rotation = Vector3(-1.14 * slide_env, 0.20 * slide_env, 0.26 * slide_env)
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(0.28 * slide_env, -0.25 * slide_env, 0.0)
+			_r_leg.rotation.x = -1.28 * slide_env
+			if _r_knee != null:
+				_r_knee.rotation.x = 0.12 * slide_env
+			_l_leg.rotation.x = 0.45 * slide_env
+			if _l_knee != null:
+				_l_knee.rotation.x = 1.48 * slide_env
+			_l_arm.rotation = Vector3(0.55 * slide_env, 0.0, 0.72 * slide_env)
+			_r_arm.rotation = Vector3(-0.45 * slide_env, 0.0, -0.58 * slide_env)
+			if _l_elbow != null:
+				_l_elbow.rotation.x = -0.65 * slide_env
+			if _r_elbow != null:
+				_r_elbow.rotation.x = -0.55 * slide_env
 		if _action_timer <= 0.0:
 			_action_type = ""
-			_body_root.position.y = 0.0
-			_body_root.rotation = Vector3.ZERO
-			_l_leg.rotation = Vector3.ZERO
-			_r_leg.rotation = Vector3.ZERO
-			_l_arm.rotation = Vector3.ZERO
-			_r_arm.rotation = Vector3.ZERO
 		return
 
 	if _kick_timer > 0.0:
 		_kick_timer = maxf(0.0, _kick_timer - dt)
 		var p: float = 1.0 - (_kick_timer / _kick_duration)
 		var kick_angle: float = 0.0
+		var knee_bend: float = 0.15
+		var torso_twist: float = 0.0
 		if p < 0.30:
-			kick_angle = (p / 0.30) * 0.85
+			var wp2: float = p / 0.30
+			kick_angle = wp2 * 0.96
+			knee_bend = wp2 * 1.18
+			torso_twist = -0.32 * wp2
 		elif p < 0.65:
 			var sp: float = (p - 0.30) / 0.35
-			kick_angle = lerpf(0.85, -1.35, sp)
+			kick_angle = lerpf(0.96, -1.32, sp)
+			knee_bend = lerpf(1.18, 0.10, sp)
+			torso_twist = lerpf(-0.32, 0.38, sp)
 		else:
 			var rp: float = (p - 0.65) / 0.35
-			kick_angle = lerpf(-1.35, 0.0, rp)
+			kick_angle = lerpf(-1.32, 0.0, rp)
+			knee_bend = lerpf(0.10, 0.15, rp)
+			torso_twist = lerpf(0.38, 0.0, rp)
 		_r_leg.rotation.x = kick_angle
-		_body_root.rotation.x = lerpf(_body_root.rotation.x, -0.14 * sin(p * PI), 0.35)
+		if _r_knee != null:
+			_r_knee.rotation.x = knee_bend
+		if _upper_body != null:
+			_upper_body.rotation.y = lerpf(_upper_body.rotation.y, torso_twist, 0.45)
+			_upper_body.rotation.x = lerpf(_upper_body.rotation.x, -0.10 * sin(p * PI), 0.35)
+		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, 0.55 * sin(p * PI) + 0.14, 0.35)
 	elif _head_node != null:
 		_idle_phase += dt
-		_head_node.rotation.y = sin(_idle_phase * 1.35 + float(get_instance_id() % 17)) * 0.10
-		_head_node.rotation.x = sin(_idle_phase * 2.1) * 0.035
+		_head_node.rotation.y = lerpf(_head_node.rotation.y, sin(_idle_phase * 1.35 + float(get_instance_id() % 17)) * 0.14, clampf(dt * 6.0, 0.0, 1.0))
+		_head_node.rotation.x = lerpf(_head_node.rotation.x, sin(_idle_phase * 2.1) * 0.04, clampf(dt * 6.0, 0.0, 1.0))

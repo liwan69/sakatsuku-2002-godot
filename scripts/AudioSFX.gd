@@ -5,6 +5,8 @@ extends Node
 ## 支援：經典復古社長室 BGM 循環、球場觀眾現場環境音循環、光プレイ心跳聲、入波全場歡呼、踢波音效及選單音效。
 
 var enabled: bool = true
+var bgm_enabled: bool = true
+var sfx_enabled: bool = true
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _bgm_player: AudioStreamPlayer
@@ -64,6 +66,8 @@ func _ready() -> void:
 
 func set_enabled(p_enabled: bool) -> void:
 	enabled = p_enabled
+	bgm_enabled = p_enabled
+	sfx_enabled = p_enabled
 	if not enabled:
 		if _bgm_player != null:
 			_bgm_player.stop()
@@ -75,11 +79,30 @@ func set_enabled(p_enabled: bool) -> void:
 		set_music_mode(prev_mode)
 
 
+func set_bgm_enabled(p_bgm: bool) -> void:
+	bgm_enabled = p_bgm
+	enabled = bgm_enabled or sfx_enabled
+	if not bgm_enabled:
+		if _bgm_player != null:
+			_bgm_player.stop()
+		if _amb_player != null:
+			_amb_player.stop()
+	else:
+		var prev_mode: String = _current_bgm_mode
+		_current_bgm_mode = "none"
+		set_music_mode(prev_mode)
+
+
+func set_sfx_enabled(p_sfx: bool) -> void:
+	sfx_enabled = p_sfx
+	enabled = bgm_enabled or sfx_enabled
+
+
 func set_music_mode(mode: String) -> void:
 	if _current_bgm_mode == mode:
 		return
 	_current_bgm_mode = mode
-	if not enabled:
+	if not bgm_enabled:
 		return
 	if mode == "office":
 		if _amb_player != null and _amb_player.playing:
@@ -101,7 +124,7 @@ func set_music_mode(mode: String) -> void:
 
 
 func play(sfx_name: String) -> void:
-	if not enabled:
+	if not sfx_enabled:
 		return
 	if not _streams.has(sfx_name):
 		return
