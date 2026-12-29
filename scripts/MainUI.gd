@@ -72,14 +72,14 @@ const FORMATION_DESCS: Dictionary = {
 }
 const MENTALITY_LIST: Array[String] = ["balanced", "attack", "defend"]
 const MENTALITY_NAMES: Dictionary = {
-	"balanced": "靜觀平衡",
-	"attack": "全力進攻",
+	"balanced": "攻守平衡",
+	"attack": "全力強攻",
 	"defend": "穩守反擊",
 }
 const MENTALITY_SHORT: Dictionary = {
-	"balanced": "靜觀",
-	"attack": "攻擊",
-	"defend": "守備",
+	"balanced": "平衡",
+	"attack": "強攻",
+	"defend": "穩守",
 }
 const STAT_NAMES: Array[String] = ["進攻", "防守", "體能", "技術", "速度", "戰術"]
 
@@ -252,6 +252,10 @@ var _m_home_flag: Control
 var _m_away_flag: Control
 var _lbl_m_home_score: Label
 var _lbl_m_away_score: Label
+var _lbl_m_home_yc: Label
+var _lbl_m_home_rc: Label
+var _lbl_m_away_yc: Label
+var _lbl_m_away_rc: Label
 var _m_clock_dial: MatchClockControl
 var _hl_badge_panel: PanelContainer
 var _lbl_hl_badge: Label
@@ -260,6 +264,12 @@ var _carrier_portrait: Control
 var _carrier_pos_badge: PanelContainer
 var _lbl_carrier_pos: Label
 var _lbl_carrier_name: Label
+var _carrier_sta_bar: ProgressBar
+var _carrier_card_icon: ColorRect
+var _marker_row: HBoxContainer
+var _lbl_marker_name: Label
+var _marker_sta_bar: ProgressBar
+var _marker_card_icon: ColorRect
 var _lbl_m_comm_speaker: Label
 var _lbl_m_comm_text: Label
 var _goal_banner: PanelContainer
@@ -271,11 +281,14 @@ var _lbl_hikari_title: Label
 var _lbl_hikari_sub: Label
 var _hikari_timer: float = 0.0
 var _m_speed_btns: Dictionary = {}
+var _btn_m_mode: Button
 var _btn_m_subs: Button
 var _btn_m_skip: Button
 var _subs_panel: PanelContainer
 var _subs_body: VBoxContainer
 var _sub_pick_starter_slot: int = -1
+var _selected_match_mode: String = "highlights"
+var _last_match_summary: Dictionary = {}
 
 # Negotiation State
 var _neg_player: Dictionary = {}
@@ -412,6 +425,8 @@ func _connect_world_signals() -> void:
 		world_3d.connect("carrier_changed", _on_match_carrier_changed)
 	if world_3d.has_signal("highlight_state_changed") and not world_3d.is_connected("highlight_state_changed", _on_match_highlight_state_changed):
 		world_3d.connect("highlight_state_changed", _on_match_highlight_state_changed)
+	if world_3d.has_signal("match_hud_updated") and not world_3d.is_connected("match_hud_updated", _on_match_hud_updated):
+		world_3d.connect("match_hud_updated", _on_match_hud_updated)
 
 
 # ==============================================================================
@@ -1417,26 +1432,26 @@ func _refresh_office_screen() -> void:
 	_off_match_day = not cur_fix.is_empty()
 	if _off_match_day:
 		var opp_n: String = String(cur_fix.get("opp_name", "對手"))
-		_btn_off_advance.text = "★ 試合 vs %s" % opp_n
+		_btn_off_advance.text = "★ 開賽 vs %s" % opp_n
 		_style_tex_button(_btn_off_advance, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 15)
 		if _btn_off_advance_big != null:
-			_btn_off_advance_big.text = "★ 比賽開始！\nvs %s" % opp_n
+			_btn_off_advance_big.text = "★ 進入球場！\nvs %s" % opp_n
 			_style_tex_button(_btn_off_advance_big, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 16)
 	else:
 		_btn_off_advance.scale = Vector2.ONE
 		_btn_off_advance.modulate = Color.WHITE
-		_btn_off_advance.text = "▶ 前進一週"
+		_btn_off_advance.text = "▶ 推進一週"
 		_style_tex_button(_btn_off_advance, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 16)
 		if _btn_off_advance_big != null:
 			_btn_off_advance_big.scale = Vector2.ONE
 			_btn_off_advance_big.modulate = Color.WHITE
-			_btn_off_advance_big.text = "▶ 前進一週\n(進入下週營運)"
+			_btn_off_advance_big.text = "▶ 推進一週\n（繼續下週行程）"
 			_style_tex_button(_btn_off_advance_big, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, COL_GOLD, 16)
 
-	var note: String = state.secretary_msg if state.secretary_msg.strip_edges() != "" else "今週係球會內部備戰期，記得先用「本週球會內部運作」強化球隊！"
+	var note: String = state.secretary_msg if state.secretary_msg.strip_edges() != "" else "今週係球會備戰期，社長可以先處理「球會事務」再按右下角推進日程！"
 	if _off_match_day:
 		var ha: String = "主場" if bool(cur_fix.get("is_home", true)) else "客場"
-		note = "今週係【%s】比賽日！對陣 %s (%s)，按「★ 比賽開始」即入球場！" % [
+		note = "今週係【%s】比賽日！對陣 %s（%s），按「★ 進入球場」可揀全場、精華或即時結果！" % [
 			String(cur_fix.get("comp", "聯賽")), String(cur_fix.get("opp_name", "對手")), ha
 		]
 	_lbl_off_sec_note.text = "秘書 佐藤美咲：\n" + note
@@ -3108,28 +3123,59 @@ func _build_prematch_layer() -> void:
 	mid_hb.add_child(_pm_away_vb)
 
 	var bot_vb: VBoxContainer = VBoxContainer.new()
-	bot_vb.anchor_left = 0.16
-	bot_vb.anchor_right = 0.84
-	bot_vb.anchor_top = 0.71
-	bot_vb.anchor_bottom = 0.98
-	bot_vb.add_theme_constant_override("separation", 5)
+	bot_vb.anchor_left = 0.08
+	bot_vb.anchor_right = 0.92
+	bot_vb.anchor_top = 0.70
+	bot_vb.anchor_bottom = 0.985
+	bot_vb.add_theme_constant_override("separation", 6)
 	_prematch_layer.add_child(bot_vb)
 
-	_lbl_pm_details = _make_label("九龍競技場\n12400人\n晴れ  15:00 KICK OFF", 15, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	_lbl_pm_details = _make_label("九龍競技場  |  12400 人入場\n晴朗  15:00 開波", 15, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 3)
 	bot_vb.add_child(_lbl_pm_details)
 
-	var btn_ko: Button = Button.new()
-	btn_ko.text = "★ KICK OFF (立即開球！)"
-	btn_ko.custom_minimum_size = Vector2(260, 44)
-	_style_tex_button(btn_ko, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 18)
-	btn_ko.pressed.connect(_launch_live_match_from_prematch)
-	bot_vb.add_child(btn_ko)
+	var mode_hb: HBoxContainer = HBoxContainer.new()
+	mode_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	mode_hb.add_theme_constant_override("separation", 10)
+	bot_vb.add_child(mode_hb)
+
+	var btn_full: Button = Button.new()
+	btn_full.text = "▶ 全場直擊"
+	btn_full.custom_minimum_size = Vector2(180, 48)
+	btn_full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_link_button(btn_full, Color(0.10, 0.34, 0.68, 0.94), Color(0.18, 0.50, 0.88, 0.98), COL_CHROME_EDGE, Color.WHITE, 17, 6)
+	btn_full.pressed.connect(func() -> void:
+		_play_sfx("whistle")
+		_launch_live_match_from_prematch("full")
+	)
+	mode_hb.add_child(btn_full)
+
+	var btn_hl: Button = Button.new()
+	btn_hl.text = "★ 精彩精華"
+	btn_hl.custom_minimum_size = Vector2(180, 48)
+	btn_hl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_tex_button(btn_hl, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 18)
+	btn_hl.pressed.connect(func() -> void:
+		_play_sfx("whistle")
+		_launch_live_match_from_prematch("highlights")
+	)
+	mode_hb.add_child(btn_hl)
+
+	var btn_inst: Button = Button.new()
+	btn_inst.text = "» 即時結果"
+	btn_inst.custom_minimum_size = Vector2(180, 48)
+	btn_inst.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_link_button(btn_inst, Color(0.10, 0.42, 0.30, 0.94), Color(0.16, 0.58, 0.40, 0.98), COL_GOLD, Color(1.0, 0.98, 0.88, 1.0), 17, 6)
+	btn_inst.pressed.connect(func() -> void:
+		_play_sfx("whistle")
+		_launch_live_match_from_prematch("instant")
+	)
+	mode_hb.add_child(btn_inst)
 
 
 func _start_prematch_intro(fix: Dictionary) -> void:
 	_screen_mode = "prematch"
 	_current_fixture = fix
-	_prematch_timer = 2.6
+	_prematch_timer = 0.0
 	_hide_all_layers()
 	_prematch_layer.visible = true
 	_flash_screen_wipe(Color(0.02, 0.10, 0.24, 0.72))
@@ -3141,8 +3187,8 @@ func _start_prematch_intro(fix: Dictionary) -> void:
 	var comp: String = String(fix.get("comp", state.division))
 	_lbl_pm_div.text = "J.LEAGUE  DIVISION 1" if state.division == "J1" else "J.LEAGUE  DIVISION 2"
 	if comp.contains("盃"):
-		_lbl_pm_div.text = "J.LEAGUE  YAMAZAKI NABISCO CUP"
-	_lbl_pm_stage.text = "1st STAGE" if state.month <= 6 else "2nd STAGE"
+		_lbl_pm_div.text = "J.LEAGUE  聯賽盃賽事"
+	_lbl_pm_stage.text = "上半季賽事" if state.month <= 6 else "下半季賽事"
 	_lbl_pm_round.text = "%d月 %s" % [state.month, "前半節" if state.half == 0 else "後半節"]
 
 	var home_id: String = "player" if is_home else opp_id
@@ -3174,7 +3220,7 @@ func _start_prematch_intro(fix: Dictionary) -> void:
 
 	var att_est: int = mini(state.get_stadium_capacity(), maxi(2800, int(float(state.fans) * 1.15)))
 	var stad_name: String = "%s 競技場" % state.hometown if is_home else "%s 主場" % opp_name
-	_lbl_pm_details.text = "%s  |  %d 人入場\n晴れ  15:00 KICK OFF" % [stad_name, att_est]
+	_lbl_pm_details.text = "%s  |  %d 人入場  ・  晴朗 15:00 開波（請揀選觀賽模式）" % [stad_name, att_est]
 
 	if world_3d != null:
 		world_3d.sync_club_visuals(state)
@@ -3224,62 +3270,138 @@ func _build_match_layer() -> void:
 	top_hb.add_child(_make_3d_portrait("coach", Vector2(48, 48), true))
 
 	_btn_m_tactic = Button.new()
-	_btn_m_tactic.text = "靜觀"
-	_btn_m_tactic.custom_minimum_size = Vector2(88, 38)
+	_btn_m_tactic.text = "平衡"
+	_btn_m_tactic.custom_minimum_size = Vector2(80, 38)
 	_style_tex_button(_btn_m_tactic, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 16)
 	_btn_m_tactic.pressed.connect(_on_match_tactic_cycle)
 	top_hb.add_child(_btn_m_tactic)
 
-	top_hb.add_child(_make_label("HOME", 13, COL_GOLD))
+	top_hb.add_child(_make_label("主隊", 12, COL_GOLD))
 	_m_home_flag = ClubFlagControl.new()
-	_m_home_flag.custom_minimum_size = Vector2(44, 28)
+	_m_home_flag.custom_minimum_size = Vector2(40, 26)
 	top_hb.add_child(_m_home_flag)
 
+	# 主隊紅黃牌顯示（純幾何色塊，零 emoji！）
+	var h_card_hb: HBoxContainer = HBoxContainer.new()
+	h_card_hb.add_theme_constant_override("separation", 3)
+	h_card_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	var hy_sq: ColorRect = ColorRect.new()
+	hy_sq.color = Color(0.98, 0.84, 0.12, 1.0)
+	hy_sq.custom_minimum_size = Vector2(9, 13)
+	h_card_hb.add_child(hy_sq)
+	_lbl_m_home_yc = _make_label("0", 12, Color(1.0, 0.94, 0.56, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	h_card_hb.add_child(_lbl_m_home_yc)
+	var hr_sq: ColorRect = ColorRect.new()
+	hr_sq.color = Color(0.94, 0.20, 0.18, 1.0)
+	hr_sq.custom_minimum_size = Vector2(9, 13)
+	h_card_hb.add_child(hr_sq)
+	_lbl_m_home_rc = _make_label("0", 12, Color(1.0, 0.62, 0.58, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	h_card_hb.add_child(_lbl_m_home_rc)
+	top_hb.add_child(h_card_hb)
+
 	_lbl_m_home_score = _make_label("0", 34, COL_SCORE_ORANGE, HORIZONTAL_ALIGNMENT_CENTER, 4)
-	_lbl_m_home_score.custom_minimum_size = Vector2(36, 0)
+	_lbl_m_home_score.custom_minimum_size = Vector2(34, 0)
 	top_hb.add_child(_lbl_m_home_score)
 
 	_m_clock_dial = MatchClockControl.new()
 	top_hb.add_child(_m_clock_dial)
 
 	_lbl_m_away_score = _make_label("0", 34, COL_SCORE_ORANGE, HORIZONTAL_ALIGNMENT_CENTER, 4)
-	_lbl_m_away_score.custom_minimum_size = Vector2(36, 0)
+	_lbl_m_away_score.custom_minimum_size = Vector2(34, 0)
 	top_hb.add_child(_lbl_m_away_score)
 
+	# 客隊紅黃牌顯示
+	var a_card_hb: HBoxContainer = HBoxContainer.new()
+	a_card_hb.add_theme_constant_override("separation", 3)
+	a_card_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	var ay_sq: ColorRect = ColorRect.new()
+	ay_sq.color = Color(0.98, 0.84, 0.12, 1.0)
+	ay_sq.custom_minimum_size = Vector2(9, 13)
+	a_card_hb.add_child(ay_sq)
+	_lbl_m_away_yc = _make_label("0", 12, Color(1.0, 0.94, 0.56, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	a_card_hb.add_child(_lbl_m_away_yc)
+	var ar_sq: ColorRect = ColorRect.new()
+	ar_sq.color = Color(0.94, 0.20, 0.18, 1.0)
+	ar_sq.custom_minimum_size = Vector2(9, 13)
+	a_card_hb.add_child(ar_sq)
+	_lbl_m_away_rc = _make_label("0", 12, Color(1.0, 0.62, 0.58, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	a_card_hb.add_child(_lbl_m_away_rc)
+	top_hb.add_child(a_card_hb)
+
 	_m_away_flag = ClubFlagControl.new()
-	_m_away_flag.custom_minimum_size = Vector2(44, 28)
+	_m_away_flag.custom_minimum_size = Vector2(40, 26)
 	top_hb.add_child(_m_away_flag)
-	top_hb.add_child(_make_label("AWAY", 13, COL_GOLD))
+	top_hb.add_child(_make_label("客隊", 12, COL_GOLD))
 
-	var away_tac: PanelContainer = PanelContainer.new()
-	away_tac.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	away_tac.add_theme_stylebox_override("panel", _make_box(Color(0.22, 0.30, 0.44, 0.85), COL_CHROME_EDGE, 1, 4, 10, 3))
-	away_tac.add_child(_make_label("靜觀", 15, Color(0.86, 0.90, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER))
-	top_hb.add_child(away_tac)
-
-	# 右上金邊控球球員條 (配 3D 實時控球球員頭像！)
+	# 右上金邊「控球球員 vs 對位防守」即時體力＆紅黃牌焦點卡！
 	_carrier_bar = PanelContainer.new()
 	_carrier_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_carrier_bar.offset_left = -316
-	_carrier_bar.offset_top = 66
-	_carrier_bar.offset_right = -12
-	_carrier_bar.offset_bottom = 110
+	_carrier_bar.offset_left = -334
+	_carrier_bar.offset_top = 64
+	_carrier_bar.offset_right = -10
+	_carrier_bar.offset_bottom = 136
 	_carrier_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_carrier_bar.add_theme_stylebox_override("panel", _make_tex_box("carrier_bar", Color(0.14, 0.16, 0.24, 0.84), 8, 2))
+	_carrier_bar.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.13, 0.24, 0.84), COL_GOLD, 2, 5, 8, 4))
 	_match_layer.add_child(_carrier_bar)
+
+	var cb_vb: VBoxContainer = VBoxContainer.new()
+	cb_vb.add_theme_constant_override("separation", 4)
+	cb_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_carrier_bar.add_child(cb_vb)
 
 	var cb_hb: HBoxContainer = HBoxContainer.new()
 	cb_hb.add_theme_constant_override("separation", 6)
 	cb_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_carrier_bar.add_child(cb_hb)
-	_carrier_portrait = _make_3d_portrait("player", Vector2(36, 36), false, {"id": 100, "name": "陳浩南", "nat": "香港", "pos": "FW", "age": 18})
+	cb_vb.add_child(cb_hb)
+	_carrier_portrait = _make_3d_portrait("player", Vector2(34, 34), false, {"id": 100, "name": "陳浩南", "nat": "香港", "pos": "FW", "age": 18})
 	cb_hb.add_child(_carrier_portrait)
 	_carrier_pos_badge = _make_pos_badge("FW")
 	_lbl_carrier_pos = _carrier_pos_badge.get_child(0) as Label
 	cb_hb.add_child(_carrier_pos_badge)
-	_lbl_carrier_name = _make_label("10 陳浩南", 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	var c_info_vb: VBoxContainer = VBoxContainer.new()
+	c_info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c_info_vb.add_theme_constant_override("separation", 2)
+	cb_hb.add_child(c_info_vb)
+	var c_top_r: HBoxContainer = HBoxContainer.new()
+	c_top_r.add_theme_constant_override("separation", 5)
+	c_info_vb.add_child(c_top_r)
+	_lbl_carrier_name = _make_label("10 陳浩南", 13, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
 	_lbl_carrier_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cb_hb.add_child(_lbl_carrier_name)
+	_lbl_carrier_name.clip_text = true
+	c_top_r.add_child(_lbl_carrier_name)
+	_carrier_card_icon = ColorRect.new()
+	_carrier_card_icon.custom_minimum_size = Vector2(10, 14)
+	_carrier_card_icon.color = Color(0.98, 0.84, 0.12, 1.0)
+	_carrier_card_icon.visible = false
+	c_top_r.add_child(_carrier_card_icon)
+	_carrier_sta_bar = ProgressBar.new()
+	_carrier_sta_bar.max_value = 100.0
+	_carrier_sta_bar.value = 100.0
+	_carrier_sta_bar.show_percentage = false
+	_carrier_sta_bar.custom_minimum_size = Vector2(0, 7)
+	c_info_vb.add_child(_carrier_sta_bar)
+
+	# 對位防守球員（體力條＋紅黃牌）
+	_marker_row = HBoxContainer.new()
+	_marker_row.add_theme_constant_override("separation", 6)
+	_marker_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cb_vb.add_child(_marker_row)
+	_marker_row.add_child(_make_label("對位", 11, Color(0.70, 0.90, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1))
+	_lbl_marker_name = _make_label("--", 12, Color(0.92, 0.95, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_marker_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_marker_name.clip_text = true
+	_marker_row.add_child(_lbl_marker_name)
+	_marker_card_icon = ColorRect.new()
+	_marker_card_icon.custom_minimum_size = Vector2(9, 13)
+	_marker_card_icon.color = Color(0.98, 0.84, 0.12, 1.0)
+	_marker_card_icon.visible = false
+	_marker_row.add_child(_marker_card_icon)
+	_marker_sta_bar = ProgressBar.new()
+	_marker_sta_bar.max_value = 100.0
+	_marker_sta_bar.value = 100.0
+	_marker_sta_bar.show_percentage = false
+	_marker_sta_bar.custom_minimum_size = Vector2(88, 7)
+	_marker_row.add_child(_marker_sta_bar)
 
 	# 中央巨型銀字 GOAL 橫幅
 	_goal_banner = PanelContainer.new()
@@ -3301,21 +3423,21 @@ func _build_match_layer() -> void:
 	g_vb.add_child(_lbl_goal_text)
 	g_vb.add_child(_lbl_goal_sub)
 
-	# 精彩鏡頭 / 快進比賽進程 廣播狀態條（置於左上比數牌正下方，與右上控球球員牌對稱呼應，絕唔遮住比數同計時錶！）
+	# 比賽焦點廣播狀態條（置於左上比數牌正下方）
 	_hl_badge_panel = PanelContainer.new()
 	_hl_badge_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_hl_badge_panel.offset_left = 10
 	_hl_badge_panel.offset_top = 66
-	_hl_badge_panel.offset_right = 420
+	_hl_badge_panel.offset_right = 410
 	_hl_badge_panel.offset_bottom = 104
 	_hl_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.16, 0.30, 0.84), COL_GOLD, 2, 5, 12, 4))
 	_match_layer.add_child(_hl_badge_panel)
-	_lbl_hl_badge = _make_label("▶ 快進比賽進程… 等待精彩鏡頭", 13, Color(0.96, 0.98, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_hl_badge = _make_label("▶ 精彩精華・中場推進中…", 13, Color(0.96, 0.98, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
 	_lbl_hl_badge.clip_text = true
 	_hl_badge_panel.add_child(_lbl_hl_badge)
 
-	# 光プレイ特寫條
+	# 必殺絕技特寫條
 	_hikari_banner = PanelContainer.new()
 	_hikari_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_hikari_banner.offset_left = -260
@@ -3329,12 +3451,12 @@ func _build_match_layer() -> void:
 	var hk_vb: VBoxContainer = VBoxContainer.new()
 	hk_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hikari_banner.add_child(hk_vb)
-	_lbl_hikari_title = _make_label("★ 光プレイ發動！", 19, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3)
-	_lbl_hikari_sub = _make_label("必殺突破！", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	_lbl_hikari_title = _make_label("★ 必殺絕技發動！", 19, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3)
+	_lbl_hikari_sub = _make_label("王牌突破！", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 2)
 	hk_vb.add_child(_lbl_hikari_title)
 	hk_vb.add_child(_lbl_hikari_sub)
 
-	# 底部雙旁述員多層漸變實況解說條 (透明退地 3D 雙旁述員！)
+	# 底部雙旁述員多層漸變實況解說條
 	var bot_bar: PanelContainer = PanelContainer.new()
 	bot_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bot_bar.offset_left = 0
@@ -3349,15 +3471,15 @@ func _build_match_layer() -> void:
 	bot_hb.add_theme_constant_override("separation", 10)
 	bot_bar.add_child(bot_hb)
 
-	bot_hb.add_child(_make_3d_portrait("commentator", Vector2(124, 84), true))
+	bot_hb.add_child(_make_3d_portrait("commentator", Vector2(120, 82), true))
 
 	var comm_vb: VBoxContainer = VBoxContainer.new()
 	comm_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	comm_vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	comm_vb.add_theme_constant_override("separation", 2)
 	bot_hb.add_child(comm_vb)
-	_lbl_m_comm_speaker = _make_label("實況解說", 14, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 2)
-	_lbl_m_comm_text = _make_label("球證鳴笛！比賽正式開始，雙方迅速展開中場爭奪！", 16, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_m_comm_speaker = _make_label("現場評述", 14, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_m_comm_text = _make_label("球證鳴笛！比賽正式開波，雙方迅速展開中場爭奪！", 15, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 2)
 	_lbl_m_comm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	comm_vb.add_child(_lbl_m_comm_speaker)
 	comm_vb.add_child(_lbl_m_comm_text)
@@ -3370,6 +3492,23 @@ func _build_match_layer() -> void:
 	var spd_hb: HBoxContainer = HBoxContainer.new()
 	spd_hb.add_theme_constant_override("separation", 4)
 	ctrl_vb.add_child(spd_hb)
+
+	_btn_m_mode = Button.new()
+	_btn_m_mode.text = "精華"
+	_style_link_button(_btn_m_mode, Color(0.16, 0.36, 0.56, 0.92), Color(0.24, 0.52, 0.78, 0.96), COL_GOLD, Color.WHITE, 13)
+	_btn_m_mode.pressed.connect(func() -> void:
+		_play_sfx("click")
+		if world_3d == null or world_3d.is_match_finished():
+			return
+		var cur_m: String = world_3d.get_match_view_mode()
+		var nxt_m: String = "full" if cur_m == "highlights" else "highlights"
+		world_3d.set_match_view_mode(nxt_m)
+		_selected_match_mode = nxt_m
+		_btn_m_mode.text = "全場" if nxt_m == "full" else "精華"
+		_show_toast("已切換至【%s】模式！" % ("全場直擊" if nxt_m == "full" else "精彩精華"))
+	)
+	spd_hb.add_child(_btn_m_mode)
+
 	_m_speed_btns.clear()
 	for sp_v: int in [1, 2, 4]:
 		var b: Button = Button.new()
@@ -3390,13 +3529,13 @@ func _build_match_layer() -> void:
 	ctrl_vb.add_child(act_hb)
 
 	_btn_m_subs = Button.new()
-	_btn_m_subs.text = "交代(3)"
+	_btn_m_subs.text = "換人(3)"
 	_style_link_button(_btn_m_subs, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 13)
 	_btn_m_subs.pressed.connect(_toggle_subs_panel)
 	act_hb.add_child(_btn_m_subs)
 
 	_btn_m_skip = Button.new()
-	_btn_m_skip.text = "結果へ"
+	_btn_m_skip.text = "即時完場"
 	_style_link_button(_btn_m_skip, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 13)
 	_btn_m_skip.pressed.connect(func() -> void:
 		if not _in_match or (world_3d != null and world_3d.is_match_finished()):
@@ -3412,7 +3551,7 @@ func _build_match_layer() -> void:
 	_subs_panel = PanelContainer.new()
 	_subs_panel.anchor_left = 0.56
 	_subs_panel.anchor_right = 0.985
-	_subs_panel.anchor_top = 0.20
+	_subs_panel.anchor_top = 0.22
 	_subs_panel.anchor_bottom = 0.79
 	_subs_panel.add_theme_stylebox_override("panel", _make_box(COL_DEEP_NAVY, COL_GOLD, 2, 3, 8, 8))
 	_subs_panel.visible = false
@@ -3426,22 +3565,26 @@ func _build_match_layer() -> void:
 	sub_sc.add_child(_subs_body)
 
 
-func _launch_live_match_from_prematch() -> void:
+func _launch_live_match_from_prematch(mode: String = "highlights") -> void:
 	if _screen_mode != "prematch":
 		return
+	_selected_match_mode = mode
 	_screen_mode = "match"
 	_in_match = true
 	_prematch_timer = 0.0
 	_sub_pick_starter_slot = -1
 	_last_home_score = 0
 	_last_away_score = 0
+	_last_match_summary.clear()
 	_subs_panel.visible = false
 	_goal_banner.visible = false
 	_hikari_banner.visible = false
 	if _hikari_vignette != null:
 		_hikari_vignette.visible = false
 	if _btn_m_skip != null:
-		_btn_m_skip.text = "結果へ"
+		_btn_m_skip.text = "即時完場"
+	if _btn_m_mode != null:
+		_btn_m_mode.text = "全場" if mode == "full" else "精華"
 
 	_hide_all_layers()
 	_match_layer.visible = true
@@ -3459,11 +3602,16 @@ func _launch_live_match_from_prematch() -> void:
 		_m_away_flag.call("set_club", away_id, away_col, state.player_flag_style)
 	_lbl_m_home_score.text = "0"
 	_lbl_m_away_score.text = "0"
-	_m_clock_dial.set_clock(0, "前半")
-	_btn_m_tactic.text = String(MENTALITY_SHORT.get(state.mentality, "靜觀"))
-	_btn_m_subs.text = "交代(3)"
-	_lbl_m_comm_speaker.text = "實況旁述"
-	_lbl_m_comm_text.text = "球證吹響哨聲！%s 對陣 %s 正式開波！" % [
+	if _lbl_m_home_yc != null:
+		_lbl_m_home_yc.text = "0"
+		_lbl_m_home_rc.text = "0"
+		_lbl_m_away_yc.text = "0"
+		_lbl_m_away_rc.text = "0"
+	_m_clock_dial.set_clock(0, "上半場")
+	_btn_m_tactic.text = String(MENTALITY_SHORT.get(state.mentality, "平衡"))
+	_btn_m_subs.text = "換人(3)"
+	_lbl_m_comm_speaker.text = "現場評述"
+	_lbl_m_comm_text.text = "球證鳴笛！%s 迎戰 %s 正式開波！" % [
 		state.club_name if is_home else String(_current_fixture.get("opp_name", "對手")),
 		String(_current_fixture.get("opp_name", "對手")) if is_home else state.club_name,
 	]
@@ -3474,7 +3622,7 @@ func _launch_live_match_from_prematch() -> void:
 	_update_match_speed_buttons(1)
 	if world_3d != null:
 		world_3d.set_speed(1)
-		world_3d.start_match(state, _current_fixture)
+		world_3d.start_match(state, _current_fixture, mode)
 
 
 func _on_match_tactic_cycle() -> void:
@@ -3484,11 +3632,11 @@ func _on_match_tactic_cycle() -> void:
 		idx = 0
 	idx = (idx + 1) % MENTALITY_LIST.size()
 	state.mentality = MENTALITY_LIST[idx]
-	_btn_m_tactic.text = String(MENTALITY_SHORT.get(state.mentality, "靜觀"))
+	_btn_m_tactic.text = String(MENTALITY_SHORT.get(state.mentality, "平衡"))
 	SegaUIAnim.punch_banner(_btn_m_tactic, 1.18, 0.18)
 	if world_3d != null:
 		world_3d.set_mentality(state.mentality)
-	_show_toast("監督指示變更：%s" % String(MENTALITY_NAMES.get(state.mentality, "靜觀平衡")))
+	_show_toast("領隊臨場變陣：%s" % String(MENTALITY_NAMES.get(state.mentality, "攻守平衡")))
 
 
 func _update_match_speed_buttons(spd: int) -> void:
@@ -3515,11 +3663,11 @@ func _rebuild_subs_panel() -> void:
 	if world_3d == null:
 		return
 	var left_cnt: int = world_3d.get_subs_left()
-	_btn_m_subs.text = "交代(%d)" % left_cnt
+	_btn_m_subs.text = "換人(%d)" % left_cnt
 	var sh_hb: HBoxContainer = HBoxContainer.new()
 	sh_hb.add_theme_constant_override("separation", 6)
 	_subs_body.add_child(sh_hb)
-	var sh_l: Label = _make_label("選手交代 (餘 %d 名額)" % left_cnt, 14, COL_GOLD)
+	var sh_l: Label = _make_label("臨場換人（餘 %d 個名額）" % left_cnt, 14, COL_GOLD)
 	sh_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sh_hb.add_child(sh_l)
 	var b_cls: Button = Button.new()
@@ -3531,16 +3679,16 @@ func _rebuild_subs_panel() -> void:
 	)
 	sh_hb.add_child(b_cls)
 	if left_cnt <= 0:
-		_subs_body.add_child(_make_label("換人名額已用完。", 13, Color.WHITE))
+		_subs_body.add_child(_make_label("本場換人名額已用完。", 13, Color.WHITE))
 		return
 	var starters: Array = world_3d.get_live_starters()
 	var bench: Array = world_3d.get_live_bench()
 	if _sub_pick_starter_slot == -1:
-		_subs_body.add_child(_make_label("1. 選擇換下場上球員：", 13, COL_DIGITAL_CYAN))
+		_subs_body.add_child(_make_label("1. 選擇退場嘅場上球員：", 13, COL_DIGITAL_CYAN))
 		for i: int in range(starters.size()):
 			var sp: Dictionary = starters[i] as Dictionary
 			var b: Button = Button.new()
-			b.text = "[%s] %s (體力 %d%%)" % [String(sp.get("pos", "MF")), String(sp.get("name", "球員")), int(sp.get("stamina", 80))]
+			b.text = "[%s] %s（體力 %d%%）" % [String(sp.get("pos", "MF")), String(sp.get("name", "球員")), int(sp.get("stamina", 80))]
 			_style_link_button(b, COL_NAVY_ROW, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
 			var cs: int = i
 			b.pressed.connect(func() -> void:
@@ -3550,7 +3698,7 @@ func _rebuild_subs_panel() -> void:
 			)
 			_subs_body.add_child(b)
 	else:
-		_subs_body.add_child(_make_label("2. 選擇上場後備球員：", 13, COL_GOLD))
+		_subs_body.add_child(_make_label("2. 選擇入替嘅後備球員：", 13, COL_GOLD))
 		var b_bk: Button = Button.new()
 		b_bk.text = "重選換下球員"
 		_style_link_button(b_bk, COL_OFFICE_DARK, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 12)
@@ -3562,7 +3710,7 @@ func _rebuild_subs_panel() -> void:
 		for j: int in range(bench.size()):
 			var bp: Dictionary = bench[j] as Dictionary
 			var b: Button = Button.new()
-			b.text = "[%s] %s (總評 %d)" % [String(bp.get("pos", "MF")), String(bp.get("name", "後備")), GameState.calc_overall(bp)]
+			b.text = "[%s] %s（總評 %d）" % [String(bp.get("pos", "MF")), String(bp.get("name", "後備")), GameState.calc_overall(bp)]
 			_style_link_button(b, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 12)
 			var cb: int = j
 			b.pressed.connect(func() -> void:
@@ -3570,8 +3718,8 @@ func _rebuild_subs_panel() -> void:
 				_play_sfx("coin" if bool(r.get("ok", false)) else "fail")
 				_sub_pick_starter_slot = -1
 				_subs_panel.visible = false
-				_btn_m_subs.text = "交代(%d)" % world_3d.get_subs_left()
-				_show_toast(String(r.get("msg", "選手交代完成！")))
+				_btn_m_subs.text = "換人(%d)" % world_3d.get_subs_left()
+				_show_toast(String(r.get("msg", "換人調動完成！")))
 			)
 			_subs_body.add_child(b)
 
@@ -3626,8 +3774,63 @@ func _on_match_carrier_changed(pos_code: String, jersey_num: int, player_name: S
 		SegaUIAnim.fade_slide_control(_carrier_bar, 0.45, 0.96, 0.16)
 
 
+func _style_stamina_bar(bar: ProgressBar, sta_val: float) -> void:
+	if bar == null:
+		return
+	var v: float = clampf(sta_val, 0.0, 100.0)
+	bar.value = v
+	var fill_c: Color = Color(0.20, 0.88, 0.38, 1.0) if v >= 60.0 else (Color(0.96, 0.76, 0.16, 1.0) if v >= 35.0 else Color(0.94, 0.24, 0.20, 1.0))
+	var bg_sb: StyleBoxFlat = StyleBoxFlat.new()
+	bg_sb.bg_color = Color(0.06, 0.09, 0.16, 0.92)
+	bg_sb.set_corner_radius_all(3)
+	var fg_sb: StyleBoxFlat = StyleBoxFlat.new()
+	fg_sb.bg_color = fill_c
+	fg_sb.set_corner_radius_all(3)
+	bar.add_theme_stylebox_override("background", bg_sb)
+	bar.add_theme_stylebox_override("fill", fg_sb)
+
+
+func _on_match_hud_updated(carrier_info: Dictionary, marker_info: Dictionary, card_summary: Dictionary) -> void:
+	if not carrier_info.is_empty():
+		var c_sta: float = float(carrier_info.get("stamina", 100.0))
+		_style_stamina_bar(_carrier_sta_bar, c_sta)
+		if _carrier_card_icon != null:
+			var cy: int = int(carrier_info.get("yellows", 0))
+			var cr: bool = bool(carrier_info.get("red", false))
+			_carrier_card_icon.visible = (cy > 0 or cr)
+			if _carrier_card_icon.visible:
+				_carrier_card_icon.color = Color(0.94, 0.20, 0.18, 1.0) if (cr or cy >= 2) else Color(0.98, 0.84, 0.12, 1.0)
+	if _marker_row != null:
+		if marker_info.is_empty():
+			_marker_row.visible = false
+		else:
+			_marker_row.visible = true
+			if _lbl_marker_name != null:
+				var m_pos: String = String(marker_info.get("pos", "DF"))
+				var m_name: String = String(marker_info.get("name", "防守"))
+				var m_sta_i: int = int(roundf(float(marker_info.get("stamina", 100.0))))
+				_lbl_marker_name.text = "[%s] %s %d%%" % [m_pos, m_name, m_sta_i]
+			_style_stamina_bar(_marker_sta_bar, float(marker_info.get("stamina", 100.0)))
+			if _marker_card_icon != null:
+				var my_c: int = int(marker_info.get("yellows", 0))
+				var mr_c: bool = bool(marker_info.get("red", false))
+				_marker_card_icon.visible = (my_c > 0 or mr_c)
+				if _marker_card_icon.visible:
+					_marker_card_icon.color = Color(0.94, 0.20, 0.18, 1.0) if (mr_c or my_c >= 2) else Color(0.98, 0.84, 0.12, 1.0)
+	if not card_summary.is_empty() and _lbl_m_home_yc != null:
+		var is_home: bool = bool(_current_fixture.get("is_home", _current_fixture.get("home", true)))
+		var my_y: int = int(card_summary.get("my_yellows", 0))
+		var my_r: int = int(card_summary.get("my_reds", 0))
+		var op_y: int = int(card_summary.get("opp_yellows", 0))
+		var op_r: int = int(card_summary.get("opp_reds", 0))
+		_lbl_m_home_yc.text = str(my_y if is_home else op_y)
+		_lbl_m_home_rc.text = str(my_r if is_home else op_r)
+		_lbl_m_away_yc.text = str(op_y if is_home else my_y)
+		_lbl_m_away_rc.text = str(op_r if is_home else my_r)
+
+
 func _on_match_commentary(tag: String, text_str: String) -> void:
-	_lbl_m_comm_speaker.text = "實況解説【%s】" % (tag if tag != "" else "比賽")
+	_lbl_m_comm_speaker.text = "現場評述【%s】" % (tag if tag != "" else "比賽")
 	_lbl_m_comm_text.text = text_str
 
 
@@ -3636,13 +3839,17 @@ func _on_match_highlight_state_changed(active: bool, pattern_name: String, detai
 		return
 	if active:
 		var is_def_badge: bool = pattern_name in ["精彩防守", "鐵壁攔截", "門線救險"]
-		if is_def_badge:
+		if pattern_name == "紅牌被逐":
+			_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.66, 0.08, 0.12, 0.94), Color(1.0, 0.86, 0.24, 1.0), 2, 8, 12, 4))
+			_lbl_hl_badge.text = "【紅牌】%s" % detail_text
+			_lbl_hl_badge.add_theme_color_override("font_color", Color.WHITE)
+		elif is_def_badge:
 			_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.10, 0.34, 0.56, 0.90), COL_DIGITAL_CYAN, 2, 8, 12, 4))
 			_lbl_hl_badge.text = "◆ 防守焦點【%s】%s" % [pattern_name, detail_text]
 			_lbl_hl_badge.add_theme_color_override("font_color", Color(0.84, 0.98, 1.0, 1.0))
 		else:
 			_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.56, 0.12, 0.18, 0.88), COL_GOLD, 2, 8, 12, 4))
-			_lbl_hl_badge.text = "★ 精彩鏡頭【%s】%s" % [pattern_name, detail_text]
+			_lbl_hl_badge.text = "★ 攻勢焦點【%s】%s" % [pattern_name, detail_text]
 			_lbl_hl_badge.add_theme_color_override("font_color", COL_GOLD)
 		SegaUIAnim.punch_banner(_hl_badge_panel, 1.15, 0.20)
 	else:
@@ -3665,6 +3872,7 @@ func _on_world_sfx(sfx_name: String) -> void:
 
 func _on_match_finished(summary: Dictionary) -> void:
 	_in_match = false
+	_last_match_summary = summary.duplicate(true)
 	_subs_panel.visible = false
 	_goal_banner.visible = false
 	_hikari_banner.visible = false
@@ -3942,19 +4150,26 @@ func _open_study_picker_modal(dest_id: String, dest_name: String) -> void:
 
 func _open_post_match_modal(my_g: int, op_g: int, att: int, res: Dictionary) -> void:
 	var vb: VBoxContainer = _open_modal(
-		"★ 試合結果 — %s" % String(res.get("verdict", "完場")),
+		"★ 全場賽果 — %s" % String(res.get("verdict", "完場")),
 		580.0,
-		430.0,
+		450.0,
 		_return_from_match_to_office,
-		"★ 返回球會社長室 (Office)",
+		"★ 返回球會社長室",
 		_return_from_match_to_office
 	)
 	vb.add_child(_make_label("%s  %d - %d  %s" % [state.club_name, my_g, op_g, String(_current_fixture.get("opp_name", "對手"))], 26, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3))
+	var my_y: int = int(_last_match_summary.get("my_yellows", 0))
+	var my_r: int = int(_last_match_summary.get("my_reds", 0))
+	var op_y: int = int(_last_match_summary.get("opp_yellows", 0))
+	var op_r: int = int(_last_match_summary.get("opp_reds", 0))
 	var lines: Array[String] = [
-		"入場觀眾：%d 人" % att,
+		"入場觀眾：%d 人  |  紅黃牌：我方 %d黃 %d紅 ／ 對手 %d黃 %d紅" % [att, my_y, my_r, op_y, op_r],
 		"門票收入：%s  |  勝場獎金：%s" % [GameState.format_yen(int(res.get("gate_rev", 0))), GameState.format_yen(int(res.get("win_bonus", 0)))],
 		"本場總收益：%s  |  支持者：%+d 人" % [GameState.format_yen(int(res.get("total_inc", 0))), int(res.get("fan_delta", 0))],
 	]
+	var c_ev: Array = _last_match_summary.get("card_events", []) as Array
+	if not c_ev.is_empty():
+		lines.append("紀律紀錄：" + "、".join(c_ev.slice(0, 4)))
 	if String(res.get("trophy_won", "")) != "":
 		lines.append("★ 勇奪冠軍：%s ★" % String(res["trophy_won"]))
 	for gn: Variant in res.get("growth_notes", []) as Array:

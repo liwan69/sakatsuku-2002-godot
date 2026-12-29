@@ -98,6 +98,11 @@ var _hikari_particles: CPUParticles3D
 var _name_label: Label3D
 var _label_border_mi: MeshInstance3D
 var _label_bg_mi: MeshInstance3D
+var _stamina_bg_mi: MeshInstance3D
+var _stamina_fill_mi: MeshInstance3D
+var _mat_stamina_fill: StandardMaterial3D
+var _card_badge_mi: MeshInstance3D
+var _mat_card_badge: StandardMaterial3D
 var _stat_bar_root: Node3D
 var _stat_bar_fill: MeshInstance3D
 
@@ -556,6 +561,50 @@ func _ensure_built() -> void:
 	_name_label.visible = false
 	add_child(_name_label)
 
+	# --- MATCH OVERHEAD STAMINA BAR & YELLOW/RED CARD BADGE (ONLY shown on ball carrier & active marker!) ---
+	_stamina_bg_mi = MeshInstance3D.new()
+	_stamina_bg_mi.name = "StaminaBg"
+	_stamina_bg_mi.mesh = _mesh_label_quad
+	_stamina_bg_mi.material_override = _mat_label_bg_shared
+	_stamina_bg_mi.position = Vector3(0.0, 2.02, 0.0)
+	_stamina_bg_mi.scale = Vector3(1.18, 0.24, 1.0)
+	_stamina_bg_mi.visible = false
+	add_child(_stamina_bg_mi)
+
+	_mat_stamina_fill = StandardMaterial3D.new()
+	_mat_stamina_fill.albedo_color = Color(0.22, 0.92, 0.36, 0.98)
+	_mat_stamina_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_stamina_fill.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat_stamina_fill.billboard_keep_scale = true
+	_mat_stamina_fill.no_depth_test = true
+	_mat_stamina_fill.render_priority = 7
+
+	_stamina_fill_mi = MeshInstance3D.new()
+	_stamina_fill_mi.name = "StaminaFill"
+	_stamina_fill_mi.mesh = _mesh_label_quad
+	_stamina_fill_mi.material_override = _mat_stamina_fill
+	_stamina_fill_mi.position = Vector3(0.0, 2.02, 0.0)
+	_stamina_fill_mi.scale = Vector3(1.12, 0.16, 1.0)
+	_stamina_fill_mi.visible = false
+	add_child(_stamina_fill_mi)
+
+	_mat_card_badge = StandardMaterial3D.new()
+	_mat_card_badge.albedo_color = Color(0.98, 0.84, 0.12, 1.0)
+	_mat_card_badge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_card_badge.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat_card_badge.billboard_keep_scale = true
+	_mat_card_badge.no_depth_test = true
+	_mat_card_badge.render_priority = 8
+
+	_card_badge_mi = MeshInstance3D.new()
+	_card_badge_mi.name = "CardBadge"
+	_card_badge_mi.mesh = _mesh_label_quad
+	_card_badge_mi.material_override = _mat_card_badge
+	_card_badge_mi.position = Vector3(0.0, 2.54, 0.0)
+	_card_badge_mi.scale = Vector3(0.24, 0.52, 1.0)
+	_card_badge_mi.visible = false
+	add_child(_card_badge_mi)
+
 	# --- VERTICAL 3D FORMATION STAT BAR (White Frame + Blue Track + Glowing Fill) ---
 	_stat_bar_root = Node3D.new()
 	_stat_bar_root.name = "StatBar3D"
@@ -780,6 +829,39 @@ func set_label_text(txt: String, show: bool) -> void:
 			var w: float = clampf(float(txt.length()) * 0.25 + 0.36, 0.78, 3.4)
 			_label_border_mi.scale = Vector3(w + 0.08, 1.16, 1.0)
 			_label_bg_mi.scale = Vector3(w, 1.0, 1.0)
+	if not vis:
+		if _stamina_bg_mi != null:
+			_stamina_bg_mi.visible = false
+		if _stamina_fill_mi != null:
+			_stamina_fill_mi.visible = false
+		if _card_badge_mi != null:
+			_card_badge_mi.visible = false
+
+
+func set_match_hud(p_name: String, show_name: bool, stamina_ratio: float, yellow_cards: int, is_sent_off: bool) -> void:
+	_ensure_built()
+	if is_sent_off:
+		visible = false
+		return
+	visible = true
+	set_label_text(p_name, show_name)
+	if _stamina_bg_mi != null and _stamina_fill_mi != null:
+		_stamina_bg_mi.visible = show_name
+		_stamina_fill_mi.visible = show_name
+		if show_name:
+			var r: float = clampf(stamina_ratio, 0.04, 1.0)
+			_stamina_fill_mi.scale = Vector3(1.12 * r, 0.16, 1.0)
+			if r >= 0.60:
+				_mat_stamina_fill.albedo_color = Color(0.22, 0.92, 0.38, 0.98)
+			elif r >= 0.35:
+				_mat_stamina_fill.albedo_color = Color(0.98, 0.78, 0.16, 0.98)
+			else:
+				_mat_stamina_fill.albedo_color = Color(0.96, 0.24, 0.20, 0.98)
+	if _card_badge_mi != null:
+		var has_card: bool = show_name and (yellow_cards > 0 or is_sent_off)
+		_card_badge_mi.visible = has_card
+		if has_card:
+			_mat_card_badge.albedo_color = Color(0.96, 0.20, 0.16, 1.0) if (is_sent_off or yellow_cards >= 2) else Color(0.98, 0.86, 0.12, 1.0)
 
 
 func set_formation_role_tint(role: String) -> void:

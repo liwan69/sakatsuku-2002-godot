@@ -20,6 +20,7 @@ signal sfx_requested(sfx_name: String)
 signal match_finished(summary: Dictionary)
 signal carrier_changed(pos_code: String, jersey_num: int, player_name: String, is_mine: bool)
 signal highlight_state_changed(active: bool, pattern_name: String, detail_text: String)
+signal match_hud_updated(carrier_info: Dictionary, marker_info: Dictionary, card_summary: Dictionary)
 
 # 15 種立體 3D 精彩鏡頭套路 (12 種多段組織進攻/入波方式 + 3 種防守關鍵化解；依真實賽事權重抽樣，減少罰球泛濫！)
 const ATTACK_PATTERNS: Array = [
@@ -373,10 +374,13 @@ var _office_sec_head: Node3D
 var _office_sec_body: Node3D
 var _office_sec_l_leg: Node3D
 var _office_sec_r_leg: Node3D
+var _office_sec_l_shin: Node3D
+var _office_sec_r_shin: Node3D
 var _office_sec_l_arm: Node3D
 var _office_sec_r_arm: Node3D
 var _office_sec_walk_progress: float = 0.0
 var _office_sec_bow_timer: float = 0.0
+var _office_sec_sit_progress: float = 0.0
 var _office_sec_greet_timer: float = 0.0
 var _office_bg_tex: Texture2D = null
 
@@ -510,6 +514,20 @@ var _ball_is_shot: bool = false
 var _ball_shot_power: float = 0.0
 var _ball_shot_hikari: bool = false
 var _ball_shot_team: int = 0
+
+# Match Viewing Mode ("full" | "highlights" | "instant"), Stamina, Cards & Broadcast Camera Feel
+var _match_view_mode: String = "highlights"
+var _active_marker_idx: int = -1
+var _my_yellows: int = 0
+var _opp_yellows: int = 0
+var _my_reds: int = 0
+var _opp_reds: int = 0
+var _card_events: Array = []
+var _hud_emit_cd: float = 0.0
+var _full_play_pass_cd: float = 0.0
+var _full_play_foul_cd: float = 0.0
+var _cam_lead_x: float = 0.0
+var _cam_lead_z: float = 0.0
 
 
 func _ready() -> void:
@@ -783,10 +801,11 @@ func _build_office_interior() -> void:
 
 
 func _build_office_secretary_desk() -> void:
+	# 1. Left-Center: Secretary's Executive Desk + Ergonomic Swivel Office Chair (特大號經典左側秘書枱！)
 	var desk: Node3D = Node3D.new()
 	desk.name = "SecretaryDesk3D"
-	desk.position = Vector3(-0.32, 0.02, 1.02)
-	desk.rotation_degrees = Vector3(0.0, 10.0, 0.0)
+	desk.position = Vector3(-0.92, 0.02, 0.92)
+	desk.rotation_degrees = Vector3(0.0, 24.0, 0.0)
 	_office_root.add_child(desk)
 
 	var oak_top: StandardMaterial3D = _make_std_mat(Color(0.58, 0.37, 0.21, 1.0), 0.28)
@@ -800,47 +819,78 @@ func _build_office_secretary_desk() -> void:
 	var folder_blue: StandardMaterial3D = _make_std_mat(Color(0.16, 0.38, 0.78, 1.0), 0.50)
 	var folder_red: StandardMaterial3D = _make_std_mat(Color(0.80, 0.22, 0.24, 1.0), 0.50)
 	var mug_mat: StandardMaterial3D = _make_std_mat(Color(0.96, 0.92, 0.84, 1.0), 0.32)
+	var chair_leather: StandardMaterial3D = _make_std_mat(Color(0.28, 0.13, 0.18, 1.0), 0.44)
+	var chrome_mat: StandardMaterial3D = _make_std_mat(Color(0.78, 0.82, 0.86, 1.0), 0.22)
+	chrome_mat.metallic = 0.82
 
 	# Polished wooden desk top, front modesty panel & twin side drawer pedestals
-	_add_box(desk, Vector3(1.88, 0.075, 0.78), Vector3(0.0, 0.78, 0.0), oak_top)
-	_add_box(desk, Vector3(1.74, 0.72, 0.06), Vector3(0.0, 0.39, 0.30), walnut_body)
-	_add_box(desk, Vector3(0.42, 0.74, 0.70), Vector3(-0.68, 0.38, 0.0), walnut_body)
-	_add_box(desk, Vector3(0.42, 0.74, 0.70), Vector3(0.68, 0.38, 0.0), walnut_body)
-	# Brass drawer handles + front executive brass nameplate
-	for dy: float in [0.22, 0.44, 0.62]:
-		_add_box(desk, Vector3(0.12, 0.022, 0.028), Vector3(-0.68, dy, -0.36), brass_mat)
-		_add_box(desk, Vector3(0.12, 0.022, 0.028), Vector3(0.68, dy, -0.36), brass_mat)
-	_add_box(desk, Vector3(0.36, 0.085, 0.03), Vector3(0.0, 0.855, 0.28), brass_mat, Vector3(-16.0, 0.0, 0.0))
+	_add_box(desk, Vector3(1.66, 0.072, 0.72), Vector3(0.0, 0.76, 0.0), oak_top)
+	_add_box(desk, Vector3(1.54, 0.70, 0.055), Vector3(0.0, 0.38, 0.28), walnut_body)
+	_add_box(desk, Vector3(0.38, 0.72, 0.64), Vector3(-0.60, 0.37, 0.0), walnut_body)
+	_add_box(desk, Vector3(0.38, 0.72, 0.64), Vector3(0.60, 0.37, 0.0), walnut_body)
+	for dy: float in [0.22, 0.42, 0.60]:
+		_add_box(desk, Vector3(0.11, 0.020, 0.026), Vector3(-0.60, dy, -0.33), brass_mat)
+		_add_box(desk, Vector3(0.11, 0.020, 0.026), Vector3(0.60, dy, -0.33), brass_mat)
+	_add_box(desk, Vector3(0.32, 0.078, 0.028), Vector3(0.0, 0.835, 0.25), brass_mat, Vector3(-16.0, 0.0, 0.0))
 
-	# Green executive leather blotter pad in center
-	_add_box(desk, Vector3(0.66, 0.012, 0.40), Vector3(0.0, 0.822, -0.02), leather_pad)
+	# Green leather blotter + keyboard + 2002 LCD monitor
+	_add_box(desk, Vector3(0.60, 0.012, 0.36), Vector3(0.0, 0.802, -0.02), leather_pad)
+	_add_box(desk, Vector3(0.38, 0.018, 0.13), Vector3(0.02, 0.815, -0.14), pc_case)
 
-	# 2002 Classic LCD Monitor on right side (angled slightly toward secretary)
 	var mon_pivot: Node3D = Node3D.new()
-	mon_pivot.position = Vector3(0.56, 0.82, -0.04)
-	mon_pivot.rotation_degrees = Vector3(0.0, -32.0, 0.0)
+	mon_pivot.position = Vector3(0.46, 0.80, -0.02)
+	mon_pivot.rotation_degrees = Vector3(0.0, -34.0, 0.0)
 	desk.add_child(mon_pivot)
-	_add_box(mon_pivot, Vector3(0.16, 0.025, 0.14), Vector3(0.0, 0.012, 0.0), pc_case)
-	_add_box(mon_pivot, Vector3(0.055, 0.14, 0.055), Vector3(0.0, 0.08, 0.0), pc_case)
-	_add_box(mon_pivot, Vector3(0.42, 0.30, 0.055), Vector3(0.0, 0.26, 0.0), pc_case)
-	_add_box(mon_pivot, Vector3(0.36, 0.24, 0.012), Vector3(0.0, 0.26, -0.028), pc_screen)
+	_add_box(mon_pivot, Vector3(0.15, 0.024, 0.13), Vector3(0.0, 0.012, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.052, 0.13, 0.052), Vector3(0.0, 0.08, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.38, 0.28, 0.052), Vector3(0.0, 0.25, 0.0), pc_case)
+	_add_box(mon_pivot, Vector3(0.33, 0.22, 0.012), Vector3(0.0, 0.25, -0.026), pc_screen)
 
-	# Stacked club scouting folders + schedule sheets + desk calendar on left side
-	_add_box(desk, Vector3(0.28, 0.024, 0.34), Vector3(-0.56, 0.83, -0.06), folder_blue, Vector3(0.0, 8.0, 0.0))
-	_add_box(desk, Vector3(0.26, 0.020, 0.32), Vector3(-0.54, 0.852, -0.05), folder_red, Vector3(0.0, -6.0, 0.0))
-	_add_box(desk, Vector3(0.22, 0.014, 0.28), Vector3(-0.53, 0.870, -0.05), paper_mat, Vector3(0.0, -2.0, 0.0))
-	# Desk calendar & warm coffee mug
-	_add_box(desk, Vector3(0.16, 0.12, 0.09), Vector3(-0.34, 0.875, 0.16), paper_mat, Vector3(-18.0, 14.0, 0.0))
-	_add_cyl(desk, 0.045, 0.040, 0.10, Vector3(0.26, 0.87, 0.16), mug_mat, 10)
-	_add_cyl(desk, 0.036, 0.036, 0.012, Vector3(0.26, 0.916, 0.16), walnut_body, 10)
+	# Stacked club scouting folders + desk calendar + coffee mug
+	_add_box(desk, Vector3(0.25, 0.022, 0.30), Vector3(-0.48, 0.81, -0.06), folder_blue, Vector3(0.0, 8.0, 0.0))
+	_add_box(desk, Vector3(0.23, 0.018, 0.28), Vector3(-0.46, 0.832, -0.05), folder_red, Vector3(0.0, -6.0, 0.0))
+	_add_box(desk, Vector3(0.20, 0.012, 0.25), Vector3(-0.45, 0.848, -0.05), paper_mat, Vector3(0.0, -2.0, 0.0))
+	_add_box(desk, Vector3(0.14, 0.11, 0.08), Vector3(-0.28, 0.855, 0.14), paper_mat, Vector3(-18.0, 14.0, 0.0))
+	_add_cyl(desk, 0.042, 0.038, 0.095, Vector3(0.22, 0.85, 0.15), mug_mat, 10)
+	_add_cyl(desk, 0.034, 0.034, 0.012, Vector3(0.22, 0.892, 0.15), walnut_body, 10)
+
+	# Secretary's Swivel Office Chair positioned neatly behind her desk
+	var chair: Node3D = Node3D.new()
+	chair.name = "SecretaryChair3D"
+	chair.position = Vector3(0.0, 0.0, -0.56)
+	desk.add_child(chair)
+	_add_cyl(chair, 0.032, 0.032, 0.44, Vector3(0.0, 0.22, 0.0), chrome_mat, 10)
+	for leg_i: int in range(5):
+		var a_deg: float = float(leg_i) * 72.0
+		var rad: float = deg_to_rad(a_deg)
+		_add_box(chair, Vector3(0.035, 0.028, 0.26), Vector3(sin(rad) * 0.13, 0.04, cos(rad) * 0.13), chrome_mat, Vector3(0.0, a_deg, 0.0))
+	_add_box(chair, Vector3(0.46, 0.075, 0.44), Vector3(0.0, 0.46, 0.0), chair_leather)
+	_add_box(chair, Vector3(0.44, 0.56, 0.075), Vector3(0.0, 0.78, -0.20), chair_leather, Vector3(-7.0, 0.0, 0.0))
+	_add_box(chair, Vector3(0.05, 0.04, 0.34), Vector3(-0.24, 0.64, -0.02), walnut_body)
+	_add_box(chair, Vector3(0.05, 0.04, 0.34), Vector3(0.24, 0.64, -0.02), walnut_body)
+
+	# 2. Right Side: President's (My) Executive Desk Corner (另一邊係社長自己張枱，遙望秘書同窗外景色！)
+	var my_desk: Node3D = Node3D.new()
+	my_desk.name = "PresidentDesk3D"
+	my_desk.position = Vector3(1.62, 0.0, 2.12)
+	my_desk.rotation_degrees = Vector3(0.0, -24.0, 0.0)
+	_office_root.add_child(my_desk)
+	var mahog_top: StandardMaterial3D = _make_std_mat(Color(0.44, 0.24, 0.14, 1.0), 0.24)
+	_add_box(my_desk, Vector3(1.90, 0.085, 0.92), Vector3(0.0, 0.76, 0.0), mahog_top)
+	_add_box(my_desk, Vector3(1.78, 0.72, 0.76), Vector3(0.0, 0.36, 0.06), walnut_body)
+	_add_box(my_desk, Vector3(0.76, 0.014, 0.44), Vector3(-0.18, 0.81, 0.04), leather_pad)
+	_add_box(my_desk, Vector3(0.38, 0.088, 0.032), Vector3(-0.32, 0.848, -0.34), brass_mat, Vector3(16.0, 0.0, 0.0))
+	_add_box(my_desk, Vector3(0.26, 0.016, 0.34), Vector3(-0.22, 0.822, 0.06), paper_mat, Vector3(0.0, 12.0, 0.0))
+	_add_cyl(my_desk, 0.048, 0.052, 0.06, Vector3(0.36, 0.835, -0.18), brass_mat, 10)
+	_add_cyl(my_desk, 0.009, 0.009, 0.18, Vector3(0.36, 0.92, -0.18), walnut_body, 8, Vector3(14.0, 0.0, -18.0))
 
 
 func _build_office_secretary() -> void:
 	_office_secretary = Node3D.new()
 	_office_secretary.name = "OfficeSecretary3D"
-	_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
-	_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
-	_office_secretary.scale = Vector3(1.10, 1.10, 1.10)
+	_office_secretary.position = Vector3(-2.55, 0.04, -0.52)
+	_office_secretary.rotation_degrees = Vector3(0.0, 78.0, 0.0)
+	_office_secretary.scale = Vector3(1.06, 1.06, 1.06)
 	_office_root.add_child(_office_secretary)
 
 	var blazer_charcoal: StandardMaterial3D = _make_std_mat(Color(0.20, 0.24, 0.34, 1.0), 0.46)
@@ -853,35 +903,40 @@ func _build_office_secretary() -> void:
 	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.46, 0.28, 0.16, 1.0), 0.58)
 
 	# Grounded contact floor shadow oval on the Persian rug
-	_add_cyl(_office_secretary, 0.38, 0.38, 0.014, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 14)
+	_add_cyl(_office_secretary, 0.36, 0.36, 0.014, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 14)
 
-	# Articulated Left & Right Legs (slender tapered legs + sleek curved pumps, ZERO boxes!)
+	# Articulated Left & Right Legs with real knee hinges so she walks smoothly AND sits naturally on her swivel chair!
 	_office_sec_l_leg = Node3D.new()
 	_office_sec_l_leg.position = Vector3(-0.080, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_l_leg)
-	_add_cyl(_office_sec_l_leg, 0.058, 0.044, 0.34, Vector3(0.0, -0.18, 0.0), skin_mat, 12)
-	_add_cyl(_office_sec_l_leg, 0.046, 0.030, 0.32, Vector3(0.0, -0.50, 0.0), skin_mat, 12)
-	_add_sphere(_office_sec_l_leg, 0.044, Vector3(0.0, -0.68, 0.03), shoe_mat, 10, 6, Vector3(0.95, 0.72, 2.05))
+	_add_cyl(_office_sec_l_leg, 0.058, 0.044, 0.34, Vector3(0.0, -0.17, 0.0), skin_mat, 12)
+	_office_sec_l_shin = Node3D.new()
+	_office_sec_l_shin.position = Vector3(0.0, -0.34, 0.0)
+	_office_sec_l_leg.add_child(_office_sec_l_shin)
+	_add_cyl(_office_sec_l_shin, 0.046, 0.030, 0.33, Vector3(0.0, -0.165, 0.0), skin_mat, 12)
+	_add_sphere(_office_sec_l_shin, 0.044, Vector3(0.0, -0.34, 0.03), shoe_mat, 10, 6, Vector3(0.95, 0.72, 2.05))
 
 	_office_sec_r_leg = Node3D.new()
 	_office_sec_r_leg.position = Vector3(0.080, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_r_leg)
-	_add_cyl(_office_sec_r_leg, 0.058, 0.044, 0.34, Vector3(0.0, -0.18, 0.0), skin_mat, 12)
-	_add_cyl(_office_sec_r_leg, 0.046, 0.030, 0.32, Vector3(0.0, -0.50, 0.0), skin_mat, 12)
-	_add_sphere(_office_sec_r_leg, 0.044, Vector3(0.0, -0.68, 0.03), shoe_mat, 10, 6, Vector3(0.95, 0.72, 2.05))
+	_add_cyl(_office_sec_r_leg, 0.058, 0.044, 0.34, Vector3(0.0, -0.17, 0.0), skin_mat, 12)
+	_office_sec_r_shin = Node3D.new()
+	_office_sec_r_shin.position = Vector3(0.0, -0.34, 0.0)
+	_office_sec_r_leg.add_child(_office_sec_r_shin)
+	_add_cyl(_office_sec_r_shin, 0.046, 0.030, 0.33, Vector3(0.0, -0.165, 0.0), skin_mat, 12)
+	_add_sphere(_office_sec_r_shin, 0.044, Vector3(0.0, -0.34, 0.03), shoe_mat, 10, 6, Vector3(0.95, 0.72, 2.05))
 
-	# Upper body pivot at waist (Y=0.72) — 流線修身真人比例炭灰西裝外套＋A字窄裙（零正方塊！）
+	# Upper body pivot at waist (Y=0.72)
 	_office_sec_body = Node3D.new()
 	_office_sec_body.position = Vector3(0.0, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_body)
 
-	# Flared tailored charcoal skirt + sculpted waist-to-bust blazer + rounded shoulders
+	# Flared tailored skirt + sculpted waist-to-bust blazer + rounded shoulders
 	_add_cyl(_office_sec_body, 0.145, 0.188, 0.39, Vector3(0.0, 0.07, 0.0), skirt_charcoal, 16, Vector3.ZERO)
 	_add_cyl(_office_sec_body, 0.168, 0.125, 0.40, Vector3(0.0, 0.44, 0.0), blazer_charcoal, 16, Vector3.ZERO)
 	_add_sphere(_office_sec_body, 0.155, Vector3(0.0, 0.56, 0.01), blazer_charcoal, 14, 10, Vector3(1.12, 0.62, 0.68))
 	_add_sphere(_office_sec_body, 0.068, Vector3(-0.185, 0.58, 0.0), blazer_charcoal, 10, 8)
 	_add_sphere(_office_sec_body, 0.068, Vector3(0.185, 0.58, 0.0), blazer_charcoal, 10, 8)
-	# Soft cream V-neck blouse insert + subtle golden blazer buttons
 	_add_cyl(_office_sec_body, 0.088, 0.052, 0.24, Vector3(0.0, 0.52, 0.085), blouse_cream, 12)
 	_add_sphere(_office_sec_body, 0.016, Vector3(-0.048, 0.35, 0.122), gold_btn, 8, 5)
 	_add_sphere(_office_sec_body, 0.016, Vector3(0.048, 0.35, 0.122), gold_btn, 8, 5)
@@ -902,7 +957,7 @@ func _build_office_secretary() -> void:
 	_add_cyl(_office_sec_r_arm, 0.046, 0.036, 0.36, Vector3(0.0, -0.18, 0.0), blazer_charcoal, 10, Vector3(0.0, 0.0, -8.0))
 	_add_sphere(_office_sec_r_arm, 0.038, Vector3(0.02, -0.37, 0.02), skin_mat, 10, 6)
 
-	# Slender Neck & Realistic Proportioned 3D Secretary Head (scale 0.54 instead of oversized 0.76!)
+	# Slender Neck & Realistic Proportioned 3D Secretary Head
 	_add_cyl(_office_sec_body, 0.042, 0.048, 0.11, Vector3(0.0, 0.67, 0.0), skin_mat, 12)
 	_office_sec_head = Node3D.new()
 	_office_sec_head.position = Vector3(0.0, 0.86, 0.0)
@@ -910,28 +965,35 @@ func _build_office_secretary() -> void:
 	_office_sec_body.add_child(_office_sec_head)
 
 	var sec_rtw_head: Node3D = RTWHeadBuilder.build_rtw_head_node(
-		"face_secretary", 99, Color(0.36, 0.23, 0.20), Color.WHITE, false, Color.WHITE, true
+		"face_secretary", 99, Color(0.34, 0.21, 0.17), Color.WHITE, false, Color.WHITE, true
 	)
 	_office_sec_head.add_child(sec_rtw_head)
 
 	_office_sec_walk_progress = 0.0
 	_office_sec_bow_timer = 0.0
+	_office_sec_sit_progress = 0.0
 	_office_sec_greet_timer = 0.0
 
 
 func trigger_office_secretary_walk_in() -> void:
 	_office_sec_walk_progress = 0.0
 	_office_sec_bow_timer = 0.0
+	_office_sec_sit_progress = 0.0
 	_office_sec_greet_timer = 0.0
 	if _office_secretary != null:
-		_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
-		_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
+		_office_secretary.position = Vector3(-2.55, 0.04, -0.52)
+		_office_secretary.rotation_degrees = Vector3(0.0, 78.0, 0.0)
 	if _office_sec_body != null:
+		_office_sec_body.position.y = 0.72
 		_office_sec_body.rotation = Vector3.ZERO
 	if _office_sec_l_leg != null:
 		_office_sec_l_leg.rotation = Vector3.ZERO
 	if _office_sec_r_leg != null:
 		_office_sec_r_leg.rotation = Vector3.ZERO
+	if _office_sec_l_shin != null:
+		_office_sec_l_shin.rotation = Vector3.ZERO
+	if _office_sec_r_shin != null:
+		_office_sec_r_shin.rotation = Vector3.ZERO
 	if _office_sec_l_arm != null:
 		_office_sec_l_arm.rotation = Vector3.ZERO
 	if _office_sec_r_arm != null:
@@ -2347,12 +2409,13 @@ func _emit_carrier_if_changed(force: bool = false) -> void:
 	carrier_changed.emit(pos_code, jersey_num, p_name, is_mine)
 
 
-func start_match(state: GameState, fix: Dictionary) -> void:
+func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlights") -> void:
 	_ensure_world_built()
 	sync_club_visuals(state)
 
 	_state_ref = state
 	_fix_ref = fix
+	_match_view_mode = view_mode if (view_mode == "full" or view_mode == "instant") else "highlights"
 	_club_name = String(state.club_name) if not String(state.club_name).is_empty() else "九龍FC"
 	_opp_name = String(fix.get("opp_name", "對手球會"))
 	_opp_power = float(fix.get("opp_power", fix.get("opp_str", fix.get("strength", 56.0))))
@@ -2405,12 +2468,23 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 	_opp_scorers_display.clear()
 	_goal_scorers_ids.clear()
 	_assisters_ids.clear()
+	_my_yellows = 0
+	_opp_yellows = 0
+	_my_reds = 0
+	_opp_reds = 0
+	_card_events.clear()
+	_active_marker_idx = -1
+	_hud_emit_cd = 0.0
+	_full_play_pass_cd = 0.85
+	_full_play_foul_cd = 4.5
+	_cam_lead_x = 0.0
+	_cam_lead_z = 0.0
 
 	_minute = 0.0
 	_last_emitted_min = -1
 	_last_emitted_carrier_idx = -2
 	_halftime_done = false
-	_phase_pause = 0.65
+	_phase_pause = 0.55
 	_decision_cd = 0.25
 	_commentary_cd = 2.0
 	_hikari_cd = _rng.randf_range(4.5, 8.5)
@@ -2441,11 +2515,15 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 		var a_home: Dictionary = _agents[i] as Dictionary
 		var h_slot: Dictionary = home_slots[i] as Dictionary
 		var hp: Dictionary = _live_starters[i] as Dictionary
+		var h_fat: float = float(hp.get("fatigue", 0))
 		a_home["role"] = String(h_slot.get("role", "MF"))
 		a_home["player"] = hp
 		a_home["base_pos"] = _formation_to_world(h_slot, 0)
-		a_home["stamina"] = 100.0
+		a_home["stamina"] = clampf(100.0 - h_fat * 0.45, 58.0, 100.0)
+		a_home["yellow_cards"] = 0
+		a_home["sent_off"] = false
 		var h_actor: Player3DActor = a_home["actor"] as Player3DActor
+		h_actor.visible = true
 		h_actor.configure(home_gk_col if i == 0 else home_col, home_shorts, i == 0, String(hp.get("name", "")), false, false)
 		h_actor.hide_stat_bar()
 
@@ -2455,8 +2533,11 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 		a_away["role"] = String(o_slot.get("role", "MF"))
 		a_away["player"] = op
 		a_away["base_pos"] = _formation_to_world(o_slot, 1)
-		a_away["stamina"] = 100.0
+		a_away["stamina"] = _rng.randf_range(88.0, 100.0)
+		a_away["yellow_cards"] = 0
+		a_away["sent_off"] = false
 		var o_actor: Player3DActor = a_away["actor"] as Player3DActor
+		o_actor.visible = true
 		o_actor.configure(away_gk_col if i == 0 else away_col, away_shorts, i == 0, String(op.get("name", "")), false, true)
 		o_actor.hide_stat_bar()
 
@@ -2488,11 +2569,37 @@ func start_match(state: GameState, fix: Dictionary) -> void:
 	_sync_match_visuals(0.016)
 	_emit_carrier_if_changed(true)
 
-	clock_changed.emit(0, "前半")
+	clock_changed.emit(0, "上半場")
 	score_changed.emit(0, 0, [], [])
-	highlight_state_changed.emit(false, "", "快進比賽進程… 等待首個精彩鏡頭")
+	var mode_hint: String = "全場直擊・實時比賽進行中" if _match_view_mode == "full" else "精彩精華・中場推進中…"
+	highlight_state_changed.emit(false, "", mode_hint)
 	sfx_requested.emit("whistle")
-	commentary_posted.emit("實況", "八塚實況：晴空萬里的 J 聯賽大球場！%s 對 %s 正式開波！！（本場節錄 %d 個焦點鏡頭）" % [_club_name, _opp_name, _hl_schedule.size()])
+	commentary_posted.emit("實況", "球證鳴笛！%s 迎戰 %s 正式開波！（%s）" % [
+		_club_name, _opp_name, "全場直擊" if _match_view_mode == "full" else "精彩精華"
+	])
+
+	if _match_view_mode == "instant":
+		skip_to_fulltime()
+
+
+func set_match_view_mode(mode: String) -> void:
+	if mode == "full" or mode == "highlights":
+		_match_view_mode = mode
+		if _running and not _finished and _hl_mode == "fast_forward":
+			highlight_state_changed.emit(false, "", "全場直擊・實時比賽進行中" if _match_view_mode == "full" else "精彩精華・中場推進中…")
+
+
+func get_match_view_mode() -> String:
+	return _match_view_mode
+
+
+func get_card_summary() -> Dictionary:
+	return {
+		"my_yellows": _my_yellows,
+		"my_reds": _my_reds,
+		"opp_yellows": _opp_yellows,
+		"opp_reds": _opp_reds,
+	}
 
 
 func _build_highlight_schedule() -> void:
@@ -2532,6 +2639,10 @@ func get_match_highlight_stats() -> Dictionary:
 		"def_stops": _hl_def_highlights_count,
 		"woodwork": _hl_woodwork_count,
 		"hikari": _hl_hikari_count,
+		"my_yellows": _my_yellows,
+		"my_reds": _my_reds,
+		"opp_yellows": _opp_yellows,
+		"opp_reds": _opp_reds,
 	}
 
 
@@ -2542,19 +2653,21 @@ func set_speed(spd: int) -> void:
 func set_mentality(ment: String) -> void:
 	_mentality = ment
 	if _running and not _finished:
-		var label: String = "平衡"
+		var label: String = "攻守平衡"
 		if ment == "attack":
-			label = "全力進攻"
+			label = "全力強攻"
 		elif ment == "defend":
-			label = "死守反擊"
-		commentary_posted.emit("戰術", "監督於場邊指示改採【%s】戰術陣型！" % label)
+			label = "穩守反擊"
+		commentary_posted.emit("戰術", "領隊於場邊示意改踢【%s】戰術！" % label)
 
 
 func make_substitution(starter_slot: int, bench_idx: int) -> Dictionary:
 	if _subs_left <= 0:
-		return {"ok": false, "subs_left": 0, "msg": "本場 3 個換人名額已用完！"}
+		return {"ok": false, "subs_left": 0, "msg": "本場 3 個換人名額已經用完！"}
 	if starter_slot < 0 or starter_slot >= _live_starters.size():
 		return {"ok": false, "subs_left": _subs_left, "msg": "換出球員無效。"}
+	if starter_slot < _agents.size() and bool((_agents[starter_slot] as Dictionary).get("sent_off", false)):
+		return {"ok": false, "subs_left": _subs_left, "msg": "該球員已被紅牌逐出場，無法換人頂替！"}
 	if bench_idx < 0 or bench_idx >= _live_bench.size():
 		return {"ok": false, "subs_left": _subs_left, "msg": "後備球員無效。"}
 
@@ -2574,13 +2687,16 @@ func make_substitution(starter_slot: int, bench_idx: int) -> Dictionary:
 		var agent: Dictionary = _agents[starter_slot] as Dictionary
 		agent["player"] = in_p
 		agent["stamina"] = 100.0
+		agent["yellow_cards"] = 0
+		agent["sent_off"] = false
 		agent["cooldown"] = 0.0
 		var actor: Player3DActor = agent["actor"] as Player3DActor
 		var is_gk: bool = (starter_slot == 0)
+		actor.visible = true
 		actor.configure(Color(0.95, 0.78, 0.12, 1.0) if is_gk else _club_kit_color, Color(0.96, 0.97, 0.99, 1.0), is_gk, String(in_p.get("name", "")), false, false)
 		actor.hide_stat_bar()
 
-	var msg: String = "換人（%d'）：%s 退場，%s 披掛上陣！" % [int(_minute), String(out_p.get("name", "隊員")), String(in_p.get("name", "後備"))]
+	var msg: String = "換人（%d'）：%s 退下火線，%s 入替上陣！" % [int(_minute), String(out_p.get("name", "隊員")), String(in_p.get("name", "後備"))]
 	commentary_posted.emit("換人", msg)
 	return {"ok": true, "subs_left": _subs_left, "msg": msg}
 
@@ -2635,139 +2751,161 @@ func _process(delta: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	_world_time += dt
 
-	# Live Articulated 3D Secretary walking out behind her desk with rich multi-stage gestures!
+	# Live Articulated 3D Secretary: Walk in from left doorway -> Bow -> Sit down at her desk -> Seated Office Routine!
 	if _office_secretary != null and _camera_mode == "office":
+		var chair_pos: Vector3 = Vector3(-1.14, 0.04, 0.41)
 		if _office_sec_walk_progress < 1.0:
-			_office_sec_walk_progress = minf(1.0, _office_sec_walk_progress + dt * 0.62)
+			_office_sec_walk_progress = minf(1.0, _office_sec_walk_progress + dt * 0.65)
 			var p: float = _office_sec_walk_progress
 			var ease_p: float = 1.0 - pow(1.0 - p, 2.2)
-			var stride: float = sin(p * PI * 7.5)
-			var bob: float = absf(sin(p * PI * 7.5)) * 0.048
+			var stride: float = sin(p * PI * 7.0)
+			var bob: float = absf(sin(p * PI * 7.0)) * 0.045
 			_office_secretary.position = Vector3(
-				lerpf(-2.65, -0.34, ease_p),
+				lerpf(-2.55, chair_pos.x, ease_p),
 				0.04 + bob,
-				lerpf(-0.25, 0.42, ease_p)
+				lerpf(-0.52, chair_pos.z, ease_p)
 			)
-			# Walk briskly behind desk, then turn gracefully to greet President across desk
-			var turn_t: float = clampf((p - 0.70) / 0.30, 0.0, 1.0)
+			var turn_t: float = clampf((p - 0.68) / 0.32, 0.0, 1.0)
 			var smooth_turn: float = turn_t * turn_t * (3.0 - 2.0 * turn_t)
-			_office_secretary.rotation_degrees.y = lerpf(78.0, 12.0, smooth_turn)
+			_office_secretary.rotation_degrees.y = lerpf(78.0, 24.0, smooth_turn)
 			var swing_amp: float = 1.0 - smooth_turn * 0.85
 			if _office_sec_l_leg != null:
-				_office_sec_l_leg.rotation.x = stride * 0.50 * swing_amp
+				_office_sec_l_leg.rotation.x = stride * 0.48 * swing_amp
 			if _office_sec_r_leg != null:
-				_office_sec_r_leg.rotation.x = -stride * 0.50 * swing_amp
+				_office_sec_r_leg.rotation.x = -stride * 0.48 * swing_amp
+			if _office_sec_l_shin != null:
+				_office_sec_l_shin.rotation.x = maxf(0.0, -stride) * 0.36 * swing_amp
+			if _office_sec_r_shin != null:
+				_office_sec_r_shin.rotation.x = maxf(0.0, stride) * 0.36 * swing_amp
 			if _office_sec_r_arm != null:
-				_office_sec_r_arm.rotation.x = stride * 0.44 * swing_amp
+				_office_sec_r_arm.rotation.x = stride * 0.40 * swing_amp
 				_office_sec_r_arm.rotation.z = 0.0
 			if _office_sec_l_arm != null:
 				_office_sec_l_arm.rotation.x = -stride * 0.12 * swing_amp
 				_office_sec_l_arm.rotation.z = 0.0
-			_office_sec_body.position.y = 0.72 + bob * 0.45
-			_office_sec_body.rotation.x = 0.06 * swing_amp
-			_office_sec_body.rotation.z = stride * 0.03 * swing_amp
-			_office_sec_head.rotation.y = lerpf(-0.22, 0.0, smooth_turn)
+			_office_sec_body.position.y = 0.72 + bob * 0.40
+			_office_sec_body.rotation.x = 0.05 * swing_amp
+			_office_sec_body.rotation.z = stride * 0.025 * swing_amp
+			_office_sec_head.rotation.y = lerpf(-0.18, 0.12, smooth_turn)
 			_office_sec_head.rotation.x = 0.0
 			_office_sec_head.rotation.z = 0.0
 			if _office_sec_walk_progress >= 1.0:
-				_office_sec_bow_timer = 1.25
-				_office_sec_greet_timer = 1.85
-		else:
+				_office_sec_bow_timer = 0.82
+				_office_sec_sit_progress = 0.0
+		elif _office_sec_bow_timer > 0.0:
+			# Stage 2: Respectful Japanese greeting bow beside her chair before sitting
+			_office_sec_bow_timer = maxf(0.0, _office_sec_bow_timer - dt)
+			var bow_phase: float = sin((_office_sec_bow_timer / 0.82) * PI)
 			_office_secretary.position.y = lerpf(_office_secretary.position.y, 0.04, clampf(dt * 8.0, 0.0, 1.0))
+			_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 28.0, clampf(dt * 6.0, 0.0, 1.0))
 			if _office_sec_l_leg != null:
-				_office_sec_l_leg.rotation.x = lerpf(_office_sec_l_leg.rotation.x, 0.0, clampf(dt * 8.0, 0.0, 1.0))
+				_office_sec_l_leg.rotation.x = lerpf(_office_sec_l_leg.rotation.x, 0.0, clampf(dt * 9.0, 0.0, 1.0))
 			if _office_sec_r_leg != null:
-				_office_sec_r_leg.rotation.x = lerpf(_office_sec_r_leg.rotation.x, 0.0, clampf(dt * 8.0, 0.0, 1.0))
-			if _office_sec_bow_timer > 0.0:
-				# Stage 2: Graceful Japanese Bow (お辞儀)
-				_office_sec_bow_timer = maxf(0.0, _office_sec_bow_timer - dt)
-				var bow_phase: float = sin((_office_sec_bow_timer / 1.25) * PI)
-				_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 12.0, clampf(dt * 6.0, 0.0, 1.0))
-				_office_sec_body.rotation.x = bow_phase * 0.36
-				_office_sec_body.rotation.z = 0.0
-				_office_sec_head.rotation.x = bow_phase * 0.18
-				_office_sec_head.rotation.y = 0.0
-				_office_sec_head.rotation.z = 0.0
-				if _office_sec_r_arm != null:
-					_office_sec_r_arm.rotation.x = -bow_phase * 0.28
-					_office_sec_r_arm.rotation.z = 0.0
-				if _office_sec_l_arm != null:
-					_office_sec_l_arm.rotation.x = -bow_phase * 0.18
-			elif _office_sec_greet_timer > 0.0:
-				# Stage 3: Enthusiastic Welcome Wave + Presenting Schedule Clipboard
-				_office_sec_greet_timer = maxf(0.0, _office_sec_greet_timer - dt)
-				var g_t: float = 1.0 - (_office_sec_greet_timer / 1.85)
-				var g_env: float = sin(g_t * PI)
-				_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, 12.0, clampf(dt * 6.0, 0.0, 1.0))
-				_office_sec_body.position.y = 0.72 + g_env * 0.025
-				_office_sec_body.rotation.x = -0.05 * g_env
-				_office_sec_body.rotation.z = 0.04 * g_env
-				_office_sec_head.rotation.x = -0.04 * g_env
-				_office_sec_head.rotation.y = sin(g_t * PI * 2.0) * 0.08
-				_office_sec_head.rotation.z = -0.10 * g_env
-				if _office_sec_r_arm != null:
-					_office_sec_r_arm.rotation.x = -0.58 * g_env
-					_office_sec_r_arm.rotation.z = (0.78 + sin(_world_time * 12.0) * 0.26) * g_env
-				if _office_sec_l_arm != null:
-					_office_sec_l_arm.rotation.x = -0.32 * g_env
+				_office_sec_r_leg.rotation.x = lerpf(_office_sec_r_leg.rotation.x, 0.0, clampf(dt * 9.0, 0.0, 1.0))
+			if _office_sec_l_shin != null:
+				_office_sec_l_shin.rotation.x = lerpf(_office_sec_l_shin.rotation.x, 0.0, clampf(dt * 9.0, 0.0, 1.0))
+			if _office_sec_r_shin != null:
+				_office_sec_r_shin.rotation.x = lerpf(_office_sec_r_shin.rotation.x, 0.0, clampf(dt * 9.0, 0.0, 1.0))
+			_office_sec_body.rotation.x = bow_phase * 0.34
+			_office_sec_body.rotation.z = 0.0
+			_office_sec_head.rotation.x = bow_phase * 0.16
+			_office_sec_head.rotation.y = 0.14
+			if _office_sec_r_arm != null:
+				_office_sec_r_arm.rotation.x = -bow_phase * 0.25
+				_office_sec_r_arm.rotation.z = 0.0
+			if _office_sec_l_arm != null:
+				_office_sec_l_arm.rotation.x = -bow_phase * 0.18
+		elif _office_sec_sit_progress < 1.0:
+			# Stage 3: Smoothly sitting down onto her leather swivel chair behind her desk!
+			_office_sec_sit_progress = minf(1.0, _office_sec_sit_progress + dt * 1.45)
+			var st: float = _office_sec_sit_progress * _office_sec_sit_progress * (3.0 - 2.0 * _office_sec_sit_progress)
+			_office_secretary.position = Vector3(
+				lerpf(chair_pos.x, chair_pos.x + 0.02, st),
+				lerpf(0.04, -0.20, st),
+				lerpf(chair_pos.z, chair_pos.z + 0.02, st)
+			)
+			_office_secretary.rotation_degrees.y = lerpf(28.0, 24.0, st)
+			if _office_sec_l_leg != null:
+				_office_sec_l_leg.rotation.x = lerpf(0.0, -1.42, st)
+			if _office_sec_r_leg != null:
+				_office_sec_r_leg.rotation.x = lerpf(0.0, -1.42, st)
+			if _office_sec_l_shin != null:
+				_office_sec_l_shin.rotation.x = lerpf(0.0, 1.38, st)
+			if _office_sec_r_shin != null:
+				_office_sec_r_shin.rotation.x = lerpf(0.0, 1.38, st)
+			_office_sec_body.position.y = 0.72
+			_office_sec_body.rotation.x = lerpf(0.0, 0.06, st)
+			if _office_sec_r_arm != null:
+				_office_sec_r_arm.rotation.x = lerpf(0.0, -0.78, st)
+				_office_sec_r_arm.rotation.z = lerpf(0.0, -0.10, st)
+			if _office_sec_l_arm != null:
+				_office_sec_l_arm.rotation.x = lerpf(0.0, -0.64, st)
+		else:
+			# Stage 4: Seated at her desk — typing, reviewing folders & glancing warmly toward President's desk!
+			_office_secretary.position = Vector3(chair_pos.x + 0.02, -0.20, chair_pos.z + 0.02)
+			if _office_sec_l_leg != null:
+				_office_sec_l_leg.rotation.x = -1.42
+			if _office_sec_r_leg != null:
+				_office_sec_r_leg.rotation.x = -1.42
+			if _office_sec_l_shin != null:
+				_office_sec_l_shin.rotation.x = 1.38
+			if _office_sec_r_shin != null:
+				_office_sec_r_shin.rotation.x = 1.38
+			var cyc: float = fmod(_world_time, 14.0)
+			_office_sec_body.position.y = 0.72 + sin(_world_time * 2.1) * 0.010
+			var tgt_yaw: float = 24.0
+			var tgt_body_x: float = 0.05
+			var tgt_body_z: float = 0.0
+			var tgt_head_x: float = 0.04 + sin(_world_time * 1.1) * 0.03
+			var tgt_head_y: float = 0.14 + sin(_world_time * 0.7) * 0.10
+			var tgt_head_z: float = 0.0
+			var tgt_r_ax: float = -0.78 + sin(_world_time * 7.5) * 0.03
+			var tgt_r_az: float = -0.10
+			var tgt_l_ax: float = -0.66 + cos(_world_time * 7.5) * 0.03
+
+			if cyc < 2.6:
+				# (A) Glancing toward President's desk on the right with warm wave & smile
+				var env_a: float = sin((cyc / 2.6) * PI)
+				tgt_yaw = 24.0 + 18.0 * env_a
+				tgt_body_x = 0.02
+				tgt_head_y = 0.28 * env_a
+				tgt_head_z = -0.09 * env_a
+				tgt_r_ax = lerpf(-0.78, -0.52, env_a)
+				tgt_r_az = lerpf(-0.10, 0.56 + sin(_world_time * 10.0) * 0.18, env_a)
+			elif cyc < 6.4:
+				# (B) Typing club reports at keyboard & looking at LCD monitor
+				var env_b: float = sin(((cyc - 2.6) / 3.8) * PI)
+				tgt_yaw = 24.0 - 12.0 * env_b
+				tgt_body_x = 0.09 * env_b + 0.04
+				tgt_head_x = 0.14 * env_b
+				tgt_head_y = -0.20 * env_b
+				tgt_r_ax = -0.82 + sin(_world_time * 13.0) * 0.05 * env_b
+				tgt_l_ax = -0.76 + cos(_world_time * 13.0) * 0.05 * env_b
+			elif cyc < 10.2:
+				# (C) Checking schedule clipboard & nodding
+				var env_c: float = sin(((cyc - 6.4) / 3.8) * PI)
+				tgt_l_ax = -0.84 * env_c - 0.30 * (1.0 - env_c)
+				tgt_head_x = 0.18 * env_c + sin((cyc - 6.4) * 4.5) * 0.06 * env_c
+				tgt_head_y = -0.08 * env_c
 			else:
-				# Stage 4: Lively 4-gesture Office Routine (Wave -> Check Clipboard -> Glance at PC Monitor -> Briefing Nod)
-				var cyc: float = fmod(_world_time, 14.0)
-				_office_sec_body.position.y = 0.72 + sin(_world_time * 2.3) * 0.014
-				var tgt_yaw: float = 12.0
-				var tgt_body_x: float = 0.0
-				var tgt_body_z: float = 0.0
-				var tgt_head_x: float = sin(_world_time * 1.1) * 0.04
-				var tgt_head_y: float = sin(_world_time * 0.75) * 0.14
-				var tgt_head_z: float = 0.0
-				var tgt_r_ax: float = sin(_world_time * 1.5) * 0.04
-				var tgt_r_az: float = 0.0
-				var tgt_l_ax: float = 0.0
+				# (D) Looking back across toward President waiting for orders
+				var env_d: float = sin(((cyc - 10.2) / 3.8) * PI)
+				tgt_yaw = 24.0 + 14.0 * env_d
+				tgt_head_y = 0.24 * env_d
+				tgt_head_x = sin((cyc - 10.2) * 3.8) * 0.07 * env_d
 
-				if cyc < 2.4:
-					# (A) Cheerful Wave + Warm Head Tilt
-					var env_a: float = sin((cyc / 2.4) * PI)
-					tgt_head_z = -0.10 * env_a
-					tgt_body_z = 0.03 * env_a
-					tgt_r_ax = -0.48 * env_a
-					tgt_r_az = (0.68 + sin(_world_time * 11.0) * 0.24) * env_a
-				elif cyc < 5.6:
-					# (B) Inspecting Schedule Clipboard + Double Affirming Nod
-					var env_b: float = sin(((cyc - 2.4) / 3.2) * PI)
-					tgt_l_ax = -0.42 * env_b
-					tgt_r_ax = -0.26 * env_b
-					tgt_r_az = -0.18 * env_b
-					tgt_head_x = 0.24 * env_b + sin((cyc - 2.4) * 5.2) * 0.08 * env_b
-					tgt_head_y = -0.16 * env_b
-				elif cyc < 9.0:
-					# (C) Turning to check PC Monitor on desk & leaning slightly
-					var env_c: float = sin(((cyc - 5.6) / 3.4) * PI)
-					tgt_yaw = 12.0 - 28.0 * env_c
-					tgt_body_x = 0.10 * env_c
-					tgt_head_y = 0.22 * env_c
-					tgt_head_x = 0.10 * env_c
-					tgt_r_ax = -0.34 * env_c
-				elif cyc < 11.6:
-					# (D) Expressive Briefing Gesture ("社長，請下指示！")
-					var env_d: float = sin(((cyc - 9.0) / 2.6) * PI)
-					tgt_body_x = -0.04 * env_d
-					tgt_head_x = sin((cyc - 9.0) * 4.5) * 0.10 * env_d
-					tgt_r_ax = -0.44 * env_d
-					tgt_r_az = 0.24 * env_d
-					tgt_l_ax = -0.24 * env_d
-
-				var blend: float = clampf(dt * 6.0, 0.0, 1.0)
-				_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, tgt_yaw, blend)
-				_office_sec_body.rotation.x = lerpf(_office_sec_body.rotation.x, tgt_body_x, blend)
-				_office_sec_body.rotation.z = lerpf(_office_sec_body.rotation.z, tgt_body_z, blend)
-				_office_sec_head.rotation.x = lerpf(_office_sec_head.rotation.x, tgt_head_x, blend)
-				_office_sec_head.rotation.y = lerpf(_office_sec_head.rotation.y, tgt_head_y, blend)
-				_office_sec_head.rotation.z = lerpf(_office_sec_head.rotation.z, tgt_head_z, blend)
-				if _office_sec_r_arm != null:
-					_office_sec_r_arm.rotation.x = lerpf(_office_sec_r_arm.rotation.x, tgt_r_ax, blend)
-					_office_sec_r_arm.rotation.z = lerpf(_office_sec_r_arm.rotation.z, tgt_r_az, blend)
-				if _office_sec_l_arm != null:
-					_office_sec_l_arm.rotation.x = lerpf(_office_sec_l_arm.rotation.x, tgt_l_ax, blend)
+			var blend: float = clampf(dt * 6.0, 0.0, 1.0)
+			_office_secretary.rotation_degrees.y = lerpf(_office_secretary.rotation_degrees.y, tgt_yaw, blend)
+			_office_sec_body.rotation.x = lerpf(_office_sec_body.rotation.x, tgt_body_x, blend)
+			_office_sec_body.rotation.z = lerpf(_office_sec_body.rotation.z, tgt_body_z, blend)
+			_office_sec_head.rotation.x = lerpf(_office_sec_head.rotation.x, tgt_head_x, blend)
+			_office_sec_head.rotation.y = lerpf(_office_sec_head.rotation.y, tgt_head_y, blend)
+			_office_sec_head.rotation.z = lerpf(_office_sec_head.rotation.z, tgt_head_z, blend)
+			if _office_sec_r_arm != null:
+				_office_sec_r_arm.rotation.x = lerpf(_office_sec_r_arm.rotation.x, tgt_r_ax, blend)
+				_office_sec_r_arm.rotation.z = lerpf(_office_sec_r_arm.rotation.z, tgt_r_az, blend)
+			if _office_sec_l_arm != null:
+				_office_sec_l_arm.rotation.x = lerpf(_office_sec_l_arm.rotation.x, tgt_l_ax, blend)
 
 	# Ambient sky clouds & waving club flags
 	for i in range(_clouds.size()):
@@ -2837,30 +2975,118 @@ func _reset_kickoff(kickoff_team: int) -> void:
 	_emit_carrier_if_changed(true)
 
 
+func _drain_match_stamina(min_delta: float) -> void:
+	if min_delta <= 0.0:
+		return
+	var ment_mult: float = 1.18 if _mentality == "attack" else (0.94 if _mentality == "defend" else 1.0)
+	for i in range(_agents.size()):
+		var a: Dictionary = _agents[i] as Dictionary
+		if bool(a.get("sent_off", false)):
+			continue
+		var slot: int = int(a.get("slot", 0))
+		if slot == 0:
+			continue
+		var p_dict: Dictionary = a.get("player", {}) as Dictionary
+		var sta_stat: float = 55.0
+		var stats_v: Variant = p_dict.get("stats", [])
+		if stats_v is Array and (stats_v as Array).size() >= 3:
+			sta_stat = clampf(float((stats_v as Array)[2]), 20.0, 99.0)
+		var team: int = int(a.get("team", 0))
+		var t_mult: float = ment_mult if team == 0 else 1.0
+		var red_burden: float = 1.0 + float(_my_reds if team == 0 else _opp_reds) * 0.14
+		var drain_per_min: float = (0.76 - (sta_stat - 50.0) * 0.0055) * t_mult * red_burden
+		if i == _ball_owner_idx or i == _active_marker_idx:
+			drain_per_min *= 1.25
+		a["stamina"] = clampf(float(a.get("stamina", 100.0)) - min_delta * maxf(0.28, drain_per_min), 12.0, 100.0)
+
+
+func _issue_card_to_agent(idx: int, straight_red: bool = false) -> void:
+	if idx < 0 or idx >= _agents.size():
+		return
+	var a: Dictionary = _agents[idx] as Dictionary
+	if bool(a.get("sent_off", false)) or int(a.get("slot", 0)) == 0:
+		return
+	var team: int = int(a.get("team", 0))
+	# 單隊最多只逐離 2 名球員，避免場上太少人卡死
+	if (team == 0 and _my_reds >= 2) or (team == 1 and _opp_reds >= 2):
+		if straight_red or int(a.get("yellow_cards", 0)) >= 1:
+			return
+	var p_dict: Dictionary = a.get("player", {}) as Dictionary
+	var p_name: String = String(p_dict.get("name", "隊員"))
+	var team_lbl: String = _club_name if team == 0 else _opp_name
+	var min_i: int = clampi(int(floorf(_minute)), 1, 90)
+	var cur_y: int = int(a.get("yellow_cards", 0))
+
+	if straight_red or cur_y >= 1:
+		a["yellow_cards"] = cur_y + (0 if straight_red else 1)
+		a["sent_off"] = true
+		if team == 0:
+			_my_reds += 1
+			if not straight_red:
+				_my_yellows += 1
+		else:
+			_opp_reds += 1
+			if not straight_red:
+				_opp_yellows += 1
+		var actor: Player3DActor = a.get("actor", null) as Player3DActor
+		if actor != null:
+			actor.visible = false
+		var reason: String = "惡意攔截直接領紅牌被逐！" if straight_red else "兩黃一紅被罰離場！"
+		_card_events.append("%d' [紅牌] %s (%s)" % [min_i, p_name, team_lbl])
+		sfx_requested.emit("whistle")
+		commentary_posted.emit("紅牌", "【紅牌被逐 %d'】%s 嘅 %s %s %s 需要少打一人應戰！" % [min_i, team_lbl, p_name, reason, team_lbl])
+		highlight_state_changed.emit(true, "紅牌被逐", "%d' %s %s 離場（少打一人）" % [min_i, team_lbl, p_name])
+	else:
+		a["yellow_cards"] = 1
+		if team == 0:
+			_my_yellows += 1
+		else:
+			_opp_yellows += 1
+		_card_events.append("%d' [黃牌] %s (%s)" % [min_i, p_name, team_lbl])
+		sfx_requested.emit("whistle")
+		commentary_posted.emit("黃牌", "【黃牌警告 %d'】球證鳴笛！%s 嘅 %s 攔截過猛領取黃牌，之後防守要小心動作！" % [min_i, team_lbl, p_name])
+	_emit_match_hud_snapshot()
+
+
+func _maybe_trigger_foul_card(def_team: int, chance: float) -> void:
+	if _rng.randf() > chance:
+		return
+	var idx: int = _pick_role_agent(def_team, ["DF", "MF"])
+	if idx < 0 or idx >= _agents.size():
+		return
+	var a: Dictionary = _agents[idx] as Dictionary
+	var low_sta_boost: float = 0.08 if float(a.get("stamina", 100.0)) < 40.0 else 0.0
+	var straight_red: bool = _rng.randf() < (0.05 + low_sta_boost * 0.5)
+	_issue_card_to_agent(idx, straight_red)
+
+
 func _step_match(raw_dt: float, fast_skip: bool) -> void:
 	if _finished or not _running:
 		return
 
 	if fast_skip:
-		# 快速跳至完場：逐一即時結算餘下精彩鏡頭，保留完整陣容能力、戰術與覺醒絕招影響
+		# 快速跳至完場：逐一即時結算餘下精彩鏡頭，保留完整陣容能力、體力消耗、紅黃牌與絕招影響
 		if _hl_mode == "highlight" and not _hl_cur.is_empty():
 			_resolve_highlight_instant(_hl_cur)
 			_hl_cur.clear()
 			_hl_mode = "fast_forward"
 		while _hl_index < _hl_schedule.size():
 			var next_m: float = _hl_schedule[_hl_index]
+			_drain_match_stamina(maxf(0.0, next_m - _minute))
 			if not _halftime_done and next_m >= 45.0:
 				_halftime_done = true
 				_minute = 45.0
 				_last_emitted_min = 45
-				clock_changed.emit(45, "後半")
+				clock_changed.emit(45, "下半場")
 			_minute = next_m
 			_last_emitted_min = int(_minute)
 			_hl_index += 1
+			_maybe_trigger_foul_card(_rng.randi_range(0, 1), 0.14)
 			var hl: Dictionary = _build_highlight_event()
 			_resolve_highlight_instant(hl)
 		if not _halftime_done:
 			_halftime_done = true
+		_drain_match_stamina(maxf(0.0, 90.0 - _minute))
 		_minute = 90.0
 		_finish_match()
 		return
@@ -2872,19 +3098,27 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 		_phase_pause = maxf(0.0, _phase_pause - raw_dt)
 		return
 
-	# 模式 1：快進比賽進程，直到下一個精彩鏡頭時間點！
+	# 模式 1：全場直擊（實時傳控拉鋸）或 精彩精華（快進過渡），直至下一個攻防焦點！
 	if _hl_mode == "fast_forward":
-		var ff_rate: float = 16.0 if _speed == 1 else (26.0 if _speed == 2 else 42.0)
-		_minute += raw_dt * ff_rate
+		var is_full: bool = (_match_view_mode == "full")
+		var ff_rate: float = (1.65 if _speed == 1 else (2.85 if _speed == 2 else 4.65)) if is_full else (16.0 if _speed == 1 else (26.0 if _speed == 2 else 42.0))
+		var min_step: float = raw_dt * ff_rate
+		_minute += min_step
+		_drain_match_stamina(min_step)
 
 		if not _halftime_done and _minute >= 45.0:
 			_halftime_done = true
 			_minute = 45.0
 			_last_emitted_min = 45
-			clock_changed.emit(45, "後半")
+			# 半場稍作回復體力 (+9)
+			for ag_v: Variant in _agents:
+				var ag: Dictionary = ag_v as Dictionary
+				if not bool(ag.get("sent_off", false)):
+					ag["stamina"] = minf(100.0, float(ag.get("stamina", 80.0)) + 9.0)
+			clock_changed.emit(45, "下半場")
 			highlight_state_changed.emit(false, "半場休息", "上半場 %s %d - %d %s" % [_club_name, _my_goals, _opp_goals, _opp_name])
 			sfx_requested.emit("whistle")
-			commentary_posted.emit("半場", "上半場結束！目前比數 %s %d - %d %s，下半場即將開始！" % [_club_name, _my_goals, _opp_goals, _opp_name])
+			commentary_posted.emit("半場", "上半場完！比數 %s %d - %d %s，下半場即將開波！" % [_club_name, _my_goals, _opp_goals, _opp_name])
 			_reset_kickoff(1)
 			_phase_pause = 0.85
 			return
@@ -2894,7 +3128,8 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 			_hl_index += 1
 			var min_i: int = int(floorf(_minute))
 			_last_emitted_min = min_i
-			clock_changed.emit(min_i, "前半" if min_i <= 45 else "後半")
+			clock_changed.emit(min_i, "上半場" if min_i <= 45 else "下半場")
+			_maybe_trigger_foul_card(_rng.randi_range(0, 1), 0.16)
 			_start_next_highlight()
 			return
 
@@ -2906,10 +3141,12 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 		var cur_min_int: int = int(floorf(_minute))
 		if cur_min_int != _last_emitted_min:
 			_last_emitted_min = cur_min_int
-			clock_changed.emit(cur_min_int, "前半" if cur_min_int <= 45 else "後半")
+			clock_changed.emit(cur_min_int, "上半場" if cur_min_int <= 45 else "下半場")
 
-		# 快進期間球員於場上自然拉鋸慢跑，呈現電視轉播快轉臨場感
-		_step_fast_forward_ambient(dt)
+		if is_full:
+			_step_full_match_open_play(dt)
+		else:
+			_step_fast_forward_ambient(dt)
 		return
 
 	# 模式 2：精彩鏡頭演出後短暫收尾（慶祝 / 撲救定格）
@@ -2923,11 +3160,123 @@ func _step_match(raw_dt: float, fast_skip: bool) -> void:
 			_hl_rebound_pending = false
 			_reset_kickoff(1 - int(_ball_last_team))
 			_phase_pause = 0.12
-			highlight_state_changed.emit(false, "", "快進比賽進程… 等待下一個精彩鏡頭")
+			highlight_state_changed.emit(false, "", "全場直擊・實時比賽進行中" if _match_view_mode == "full" else "精彩精華・中場推進中…")
 		return
 
 	# 模式 3：3D 精彩鏡頭 3 階段立體演繹 (Setup -> Buildup/Pass -> Shot/Rebound)
+	_drain_match_stamina(raw_dt * 0.42)
 	_step_active_highlight(dt)
+
+
+func _step_full_match_open_play(dt: float) -> void:
+	# 全場直擊實時傳控拉鋸：真實控球、隊友接應傳波、對手迫搶對位、偶發犯規紅黃牌！
+	if _ball_owner_idx < 0 or _ball_owner_idx >= _agents.size() or bool((_agents[_ball_owner_idx] as Dictionary).get("sent_off", false)):
+		_ball_owner_idx = _pick_role_agent(_ball_last_team, ["MF", "FW"])
+		_ball_last_toucher_idx = _ball_owner_idx
+		_emit_carrier_if_changed(true)
+
+	_full_play_pass_cd -= dt
+	_full_play_foul_cd -= dt
+	var owner: Dictionary = _agents[_ball_owner_idx] as Dictionary
+	var own_team: int = int(owner.get("team", 0))
+	var dir: float = 1.0 if own_team == 0 else -1.0
+
+	if _full_play_pass_cd <= 0.0:
+		_full_play_pass_cd = _rng.randf_range(0.95, 1.85)
+		# 32% 機會被對手積極壓迫斷波反搶，68% 順暢短傳轉邊！
+		var sta_owner: float = float(owner.get("stamina", 80.0))
+		var steal_prob: float = 0.28 + (0.14 if sta_owner < 38.0 else 0.0)
+		if _rng.randf() < steal_prob:
+			var opp_t: int = 1 - own_team
+			var stealer: int = _pick_role_agent(opp_t, ["MF", "DF"])
+			if _full_play_foul_cd <= 0.0 and _rng.randf() < 0.14:
+				_full_play_foul_cd = 12.0
+				_issue_card_to_agent(stealer, false)
+			else:
+				_ball_owner_idx = stealer
+				_ball_last_team = opp_t
+				_ball_last_toucher_idx = stealer
+				_kick_spark_timer = 0.14
+				sfx_requested.emit("kick")
+				_emit_carrier_if_changed(true)
+		else:
+			var next_mate: int = _pick_role_agent(own_team, ["MF", "FW", "DF"], [_ball_owner_idx])
+			_ball_owner_idx = next_mate
+			_ball_last_toucher_idx = next_mate
+			_kick_spark_timer = 0.12
+			sfx_requested.emit("kick")
+			_emit_carrier_if_changed(true)
+
+	var c_agent: Dictionary = _agents[_ball_owner_idx] as Dictionary
+	var c_pos: Vector3 = c_agent["pos"] as Vector3
+	var c_bp: Vector3 = c_agent["base_pos"] as Vector3
+	var c_sta: float = float(c_agent.get("stamina", 85.0))
+	var c_spd_mul: float = lerpf(0.76, 1.04, clampf(c_sta / 100.0, 0.0, 1.0))
+	var drift_t: Vector3 = Vector3(
+		clampf(c_bp.x + dir * (2.6 + sin(_world_time * 1.4) * 3.2), -12.5, 12.5),
+		0.0,
+		clampf(c_bp.z + cos(_world_time * 1.1) * 2.8, -PLAY_Z_LIMIT + 1.0, PLAY_Z_LIMIT - 1.0)
+	)
+	var cd: Vector3 = drift_t - c_pos
+	cd.y = 0.0
+	var cvel: Vector3 = cd.normalized() * minf(cd.length() * 2.4, 4.6 * c_spd_mul) if cd.length() > 0.15 else Vector3.ZERO
+	c_agent["pos"] = c_pos + cvel * dt
+	c_agent["vel"] = cvel
+	c_pos = c_agent["pos"] as Vector3
+
+	var desired_ball: Vector3 = Vector3(c_pos.x + dir * 0.48, 0.26, c_pos.z)
+	var ball_diff: Vector3 = desired_ball - _ball_pos
+	_ball_pos = _ball_pos.lerp(desired_ball, clampf(dt * 7.5, 0.0, 1.0))
+	_ball_vel = ball_diff * 4.2
+
+	# 搵出最接近控球者嘅對位防守球員上前壓迫！
+	var opp_team: int = 1 - int(c_agent.get("team", 0))
+	var opp_base: int = 0 if opp_team == 0 else 11
+	var best_m: int = -1
+	var best_md: float = 999.0
+	for s: int in range(1, 11):
+		var oi: int = opp_base + s
+		if oi >= _agents.size():
+			continue
+		var oa: Dictionary = _agents[oi] as Dictionary
+		if bool(oa.get("sent_off", false)):
+			continue
+		var op: Vector3 = oa["pos"] as Vector3
+		var od: float = Vector2(op.x - c_pos.x, op.z - c_pos.z).length()
+		if od < best_md:
+			best_md = od
+			best_m = oi
+
+	for i in range(_agents.size()):
+		if i == _ball_owner_idx:
+			continue
+		var a: Dictionary = _agents[i] as Dictionary
+		if bool(a.get("sent_off", false)):
+			a["vel"] = Vector3.ZERO
+			continue
+		var bp: Vector3 = a["base_pos"] as Vector3
+		var pos: Vector3 = a["pos"] as Vector3
+		var sta: float = float(a.get("stamina", 85.0))
+		var spd_mul: float = lerpf(0.75, 1.02, clampf(sta / 100.0, 0.0, 1.0))
+		var target: Vector3 = bp
+		if i == best_m:
+			target = Vector3(
+				clampf(c_pos.x + dir * 1.45, -14.2, 14.2),
+				0.0,
+				clampf(c_pos.z, -PLAY_Z_LIMIT + 0.8, PLAY_Z_LIMIT - 0.8)
+			)
+		elif int(a["slot"]) != 0:
+			target = Vector3(
+				clampf(bp.x + _ball_pos.x * 0.36, -13.8, 13.8),
+				0.0,
+				clampf(bp.z + _ball_pos.z * 0.25, -PLAY_Z_LIMIT + 0.8, PLAY_Z_LIMIT - 0.8)
+			)
+		var diff: Vector3 = target - pos
+		diff.y = 0.0
+		var max_v: float = (5.4 if i == best_m else 4.4) * spd_mul
+		var vel: Vector3 = diff.normalized() * minf(diff.length() * 2.8, max_v) if diff.length() > 0.12 else Vector3.ZERO
+		a["pos"] = pos + vel * dt
+		a["vel"] = vel
 
 
 func _step_fast_forward_ambient(dt: float) -> void:
@@ -2938,6 +3287,9 @@ func _step_fast_forward_ambient(dt: float) -> void:
 	_ball_vel = Vector3(cos(_world_time * 2.1) * 5.0, 0.0, -sin(_world_time * 1.5) * 3.5)
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
+		if bool(a.get("sent_off", false)):
+			a["vel"] = Vector3.ZERO
+			continue
 		var bp: Vector3 = a["base_pos"] as Vector3
 		var pos: Vector3 = a["pos"] as Vector3
 		var target: Vector3 = bp
@@ -2957,7 +3309,7 @@ func _step_fast_forward_ambient(dt: float) -> void:
 
 
 func _find_matching_awakened_skill(p_dict: Dictionary, pattern_id: String, defensive_only: bool = false) -> Dictionary:
-	# 嚴格檢查：只有已經達標並覺醒絕招嘅球員先可以發動光プレイ！前期低能力球員絕唔會亂出光技！
+	# 嚴格檢查：只有已經達標並覺醒絕招嘅球員先可以發動必殺絕技！前期低能力球員絕唔會亂出！
 	var skills: Array[Dictionary] = GameState.get_player_awakened_skills(p_dict)
 	if skills.is_empty():
 		return {}
@@ -2966,31 +3318,48 @@ func _find_matching_awakened_skill(p_dict: Dictionary, pattern_id: String, defen
 			if bool(sdef.get("is_defensive", false)):
 				return sdef
 		return {}
-	# 優先配對符合當前進攻套路嘅絕招
 	for sdef: Dictionary in skills:
 		if bool(sdef.get("is_defensive", false)):
 			continue
 		var atk_types: Array = sdef.get("attack_types", []) as Array
 		if atk_types.has(pattern_id):
 			return sdef
-	# 次選：球王降臨或任何已覺醒進攻絕招
 	for sdef: Dictionary in skills:
 		if not bool(sdef.get("is_defensive", false)):
 			return sdef
 	return {}
 
 
+func _get_team_avg_stamina(team: int) -> float:
+	var base_i: int = 0 if team == 0 else 11
+	var sum_s: float = 0.0
+	var cnt: int = 0
+	for s: int in range(1, 11):
+		var idx: int = base_i + s
+		if idx >= _agents.size():
+			continue
+		var a: Dictionary = _agents[idx] as Dictionary
+		if bool(a.get("sent_off", false)):
+			continue
+		sum_s += float(a.get("stamina", 85.0))
+		cnt += 1
+	return sum_s / float(maxi(1, cnt))
+
+
 func _pick_highlight_team() -> int:
 	var my_p: float = float(_state_ref.get_team_power()) if _state_ref != null else 55.0
-	var my_w: float = my_p + (_my_avg_chem - 45.0) * 0.22
-	var opp_w: float = _opp_power
+	var my_sta_mod: float = (_get_team_avg_stamina(0) - 70.0) * 0.14
+	var opp_sta_mod: float = (_get_team_avg_stamina(1) - 70.0) * 0.14
+	# 紅牌少打一人對全隊戰力造成實質重創 (-11.5 分 / 張)！
+	var my_w: float = my_p + (_my_avg_chem - 45.0) * 0.22 + my_sta_mod - float(_my_reds) * 11.5
+	var opp_w: float = _opp_power + opp_sta_mod - float(_opp_reds) * 11.5
 	if _mentality == "attack":
 		my_w += 7.5
 		opp_w += 3.0
 	elif _mentality == "defend":
 		my_w -= 4.0
 		opp_w -= 6.0
-	var home_prob: float = clampf(0.50 + (my_w - opp_w) * 0.012, 0.26, 0.78)
+	var home_prob: float = clampf(0.50 + (my_w - opp_w) * 0.012, 0.22, 0.82)
 	return 0 if _rng.randf() < home_prob else 1
 
 
@@ -3003,7 +3372,6 @@ func _pick_unique_pattern() -> Dictionary:
 		var pid: String = String(pd["id"])
 		if _hl_used_patterns.has(pid):
 			continue
-		# 每場最多只出現 1 次直接罰球或十二碼，避免罰球泛濫！
 		if _hl_set_piece_used and (pid == "free_kick_curve" or pid == "penalty_kick"):
 			continue
 		var w: int = int(pd.get("weight", 6))
@@ -3042,6 +3410,8 @@ func _pick_role_agent(team: int, preferred_roles: Array, exclude_list: Array = [
 		if exclude_list.has(idx) or idx >= _agents.size():
 			continue
 		var a: Dictionary = _agents[idx] as Dictionary
+		if bool(a.get("sent_off", false)):
+			continue
 		var r: String = String(a.get("role", "MF"))
 		if preferred_roles.has(r):
 			cands.append(idx)
@@ -3050,7 +3420,9 @@ func _pick_role_agent(team: int, preferred_roles: Array, exclude_list: Array = [
 	for s: int in range(1, 11):
 		var idx: int = base_i + s
 		if not exclude_list.has(idx) and idx < _agents.size():
-			return idx
+			var a: Dictionary = _agents[idx] as Dictionary
+			if not bool(a.get("sent_off", false)):
+				return idx
 	return clampi(base_i + 8, base_i + 1, base_i + 10)
 
 
@@ -4206,7 +4578,7 @@ func _finish_match() -> void:
 	_hl_mode = "fast_forward"
 	_ball_sparks.emitting = false
 	if _world_env != null:
-		_world_env.tonemap_exposure = 1.0
+		_world_env.tonemap_exposure = 1.04
 
 	clock_changed.emit(90, "完場")
 	highlight_state_changed.emit(false, "全場完場", "%s %d - %d %s" % [_club_name, _my_goals, _opp_goals, _opp_name])
@@ -4223,14 +4595,82 @@ func _finish_match() -> void:
 		"starters_used": _starters_used_list.duplicate(),
 		"patterns_used": _hl_used_patterns.duplicate(),
 		"hikari_count": _hl_hikari_count,
+		"my_yellows": _my_yellows,
+		"my_reds": _my_reds,
+		"opp_yellows": _opp_yellows,
+		"opp_reds": _opp_reds,
+		"card_events": _card_events.duplicate(),
 	}
 	match_finished.emit(summary)
 
 
+func _build_agent_hud_dict(idx: int) -> Dictionary:
+	if idx < 0 or idx >= _agents.size():
+		return {}
+	var a: Dictionary = _agents[idx] as Dictionary
+	if bool(a.get("sent_off", false)):
+		return {}
+	var p: Dictionary = a.get("player", {}) as Dictionary
+	var slot: int = int(a.get("slot", 0))
+	return {
+		"name": String(p.get("name", "隊員")),
+		"pos": String(p.get("pos", a.get("role", "MF"))),
+		"num": int(p.get("num", slot + 1)),
+		"is_mine": int(a.get("team", 0)) == 0,
+		"stamina": clampf(float(a.get("stamina", 100.0)), 0.0, 100.0),
+		"yellows": int(a.get("yellow_cards", 0)),
+		"red": bool(a.get("sent_off", false)),
+		"player": p,
+	}
+
+
+func _emit_match_hud_snapshot() -> void:
+	var c_idx: int = _ball_owner_idx if (_ball_owner_idx >= 0 and _ball_owner_idx < _agents.size()) else _ball_last_toucher_idx
+	var c_info: Dictionary = _build_agent_hud_dict(c_idx)
+	var m_info: Dictionary = _build_agent_hud_dict(_active_marker_idx)
+	match_hud_updated.emit(c_info, m_info, get_card_summary())
+
+
 func _sync_match_visuals(dt: float) -> void:
+	# 1. 精準鎖定「控球球員 (Carrier)」＋ 唯一最貼身「對位防守球員 (Active Marker)」！
+	var carrier_idx: int = _ball_owner_idx if (_ball_owner_idx >= 0 and _ball_owner_idx < _agents.size()) else _ball_last_toucher_idx
+	if carrier_idx >= 0 and carrier_idx < _agents.size() and bool((_agents[carrier_idx] as Dictionary).get("sent_off", false)):
+		carrier_idx = -1
+	var carrier_team: int = int((_agents[carrier_idx] as Dictionary).get("team", _ball_last_team)) if carrier_idx >= 0 else _ball_last_team
+	var def_team: int = 1 - carrier_team
+	var ref_pos: Vector3 = (_agents[carrier_idx] as Dictionary)["pos"] as Vector3 if carrier_idx >= 0 else _ball_pos
+
+	var best_marker: int = -1
+	var best_dist: float = 12.5
+	var def_base: int = 0 if def_team == 0 else 11
+	for s: int in range(1, 11):
+		var oi: int = def_base + s
+		if oi >= _agents.size():
+			continue
+		var oa: Dictionary = _agents[oi] as Dictionary
+		if bool(oa.get("sent_off", false)):
+			continue
+		var op: Vector3 = oa["pos"] as Vector3
+		var d: float = Vector2(op.x - ref_pos.x, op.z - ref_pos.z).length()
+		if d < best_dist:
+			best_dist = d
+			best_marker = oi
+	_active_marker_idx = best_marker
+
+	# 平滑過濾電視轉播運鏡前置量（令長傳、轉邊、突破跟拍自然有慣性！）
+	var tgt_lead_x: float = clampf(_ball_vel.x * 0.28, -3.2, 3.2)
+	var tgt_lead_z: float = clampf(_ball_vel.z * 0.22, -1.8, 1.8)
+	_cam_lead_x = lerpf(_cam_lead_x, tgt_lead_x, clampf(dt * 3.0, 0.0, 1.0))
+	_cam_lead_z = lerpf(_cam_lead_z, tgt_lead_z, clampf(dt * 3.0, 0.0, 1.0))
+
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
 		var actor: Player3DActor = a["actor"] as Player3DActor
+		var sent_off: bool = bool(a.get("sent_off", false))
+		if sent_off:
+			actor.set_match_hud("", false, 0.0, int(a.get("yellow_cards", 0)), true)
+			continue
+
 		var pos: Vector3 = a["pos"] as Vector3
 		var vel: Vector3 = a["vel"] as Vector3
 		actor.position = Vector3(pos.x, 0.0, pos.z)
@@ -4247,14 +4687,20 @@ func _sync_match_visuals(dt: float) -> void:
 
 		actor.animate_move(dt, clampf(speed / 6.5, 0.0, 1.35))
 
-		# Original photo-4.jpg black-box overhead nameplates on ball carrier & nearby challengers!
-		var d_ball: float = Vector2(pos.x - _ball_pos.x, pos.z - _ball_pos.z).length()
-		var show_tag: bool = (i == _ball_owner_idx) or (d_ball < 6.8)
+		# ★ 只喺「拎波球員」同「對位防守球員」頭頂顯示名牌＋體力條＋紅黃牌，全場乾淨闊落！
+		var show_tag: bool = (i == carrier_idx) or (i == _active_marker_idx)
 		var p_dict: Dictionary = a["player"] as Dictionary
 		var p_name: String = String(p_dict.get("name", ""))
 		if p_name.length() > 4:
 			p_name = p_name.substr(0, 4)
-		actor.set_label_text(p_name, show_tag)
+		var sta_ratio: float = clampf(float(a.get("stamina", 100.0)) / 100.0, 0.0, 1.0)
+		var yellows: int = int(a.get("yellow_cards", 0))
+		actor.set_match_hud(p_name, show_tag, sta_ratio, yellows, false)
+
+	_hud_emit_cd -= dt
+	if _hud_emit_cd <= 0.0:
+		_hud_emit_cd = 0.20
+		_emit_match_hud_snapshot()
 
 	_ball_node.position = _ball_pos
 	var b_speed: float = Vector2(_ball_vel.x, _ball_vel.z).length()
@@ -4272,7 +4718,7 @@ func _sync_match_visuals(dt: float) -> void:
 	else:
 		_ball_sparks.emitting = false
 
-	if _ball_owner_idx >= 0 and _ball_owner_idx < _agents.size():
+	if _ball_owner_idx >= 0 and _ball_owner_idx < _agents.size() and not bool((_agents[_ball_owner_idx] as Dictionary).get("sent_off", false)):
 		var cpos: Vector3 = (_agents[_ball_owner_idx] as Dictionary)["pos"] as Vector3
 		_carrier_ring.position = Vector3(cpos.x, 0.05, cpos.z)
 		_carrier_ring.visible = true
@@ -4283,10 +4729,10 @@ func _sync_match_visuals(dt: float) -> void:
 		_hikari_timer = maxf(0.0, _hikari_timer - dt)
 		_hikari_orbit_phase += dt * 1.65
 		if _world_env != null:
-			var target_exp: float = 0.56 if _hikari_timer > 0.45 else 1.0
+			var target_exp: float = 0.56 if _hikari_timer > 0.45 else 1.04
 			_world_env.tonemap_exposure = lerpf(_world_env.tonemap_exposure, target_exp, clampf(dt * 5.0, 0.0, 1.0))
-	elif _world_env != null and absf(_world_env.tonemap_exposure - 1.0) > 0.01:
-		_world_env.tonemap_exposure = lerpf(_world_env.tonemap_exposure, 1.0, clampf(dt * 4.5, 0.0, 1.0))
+	elif _world_env != null and absf(_world_env.tonemap_exposure - 1.04) > 0.01:
+		_world_env.tonemap_exposure = lerpf(_world_env.tonemap_exposure, 1.04, clampf(dt * 4.5, 0.0, 1.0))
 
 	if _goal_zoom_timer > 0.0:
 		_goal_zoom_timer = maxf(0.0, _goal_zoom_timer - dt)
@@ -4313,49 +4759,55 @@ func _compute_camera_target() -> Array:
 		desired_pos = Vector3(sway_p, 2.8, 9.8)
 		desired_look = Vector3(0.0, 3.4, -5.0)
 	elif _camera_mode == "match":
-		lerp_spd = 6.2
+		lerp_spd = 4.2
 		if _hikari_timer > 0.25:
-			# 必殺技光プレイ：超低角貼身特寫環繞發光主角！
-			lerp_spd = 7.8
-			desired_fov = 34.0
-			var ox: float = sin(_hikari_orbit_phase) * 1.8
-			var oz: float = cos(_hikari_orbit_phase) * 0.9
+			# 必殺絕技：場邊低角流暢環繞特寫！
+			lerp_spd = 6.2
+			desired_fov = 37.0
+			var ox: float = sin(_hikari_orbit_phase) * 2.2
+			var oz: float = cos(_hikari_orbit_phase) * 1.1
 			desired_pos = Vector3(
-				clampf(_hikari_focus_pos.x + 1.8 + ox, -14.8, 14.8),
-				1.95,
-				clampf(_hikari_focus_pos.z + 3.9 + oz, 1.0, 13.5)
+				clampf(_hikari_focus_pos.x + 1.6 + ox, -14.8, 14.8),
+				2.35,
+				clampf(_hikari_focus_pos.z + 5.2 + oz, 2.0, 14.2)
 			)
 			desired_look = Vector3(_hikari_focus_pos.x, 1.18, _hikari_focus_pos.z)
 		elif _goal_zoom_timer > 0.0:
-			# 入波慶祝：超低角度近距離推進聚焦入球功臣＋背景熱血看台！
-			lerp_spd = 6.4
-			desired_fov = 35.0
-			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 2.0) * 1.9
+			# 入波慶祝：真實場邊推軌慶祝鏡頭！
+			lerp_spd = 5.0
+			desired_fov = 38.0
+			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 1.8) * 2.4
 			desired_pos = Vector3(
-				clampf(_goal_focus_pos.x * 0.92 + sweep_x, -14.2, 14.2),
-				2.15,
-				clampf(_goal_focus_pos.z + 4.8, 1.5, 13.8)
+				clampf(_goal_focus_pos.x * 0.88 + sweep_x, -14.0, 14.0),
+				2.55,
+				clampf(_goal_focus_pos.z + 6.2, 2.5, 14.5)
 			)
 			desired_look = Vector3(_goal_focus_pos.x, 1.22, _goal_focus_pos.z)
 		elif _hl_mode == "fast_forward":
-			# 快進過渡期間保持中低角度場邊跟拍（絕不飛到高空鳥瞰），切入精彩鏡頭即無縫推進特寫！
-			lerp_spd = 4.6
-			desired_fov = 42.0
-			desired_pos = Vector3(clampf(_ball_pos.x * 0.65, -9.5, 9.5), 6.2, 12.2)
-			desired_look = Vector3(clampf(_ball_pos.x * 0.72, -10.5, 10.5), 0.95, clampf(_ball_pos.z * 0.45, -4.5, 4.5))
-		else:
-			# ★ 精彩鏡頭實時低角度長焦近拍：緊貼控球球員（高 2.2~2.9m、距 6~7.5m、38°長焦），清楚睇到 3D 球員面孔、盤扭同對抗！
-			lerp_spd = 6.6
-			desired_fov = 38.0
-			var near_box: float = clampf((absf(_ball_pos.x) - 6.0) / 10.0, 0.0, 1.0)
-			var lead_x: float = clampf(_ball_pos.x * 0.94 - signf(_ball_pos.x) * (1.2 + near_box * 0.8), -15.2, 15.2)
-			var cam_y: float = lerpf(2.95, 2.20, near_box)
-			var cam_z: float = clampf(_ball_pos.z + lerpf(7.4, 5.9, near_box), -1.0, 13.6)
-			desired_pos = Vector3(lead_x, cam_y, cam_z)
+			# ★ 闊落真實場邊電視轉播鏡頭（48° 闊鏡＋流暢前置跟拍）：睇清進攻空間、隊友走位與臨場氣氛，唔使拉遠睇晒成個空球場！
+			lerp_spd = 3.6
+			desired_fov = 48.0
+			var cam_x: float = clampf(_ball_pos.x * 0.78 + _cam_lead_x * 0.55, -11.8, 11.8)
+			var cam_z: float = clampf(_ball_pos.z * 0.48 + 11.2, 5.8, 15.0)
+			desired_pos = Vector3(cam_x, 4.75, cam_z)
 			desired_look = Vector3(
-				clampf(_ball_pos.x + signf(_ball_pos.x) * 0.9, -16.2, 16.2),
-				1.18,
-				clampf(_ball_pos.z * 0.88, -8.2, 8.2)
+				clampf(_ball_pos.x * 0.88 + _cam_lead_x, -14.5, 14.5),
+				0.95,
+				clampf(_ball_pos.z * 0.62 + _cam_lead_z * 0.5, -6.5, 6.5)
+			)
+		else:
+			# ★ 攻防高潮真實電視運鏡：44~47° 闊落鬆動視野，殺入禁區自然柔和推近，既有臨場壓迫感又唔會迫狹！
+			lerp_spd = 4.4
+			var near_box: float = clampf((absf(_ball_pos.x) - 6.5) / 9.5, 0.0, 1.0)
+			desired_fov = lerpf(47.0, 42.5, near_box)
+			var cam_x: float = clampf(_ball_pos.x * 0.82 + _cam_lead_x * 0.45 - signf(_ball_pos.x) * (0.8 + near_box * 0.8), -13.2, 13.2)
+			var cam_y: float = lerpf(4.45, 3.35, near_box)
+			var cam_z: float = clampf(_ball_pos.z * 0.58 + lerpf(10.6, 8.6, near_box), 3.6, 14.8)
+			desired_pos = Vector3(cam_x, cam_y, cam_z)
+			desired_look = Vector3(
+				clampf(_ball_pos.x * 0.94 + _cam_lead_x * 0.75 + signf(_ball_pos.x) * 0.8, -15.8, 15.8),
+				1.05,
+				clampf(_ball_pos.z * 0.74 + _cam_lead_z * 0.4, -7.6, 7.6)
 			)
 	elif _camera_mode == "formation":
 		# Original photo-2.png symmetric 45-degree tactical pitch behind our goal looking toward attack!
