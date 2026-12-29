@@ -2956,7 +2956,18 @@ func _refresh_data_screen() -> void:
 				int(r.get("gf", 0)), int(r.get("ga", 0)), gd, int(r.get("pts", 0))
 			], 13, COL_GOLD if me else Color(0.92, 0.96, 1.0, 1.0)))
 	elif _data_sub == "calendar":
-		# 全新 4x3 月曆視覺賽程網格 (一眼睇晒全年 12 個月賽事結果！)
+		# 全新 4x3 月曆視覺賽程網格 (雙循環主客場全季賽程一目了然！)
+		var league_cnt: int = 0
+		for fx_c: Dictionary in state.fixtures:
+			if not bool(fx_c.get("is_cup", false)):
+				league_cnt += 1
+		var cal_hdr: Label = _make_label(
+			"★ %s 真實雙循環主客場賽程：全季 %d 輪聯賽 (同級每隊主場及作客各對賽一次) ＋ 9月第4週 J聯賽盃決賽" % [state.division, league_cnt],
+			13, COL_GOLD
+		)
+		cal_hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_data_main_body.add_child(cal_hdr)
+
 		var grid: GridContainer = GridContainer.new()
 		grid.columns = 4
 		grid.add_theme_constant_override("h_separation", 10)
@@ -2968,11 +2979,11 @@ func _refresh_data_screen() -> void:
 			var is_now_m: bool = (m_num == state.month)
 			var cell: PanelContainer = PanelContainer.new()
 			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			cell.custom_minimum_size = Vector2(0, 126)
+			cell.custom_minimum_size = Vector2(0, 134)
 			cell.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.22, 0.44, 0.94) if is_now_m else Color(0.05, 0.13, 0.28, 0.90), COL_GOLD if is_now_m else Color(0.26, 0.46, 0.72, 0.8), 2 if is_now_m else 1, 4, 8, 6))
 			grid.add_child(cell)
 			var cvb: VBoxContainer = VBoxContainer.new()
-			cvb.add_theme_constant_override("separation", 4)
+			cvb.add_theme_constant_override("separation", 3)
 			cell.add_child(cvb)
 			cvb.add_child(_make_label("%d 月%s%s" % [m_num, " ★本月" if is_now_m else "", " [集訓月]" if (m_num == 1 or m_num == 7) else ""], 14, COL_GOLD if is_now_m else COL_DIGITAL_CYAN))
 
@@ -2980,7 +2991,8 @@ func _refresh_data_screen() -> void:
 			for f: Dictionary in state.fixtures:
 				if int(f["month"]) == m_num:
 					found_any = true
-					var hs: String = "第%d週" % int(f.get("week", 2 if int(f.get("half", 0)) == 0 else 4))
+					var hs: String = "W%d" % int(f.get("week", 2 if int(f.get("half", 0)) == 0 else 4))
+					var ha_s: String = "盃" if bool(f.get("is_cup", false)) else ("主" if bool(f.get("is_home", true)) else "客")
 					var played: bool = bool(f.get("played", false))
 					var line: String = ""
 					var col: Color = Color.WHITE
@@ -2988,11 +3000,13 @@ func _refresh_data_screen() -> void:
 						var mg: int = int(f.get("my_goals", 0))
 						var og: int = int(f.get("opp_goals", 0))
 						var tag: String = "勝" if mg > og else ("負" if mg < og else "和")
-						line = "[%s] %s %d-%d vs %s" % [hs, tag, mg, og, String(f["opp_name"])]
+						line = "[%s・%s] %s %d-%d %s" % [hs, ha_s, tag, mg, og, String(f["opp_name"])]
 						col = Color(0.45, 0.96, 0.56, 1.0) if mg > og else (Color(1.0, 0.52, 0.52, 1.0) if mg < og else COL_GOLD)
 					else:
-						line = "[%s] %s vs %s" % [hs, String(f["comp"]), String(f["opp_name"])]
-					var fl: Label = _make_label(line, 12, col)
+						line = "[%s・%s] vs %s" % [hs, ha_s, String(f["opp_name"])]
+						if bool(f.get("is_cup", false)):
+							col = COL_GOLD
+					var fl: Label = _make_label(line, 11, col)
 					fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 					cvb.add_child(fl)
 			if not found_any:
@@ -3892,7 +3906,18 @@ func _on_match_finished(summary: Dictionary) -> void:
 		summary.get("assisters", []) as Array,
 		summary.get("starters_used", []) as Array
 	)
-	_open_post_match_modal(my_g, op_g, att, res)
+	var cup_trophy: String = String(res.get("trophy_won", ""))
+	if cup_trophy != "":
+		_play_ceremony_animation("champion", {
+			"title": cup_trophy,
+			"subtitle": "%s 決戰封王！全場球迷起立高呼冠軍！" % state.club_name,
+			"prize": int(res.get("cup_prize", 12000)),
+			"score_line": "%s  %d - %d  %s" % [state.club_name, my_g, op_g, String(_current_fixture.get("opp_name", "對手"))],
+		}, func() -> void:
+			_open_post_match_modal(my_g, op_g, att, res)
+		)
+	else:
+		_open_post_match_modal(my_g, op_g, att, res)
 
 
 func _return_from_match_to_office() -> void:
@@ -3904,7 +3929,7 @@ func _return_from_match_to_office() -> void:
 
 
 # ==============================================================================
-# 日程進行與所有彈窗 (自帶彈跳入場動畫！)
+# 日程進行與所有彈窗 (月結秘書報告、奪冠/升降班動畫、突發事件連環演出！)
 # ==============================================================================
 func _on_office_advance_clicked() -> void:
 	var cur_fix: Dictionary = state.get_current_fixture()
@@ -3918,12 +3943,70 @@ func _on_office_advance_clicked() -> void:
 	var t_msg: String = String(adv.get("toast", ""))
 	if t_msg != "":
 		_show_toast(t_msg)
-	if bool(adv.get("year_ended", false)):
-		_open_year_end_modal(adv.get("year_summary", {}) as Dictionary)
+
 	_refresh_office_screen()
 	if world_3d != null:
 		world_3d.trigger_office_secretary_walk_in()
 	SegaUIAnim.punch_banner(_lbl_off_date, 1.16, 0.22)
+
+	var monthly_rep: Dictionary = adv.get("monthly_report", {}) as Dictionary
+	var year_ended: bool = bool(adv.get("year_ended", false))
+	var year_sum: Dictionary = adv.get("year_summary", {}) as Dictionary
+	var incident: Dictionary = adv.get("incident", {}) as Dictionary
+
+	var after_month_cb: Callable = func() -> void:
+		if year_ended:
+			_run_year_end_sequence(year_sum)
+		elif not incident.is_empty():
+			_open_incident_modal(incident)
+
+	if not monthly_rep.is_empty():
+		_play_monthly_secretary_report(monthly_rep, after_month_cb)
+	else:
+		after_month_cb.call()
+
+
+func _run_year_end_sequence(summary: Dictionary) -> void:
+	var is_champ: bool = bool(summary.get("champion", false))
+	var is_promo: bool = bool(summary.get("promoted", false))
+	var is_releg: bool = bool(summary.get("relegated", false))
+	var yr: int = int(summary.get("year", state.year - 1))
+	var old_div: String = String(summary.get("division", state.division))
+	var rank_i: int = int(summary.get("rank", 1))
+	var prize_v: int = int(summary.get("prize", 0))
+
+	var show_modal_cb: Callable = func() -> void:
+		_open_year_end_modal(summary)
+
+	var after_champ_cb: Callable = show_modal_cb
+	if is_promo:
+		after_champ_cb = func() -> void:
+			_play_ceremony_animation("promotion", {
+				"title": "第 %d 年 — 歷史性升班 J1 頂級聯賽！" % yr,
+				"subtitle": "%s 以 %s 第 %d 位強勢奪得升班資格，來季進軍日本最高舞台！" % [state.club_name, old_div, rank_i],
+				"prize": prize_v,
+				"from_div": "J2",
+				"to_div": "J1",
+			}, show_modal_cb)
+	elif is_releg:
+		after_champ_cb = func() -> void:
+			_play_ceremony_animation("relegation", {
+				"title": "第 %d 年 — 降入 J2 聯賽重新出發" % yr,
+				"subtitle": "%s 本季排 %s 第 %d 位未能護級，請重整軍容誓師來年殺返 J1！" % [state.club_name, old_div, rank_i],
+				"prize": prize_v,
+				"from_div": "J1",
+				"to_div": "J2",
+			}, show_modal_cb)
+
+	if is_champ:
+		_play_ceremony_animation("champion", {
+			"title": "第 %d 年 %s 聯賽總冠軍！" % [yr, old_div],
+			"subtitle": "%s 稱霸整個球季！高舉冠軍銀碟接受萬人歡呼！" % state.club_name,
+			"prize": prize_v,
+			"score_line": "最終排名：第 1 名  |  隊內金靴：%s" % String(summary.get("top_scorer", "無")),
+		}, after_champ_cb)
+	else:
+		after_champ_cb.call()
 
 
 func _open_player_detail_modal(p: Dictionary) -> void:
@@ -4182,15 +4265,31 @@ func _open_post_match_modal(my_g: int, op_g: int, att: int, res: Dictionary) -> 
 
 
 func _open_year_end_modal(summary: Dictionary) -> void:
-	var vb: VBoxContainer = _open_modal("★ 年度球季結算", 520, 360)
+	var vb: VBoxContainer = _open_modal("★ 年度球季結算報告", 560, 400)
+	var yr: int = int(summary.get("year", summary.get("finished_year", state.year - 1)))
+	var old_div: String = String(summary.get("division", summary.get("old_div", state.division)))
+	var new_div: String = String(summary.get("new_division", state.division))
+	var rank_i: int = int(summary.get("rank", summary.get("final_rank", 1)))
 	var lines: Array[String] = [
-		"第 %d 年球季結束 (%s 第 %d 位)" % [int(summary.get("finished_year", state.year - 1)), String(summary.get("old_div", state.division)), int(summary.get("final_rank", 1))],
-		"年度贊助商入帳：%s" % GameState.format_yen(int(summary.get("sponsor_income", 0))),
+		"第 %d 年球季圓滿結束 — %s 最終排名：第 %d 位 (來季組別：%s)" % [yr, old_div, rank_i, new_div],
+		"聯賽排名獎金：%s  |  年度贊助商結算：%s" % [
+			GameState.format_yen(int(summary.get("prize", 0))),
+			GameState.format_yen(int(summary.get("sponsor_income", 0))),
+		],
+		"到期球員續約支出：-%s  |  本季隊內金靴：%s" % [
+			GameState.format_yen(int(summary.get("renewal_cost", 0))),
+			String(summary.get("top_scorer", "無")),
+		],
 	]
-	if bool(summary.get("promoted", false)):
-		lines.append("★ 恭喜升班 J1 頂級聯賽！★")
 	if bool(summary.get("champion", false)):
-		lines.append("★ 稱霸聯賽勇奪冠軍！★")
+		lines.append("★ 稱霸聯賽勇奪冠軍獎盃！全城狂歡！★")
+	if bool(summary.get("promoted", false)):
+		lines.append("▲ 恭喜歷史性升班 J1 頂級聯賽！▲")
+	if bool(summary.get("relegated", false)):
+		lines.append("▼ 遺憾降入 J2 聯賽，請重整軍容下季殺返 J1！")
+	var retired_arr: Array = summary.get("retired", []) as Array
+	if not retired_arr.is_empty():
+		lines.append("・光榮掛靴退役球員：" + "、".join(retired_arr))
 	for n: Variant in summary.get("notes", []) as Array:
 		lines.append("・" + String(n))
 	var l: Label = _make_label("\n".join(lines), 14, Color.WHITE)
@@ -4420,10 +4519,11 @@ func _play_signing_ceremony(p: Dictionary, offer_salary: int, offer_years: int) 
 	btn_ok.pressed.connect(_close_signing_ceremony)
 	svb.add_child(btn_ok)
 
-	# 戲劇入場動畫：舞台彈出 + 標題炸裂 + 3D 球星登場！
+	# 戲劇入場動畫：舞台彈出 + 標題炸裂 + 3D 球星登場 + 記者閃光燈與彩帶噴射！
 	SegaUIAnim.fade_slide_control(stage, 0.0, 0.86, 0.34)
 	SegaUIAnim.punch_banner(lbl_top, 1.38, 0.36)
 	SegaUIAnim.punch_banner(bust_card, 1.18, 0.38)
+	_spawn_ceremony_particles(_signing_layer, [COL_GOLD, COL_DIGITAL_CYAN, state.kit_color, Color(1.0, 0.42, 0.32, 1.0), Color.WHITE], 34, false)
 	if world_3d != null:
 		world_3d.sync_club_visuals(state)
 
@@ -4433,6 +4533,445 @@ func _close_signing_ceremony() -> void:
 	if _signing_layer != null:
 		_clear_container(_signing_layer)
 		_signing_layer.visible = false
+
+
+# ==============================================================================
+# 10) 慶典彩帶／雨絲粒子動畫 + 奪冠／升班／降班過場 + 秘書月結報告 + 突發事件彈窗！
+# ==============================================================================
+func _spawn_ceremony_particles(parent: Control, colors: Array, count: int = 36, is_rain: bool = false) -> void:
+	if parent == null or colors.is_empty():
+		return
+	var vp_sz: Vector2 = Vector2(960.0, 540.0)
+	if get_viewport() != null:
+		var vr: Vector2 = get_viewport().get_visible_rect().size
+		if vr.x >= 100.0 and vr.y >= 100.0:
+			vp_sz = vr
+	var holder: Control = Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(holder)
+
+	for i: int in range(count):
+		var cr: ColorRect = ColorRect.new()
+		cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var c: Color = colors[i % colors.size()] as Color
+		cr.color = c
+		if is_rain:
+			cr.size = Vector2(2.5, randf_range(18.0, 34.0))
+			cr.rotation = deg_to_rad(14.0)
+		else:
+			cr.size = Vector2(randf_range(8.0, 16.0), randf_range(5.0, 10.0))
+			cr.pivot_offset = cr.size * 0.5
+			cr.rotation = randf_range(-1.8, 1.8)
+		var sx: float = randf_range(20.0, vp_sz.x - 20.0)
+		var sy: float = randf_range(-120.0, -16.0)
+		cr.position = Vector2(sx, sy)
+		holder.add_child(cr)
+
+		var delay: float = randf_range(0.0, 1.15)
+		var dur: float = randf_range(1.15, 1.85) if is_rain else randf_range(2.2, 3.8)
+		var drift_x: float = (-70.0 if is_rain else randf_range(-90.0, 90.0))
+		var tw: Tween = cr.create_tween()
+		tw.set_loops()
+		tw.tween_interval(delay)
+		tw.tween_property(cr, "position", Vector2(sx + drift_x, vp_sz.y + 40.0), dur).set_trans(Tween.TRANS_SINE if not is_rain else Tween.TRANS_LINEAR)
+		if not is_rain:
+			tw.parallel().tween_property(cr, "rotation", cr.rotation + randf_range(-6.0, 6.0), dur)
+		tw.tween_callback(func() -> void:
+			cr.position = Vector2(randf_range(20.0, vp_sz.x - 20.0), -28.0)
+		)
+
+
+func _play_ceremony_animation(kind: String, data: Dictionary, on_done: Callable = Callable()) -> void:
+	if _signing_layer == null:
+		if on_done.is_valid():
+			on_done.call()
+		return
+	_clear_container(_signing_layer)
+	_signing_layer.visible = true
+
+	var is_champ: bool = (kind == "champion")
+	var is_promo: bool = (kind == "promotion")
+	var is_releg: bool = (kind == "relegation")
+
+	if is_champ:
+		_play_sfx("hikari")
+		_play_sfx("goal")
+		_flash_screen_wipe(Color(1.0, 0.92, 0.48, 0.92))
+	elif is_promo:
+		_play_sfx("hikari")
+		_play_sfx("coin")
+		_flash_screen_wipe(Color(0.55, 0.92, 1.0, 0.84))
+	else:
+		_play_sfx("fail")
+		_flash_screen_wipe(Color(0.16, 0.24, 0.42, 0.72))
+
+	var bg_col: Color = Color(0.06, 0.05, 0.14, 0.84) if is_champ else (Color(0.04, 0.10, 0.22, 0.84) if is_promo else Color(0.04, 0.06, 0.10, 0.88))
+	var panel_col: Color = Color(0.18, 0.13, 0.04, 0.93) if is_champ else (Color(0.06, 0.18, 0.36, 0.93) if is_promo else Color(0.10, 0.12, 0.18, 0.94))
+	var edge_col: Color = COL_GOLD if is_champ else (COL_DIGITAL_CYAN if is_promo else Color(0.54, 0.64, 0.78, 0.92))
+
+	var dim: ColorRect = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = bg_col
+	_signing_layer.add_child(dim)
+
+	var stage: PanelContainer = PanelContainer.new()
+	stage.anchor_left = 0.08
+	stage.anchor_right = 0.92
+	stage.anchor_top = 0.07
+	stage.anchor_bottom = 0.93
+	stage.add_theme_stylebox_override("panel", _make_box(panel_col, edge_col, 3, 10, 18, 14))
+	_signing_layer.add_child(stage)
+
+	var svb: VBoxContainer = VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 10)
+	svb.alignment = BoxContainer.ALIGNMENT_CENTER
+	stage.add_child(svb)
+
+	# 頂部劇院橫額
+	var top_tag: String = "★ CHAMPIONS — 勇奪冠軍榮耀頒獎典禮 ★" if is_champ else ("▲ PROMOTION — 歷史性升班慶典 ▲" if is_promo else "▼ RELEGATION — 降班檢討與誓師重生 ▼")
+	var lbl_tag: Label = _make_label(top_tag, 16, edge_col, HORIZONTAL_ALIGNMENT_CENTER, 2)
+	svb.add_child(lbl_tag)
+
+	var lbl_title: Label = _make_label(String(data.get("title", "球會榮耀時刻")), 28, COL_GOLD if not is_releg else Color(0.86, 0.90, 0.98, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 4)
+	lbl_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	svb.add_child(lbl_title)
+
+	# 中央視覺舞台：球會會旗 + 3D 領銜人物 + 獎盃／組別徽章
+	var mid_hb: HBoxContainer = HBoxContainer.new()
+	mid_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid_hb.add_theme_constant_override("separation", 18)
+	svb.add_child(mid_hb)
+
+	# 左側：3D 隊長 (奪冠) 或 3D 秘書 (升班/降班)
+	var p_card: PanelContainer = PanelContainer.new()
+	p_card.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.14, 0.28, 0.82), edge_col, 2, 8, 6, 6))
+	var bust: Control = null
+	if is_champ and not state.squad.is_empty():
+		var captain: Dictionary = state.squad[0]
+		var best_ov: int = -1
+		for sp: Dictionary in state.squad:
+			var ov: int = GameState.calc_overall(sp)
+			if ov > best_ov:
+				best_ov = ov
+				captain = sp
+		bust = _make_3d_portrait("player", Vector2(182, 206), true, captain, state.kit_color)
+		bust.call("set_celebrate_mode", true)
+	else:
+		bust = _make_3d_portrait("secretary", Vector2(182, 206), true)
+		if is_promo:
+			bust.call("set_celebrate_mode", true)
+	p_card.add_child(bust)
+	mid_hb.add_child(p_card)
+
+	# 右側：獎盃／升降班轉換動態視覺卡 + 獎金／感言
+	var r_vb: VBoxContainer = VBoxContainer.new()
+	r_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	r_vb.add_theme_constant_override("separation", 10)
+	mid_hb.add_child(r_vb)
+
+	var crest_hb: HBoxContainer = HBoxContainer.new()
+	crest_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	crest_hb.add_theme_constant_override("separation", 14)
+	r_vb.add_child(crest_hb)
+
+	var flag_c: Control = ClubFlagControl.new()
+	flag_c.custom_minimum_size = Vector2(92, 58)
+	flag_c.call("set_club", "player", state.kit_color, state.player_flag_style)
+	crest_hb.add_child(flag_c)
+
+	var emblem_box: PanelContainer = PanelContainer.new()
+	var emb_bg: Color = Color(0.42, 0.30, 0.04, 0.94) if is_champ else (Color(0.06, 0.34, 0.56, 0.94) if is_promo else Color(0.24, 0.14, 0.20, 0.94))
+	emblem_box.add_theme_stylebox_override("panel", _make_box(emb_bg, edge_col, 2, 8, 18, 10))
+	var emb_txt: String = "★ CHAMPION CUP ★" if is_champ else ("%s  ▶▶  %s" % [String(data.get("from_div", "J2")), String(data.get("to_div", "J1"))])
+	var emb_lbl: Label = _make_label(emb_txt, 24, COL_GOLD if not is_releg else Color(1.0, 0.62, 0.62, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 3)
+	emblem_box.add_child(emb_lbl)
+	crest_hb.add_child(emblem_box)
+
+	var sub_lbl: Label = _make_label(String(data.get("subtitle", "")), 16, Color(0.98, 0.97, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 2)
+	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r_vb.add_child(sub_lbl)
+
+	var extra_lines: Array[String] = []
+	var sc_line: String = String(data.get("score_line", ""))
+	if sc_line != "":
+		extra_lines.append(sc_line)
+	var prize_v: int = int(data.get("prize", 0))
+	if prize_v > 0:
+		extra_lines.append("榮譽獎金入帳：+%s" % GameState.format_yen(prize_v))
+	if is_releg:
+		extra_lines.append("秘書勉勵：「老闆唔好灰心！留住骨幹班底再強化青訓，我哋一定會強勢重返 J1！」")
+	elif is_promo:
+		extra_lines.append("秘書歡呼：「下季可以簽入更高層次球星同 J1 頂級贊助商，球會邁入全新時代！」")
+	else:
+		extra_lines.append("獎盃已永久陳列於「球會數據室・光輝獎盃殿堂」！")
+
+	var info_card: PanelContainer = PanelContainer.new()
+	info_card.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.09, 0.18, 0.84), edge_col, 1, 6, 12, 8))
+	var info_lbl: Label = _make_label("\n".join(extra_lines), 14, Color(0.95, 0.96, 1.0, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 1)
+	info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_card.add_child(info_lbl)
+	r_vb.add_child(info_card)
+
+	var btn_ok: Button = Button.new()
+	btn_ok.text = "★ 舉盃慶祝・繼續行程" if is_champ else ("▲ 邁向 J1 新賽季！" if is_promo else "▼ 誓師重整・繼續前進")
+	btn_ok.custom_minimum_size = Vector2(0, 48)
+	_style_tex_button(btn_ok, "strip_crimson" if is_champ else ("strip_blue" if is_promo else "strip_navy"), "strip_crimson", COL_OFFICE_CRIMSON if is_champ else COL_MENU_BLUE, COL_GOLD if not is_releg else Color.WHITE, 17)
+	btn_ok.pressed.connect(func() -> void:
+		_close_signing_ceremony()
+		if on_done.is_valid():
+			on_done.call()
+	)
+	svb.add_child(btn_ok)
+
+	# 粒子特效與彈跳入場動畫
+	if is_champ:
+		_spawn_ceremony_particles(_signing_layer, [COL_GOLD, Color(1.0, 0.96, 0.72, 1.0), state.kit_color, Color(1.0, 0.35, 0.25, 1.0), COL_DIGITAL_CYAN], 48, false)
+	elif is_promo:
+		_spawn_ceremony_particles(_signing_layer, [COL_DIGITAL_CYAN, COL_GOLD, Color(0.40, 0.96, 0.62, 1.0), Color.WHITE], 40, false)
+	else:
+		_spawn_ceremony_particles(_signing_layer, [Color(0.58, 0.72, 0.92, 0.65), Color(0.42, 0.56, 0.78, 0.55)], 36, true)
+
+	SegaUIAnim.fade_slide_control(stage, 0.0, 0.86, 0.34)
+	SegaUIAnim.punch_banner(lbl_title, 1.32, 0.38)
+	SegaUIAnim.punch_banner(emblem_box, 1.24, 0.42)
+
+
+func _play_monthly_secretary_report(rep: Dictionary, on_done: Callable = Callable()) -> void:
+	if _signing_layer == null:
+		if on_done.is_valid():
+			on_done.call()
+		return
+	_clear_container(_signing_layer)
+	_signing_layer.visible = true
+	_play_sfx("coin")
+
+	if world_3d != null:
+		world_3d.trigger_office_secretary_walk_in()
+
+	var dim: ColorRect = ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.03, 0.06, 0.14, 0.76)
+	_signing_layer.add_child(dim)
+
+	var stage: PanelContainer = PanelContainer.new()
+	stage.anchor_left = 0.07
+	stage.anchor_right = 0.93
+	stage.anchor_top = 0.07
+	stage.anchor_bottom = 0.93
+	stage.add_theme_stylebox_override("panel", _make_box(Color(0.07, 0.14, 0.30, 0.94), COL_GOLD, 3, 10, 16, 12))
+	_signing_layer.add_child(stage)
+
+	var svb: VBoxContainer = VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 10)
+	stage.add_child(svb)
+
+	# 標題列 + 秘書月度評級印章
+	var hdr_hb: HBoxContainer = HBoxContainer.new()
+	hdr_hb.add_theme_constant_override("separation", 12)
+	hdr_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	svb.add_child(hdr_hb)
+
+	var yr_m: int = int(rep.get("year", state.year))
+	var mo_m: int = int(rep.get("month", state.month))
+	var grade_s: String = String(rep.get("grade", "B"))
+	var grade_col: Color = COL_GOLD if grade_s == "S" else (Color(0.40, 0.96, 0.60, 1.0) if grade_s == "A" else (COL_DIGITAL_CYAN if grade_s == "B" else Color(1.0, 0.50, 0.50, 1.0)))
+
+	var lbl_hdr: Label = _make_label("★ 第 %d 年 %d 月 — 秘書月度戰績及財政總結報告 ★" % [yr_m, mo_m], 20, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 3)
+	lbl_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_hb.add_child(lbl_hdr)
+
+	var stamp_box: PanelContainer = PanelContainer.new()
+	stamp_box.add_theme_stylebox_override("panel", _make_box(Color(0.18, 0.12, 0.04, 0.94), grade_col, 2, 6, 12, 4))
+	stamp_box.add_child(_make_label("月度評價：%s" % grade_s, 17, grade_col, HORIZONTAL_ALIGNMENT_CENTER, 2))
+	hdr_hb.add_child(stamp_box)
+
+	# 中央主區：左邊 3D 秘書匯報 + 右邊三張月結 KPI 卡片
+	var mid_hb: HBoxContainer = HBoxContainer.new()
+	mid_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid_hb.add_theme_constant_override("separation", 14)
+	svb.add_child(mid_hb)
+
+	var sec_col: VBoxContainer = VBoxContainer.new()
+	sec_col.custom_minimum_size = Vector2(215, 0)
+	sec_col.add_theme_constant_override("separation", 6)
+	mid_hb.add_child(sec_col)
+
+	var sec_card: PanelContainer = PanelContainer.new()
+	sec_card.add_theme_stylebox_override("panel", _make_box(Color(0.12, 0.20, 0.40, 0.86), COL_DIGITAL_CYAN, 2, 8, 6, 6))
+	var sec_3d: Control = _make_3d_portrait("secretary", Vector2(198, 200), true)
+	if grade_s == "S" or grade_s == "A":
+		sec_3d.call("set_celebrate_mode", true)
+	sec_card.add_child(sec_3d)
+	sec_col.add_child(sec_card)
+
+	var speech_p: PanelContainer = PanelContainer.new()
+	speech_p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	speech_p.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.10, 0.22, 0.88), COL_GOLD, 1, 6, 8, 6))
+	var sp_l: Label = _make_label("秘書 結衣：\n「%s」" % String(rep.get("comment", "今個月球會運作暢順！")), 12, Color(0.98, 0.96, 0.88, 1.0))
+	sp_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	speech_p.add_child(sp_l)
+	sec_col.add_child(speech_p)
+
+	var kpi_vb: VBoxContainer = VBoxContainer.new()
+	kpi_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	kpi_vb.add_theme_constant_override("separation", 10)
+	mid_hb.add_child(kpi_vb)
+
+	# KPI 卡 1：本月戰績與排名
+	var c1: PanelContainer = PanelContainer.new()
+	c1.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.16, 0.34, 0.90), COL_DIGITAL_CYAN, 2, 8, 12, 8))
+	var c1_vb: VBoxContainer = VBoxContainer.new()
+	c1_vb.add_theme_constant_override("separation", 4)
+	c1.add_child(c1_vb)
+	c1_vb.add_child(_make_label("◆ 本月賽事戰績與聯賽排名", 15, COL_DIGITAL_CYAN))
+	var m_cnt: int = int(rep.get("matches", 0))
+	if m_cnt == 0:
+		c1_vb.add_child(_make_label("本月無正式賽事 (冬訓／球會經營強化期)", 15, Color.WHITE))
+	else:
+		c1_vb.add_child(_make_label("本月戰績：%d 勝  %d 和  %d 負  (入 %d 球 / 失 %d 球)" % [
+			int(rep.get("w", 0)), int(rep.get("d", 0)), int(rep.get("l", 0)), int(rep.get("gf", 0)), int(rep.get("ga", 0))
+		], 16, COL_GOLD))
+	c1_vb.add_child(_make_label("目前組別排名：%s 第 %d 名 / 共 %d 隊" % [
+		String(rep.get("division", state.division)), int(rep.get("rank", 1)), int(rep.get("team_count", 12))
+	], 14, Color(0.90, 0.95, 1.0, 1.0)))
+	kpi_vb.add_child(c1)
+
+	# KPI 卡 2：本月財政收支結算
+	var inc_v: int = int(rep.get("income", 0))
+	var exp_v: int = int(rep.get("expense", 0))
+	var net_v: int = int(rep.get("net", 0))
+	var net_col: Color = Color(0.45, 0.98, 0.58, 1.0) if net_v >= 0 else Color(1.0, 0.48, 0.48, 1.0)
+	var net_sign: String = "+" if net_v >= 0 else "-"
+	var c2: PanelContainer = PanelContainer.new()
+	c2.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.16, 0.34, 0.90), COL_GOLD, 2, 8, 12, 8))
+	var c2_vb: VBoxContainer = VBoxContainer.new()
+	c2_vb.add_theme_constant_override("separation", 4)
+	c2.add_child(c2_vb)
+	c2_vb.add_child(_make_label("◆ 本月財政收支報表", 15, COL_GOLD))
+	c2_vb.add_child(_make_label("月度總收入：+%s    |    月度總支出：-%s" % [
+		GameState.format_yen(inc_v), GameState.format_yen(exp_v)
+	], 14, Color.WHITE))
+	c2_vb.add_child(_make_label("本月淨收支：%s%s    |    現有總資金：%s" % [
+		net_sign, GameState.format_yen(absi(net_v)), GameState.format_yen(int(rep.get("funds", state.funds)))
+	], 16, net_col))
+	kpi_vb.add_child(c2)
+
+	# KPI 卡 3：球迷支持度與人氣動向
+	var fd_v: int = int(rep.get("fan_delta", 0))
+	var c3: PanelContainer = PanelContainer.new()
+	c3.add_theme_stylebox_override("panel", _make_box(Color(0.06, 0.16, 0.34, 0.90), Color(0.42, 0.90, 0.62, 0.92), 2, 8, 12, 8))
+	var c3_vb: VBoxContainer = VBoxContainer.new()
+	c3_vb.add_theme_constant_override("separation", 4)
+	c3.add_child(c3_vb)
+	c3_vb.add_child(_make_label("◆ 球會人氣與支持者動向", 15, Color(0.48, 0.96, 0.68, 1.0)))
+	c3_vb.add_child(_make_label("支持者總數：%d 人  (本月變動：%+d 人)  |  綜合戰力：%d" % [
+		int(rep.get("fans", state.fans)), fd_v, state.get_team_power()
+	], 15, Color.WHITE))
+	kpi_vb.add_child(c3)
+
+	# 底部確認按鈕
+	var btn_next: Button = Button.new()
+	btn_next.text = "★ 閱畢月度報告・進入下月行程"
+	btn_next.custom_minimum_size = Vector2(0, 46)
+	_style_tex_button(btn_next, "strip_blue", "strip_crimson", COL_MENU_BLUE, COL_GOLD, 16)
+	btn_next.pressed.connect(func() -> void:
+		_close_signing_ceremony()
+		if on_done.is_valid():
+			on_done.call()
+	)
+	svb.add_child(btn_next)
+
+	SegaUIAnim.fade_slide_control(stage, 0.0, 0.88, 0.30)
+	SegaUIAnim.punch_banner(stamp_box, 1.28, 0.36)
+	SegaUIAnim.cascade_children(kpi_vb, Vector2.ZERO, 0.08, 0.24)
+
+
+func _open_incident_modal(inc: Dictionary) -> void:
+	if inc.is_empty():
+		return
+	_play_sfx("whistle")
+	var accent_hex: String = String(inc.get("accent", "#f2be42"))
+	var accent_col: Color = Color.html(accent_hex) if Color.html_is_valid(accent_hex) else COL_GOLD
+	var tag_s: String = String(inc.get("tag", "【球會突發事件】"))
+	var title_s: String = String(inc.get("title", "突發事件"))
+	var vb: VBoxContainer = _open_modal("%s %s" % [tag_s, title_s], 660.0, 420.0)
+
+	var top_hb: HBoxContainer = HBoxContainer.new()
+	top_hb.add_theme_constant_override("separation", 12)
+	vb.add_child(top_hb)
+
+	var sec_box: PanelContainer = PanelContainer.new()
+	sec_box.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.14, 0.28, 0.88), accent_col, 2, 6, 4, 4))
+	sec_box.add_child(_make_3d_portrait("secretary", Vector2(118, 134), true))
+	top_hb.add_child(sec_box)
+
+	var desc_vb: VBoxContainer = VBoxContainer.new()
+	desc_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	desc_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	desc_vb.add_theme_constant_override("separation", 6)
+	top_hb.add_child(desc_vb)
+
+	var t_lbl: Label = _make_label(title_s, 19, accent_col, HORIZONTAL_ALIGNMENT_LEFT, 2)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_vb.add_child(t_lbl)
+
+	var d_lbl: Label = _make_label(String(inc.get("desc", "")), 14, Color(0.95, 0.97, 1.0, 1.0))
+	d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_vb.add_child(d_lbl)
+
+	var sep_lbl: Label = _make_label("請老闆即時拍板決定：", 14, COL_GOLD)
+	vb.add_child(sep_lbl)
+
+	var res_lbl: Label = _make_label("", 15, Color(0.48, 0.98, 0.62, 1.0))
+	res_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	res_lbl.visible = false
+
+	var btn_a: Button = Button.new()
+	btn_a.text = "A) " + String(inc.get("choice_a", "採取積極應對"))
+	btn_a.custom_minimum_size = Vector2(0, 48)
+	_style_link_button(btn_a, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 14)
+
+	var btn_b: Button = Button.new()
+	btn_b.text = "B) " + String(inc.get("choice_b", "採取穩健方案"))
+	btn_b.custom_minimum_size = Vector2(0, 48)
+	_style_link_button(btn_b, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 14)
+
+	var btn_done: Button = Button.new()
+	btn_done.text = "★ 確認結果・返回社長室"
+	btn_done.custom_minimum_size = Vector2(0, 44)
+	_style_tex_button(btn_done, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 15)
+	btn_done.visible = false
+	btn_done.pressed.connect(func() -> void:
+		_close_modal()
+		_refresh_office_screen()
+	)
+
+	var pick_fn: Callable = func(choice_i: int) -> void:
+		var out: Dictionary = state.resolve_incident(inc, choice_i)
+		var pos_ok: bool = bool(out.get("positive", true))
+		_play_sfx("coin" if pos_ok else "fail")
+		btn_a.visible = false
+		btn_b.visible = false
+		sep_lbl.text = "★ 決策結果："
+		res_lbl.text = String(out.get("summary", "事件已處理。"))
+		res_lbl.add_theme_color_override("font_color", Color(0.48, 0.98, 0.62, 1.0) if pos_ok else Color(1.0, 0.54, 0.54, 1.0))
+		res_lbl.visible = true
+		btn_done.visible = true
+		_show_toast(String(out.get("summary", "")))
+		_refresh_office_screen()
+		SegaUIAnim.punch_banner(res_lbl, 1.14, 0.28)
+
+	btn_a.pressed.connect(func() -> void: pick_fn.call(0))
+	btn_b.pressed.connect(func() -> void: pick_fn.call(1))
+
+	vb.add_child(btn_a)
+	vb.add_child(btn_b)
+	vb.add_child(res_lbl)
+	vb.add_child(btn_done)
+	SegaUIAnim.punch_banner(t_lbl, 1.18, 0.28)
 
 
 func _open_modal(

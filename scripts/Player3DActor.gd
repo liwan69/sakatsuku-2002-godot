@@ -119,6 +119,9 @@ var _celebrate_timer: float = 0.0
 var _celebrate_duration: float = 1.75
 var _hikari_timer: float = 0.0
 var _hikari_duration: float = 1.55
+var _action_type: String = ""
+var _action_timer: float = 0.0
+var _action_duration: float = 0.65
 
 
 static func _ensure_shared_resources() -> void:
@@ -909,7 +912,7 @@ func animate_move(delta: float, speed_norm: float) -> void:
 	var dt: float = minf(delta, 0.05)
 	var spd: float = clampf(speed_norm, 0.0, 1.6)
 
-	if _dive_timer > 0.0 or _celebrate_timer > 0.0:
+	if _dive_timer > 0.0 or _celebrate_timer > 0.0 or _action_timer > 0.0:
 		return
 
 	if spd > 0.06:
@@ -945,6 +948,41 @@ func animate_move(delta: float, speed_norm: float) -> void:
 func trigger_kick() -> void:
 	_ensure_built()
 	_kick_timer = _kick_duration
+
+
+func trigger_header() -> void:
+	_ensure_built()
+	_action_type = "header"
+	_action_duration = 0.68
+	_action_timer = _action_duration
+
+
+func trigger_header_clearance() -> void:
+	_ensure_built()
+	_action_type = "header_clear"
+	_action_duration = 0.72
+	_action_timer = _action_duration
+
+
+func trigger_volley() -> void:
+	_ensure_built()
+	_action_type = "volley"
+	_action_duration = 0.74
+	_action_timer = _action_duration
+
+
+func trigger_power_shot() -> void:
+	_ensure_built()
+	_action_type = "power_shot"
+	_action_duration = 0.62
+	_action_timer = _action_duration
+
+
+func trigger_slide_tackle() -> void:
+	_ensure_built()
+	_action_type = "slide_tackle"
+	_action_duration = 0.76
+	_action_timer = _action_duration
 
 
 func trigger_dive(dir_z: float) -> void:
@@ -1025,6 +1063,75 @@ func _process(delta: float) -> void:
 		if _celebrate_timer <= 0.0:
 			_body_root.position.y = 0.0
 			_body_root.rotation = Vector3.ZERO
+		return
+
+	if _action_timer > 0.0:
+		_action_timer = maxf(0.0, _action_timer - dt)
+		var ap: float = clampf(1.0 - (_action_timer / maxf(0.01, _action_duration)), 0.0, 1.0)
+		var arc: float = sin(ap * PI)
+		if _action_type == "header" or _action_type == "header_clear":
+			# 騰空跳起甩頭攻門 / 高空頭槌解圍！
+			var leap_h: float = 1.05 if _action_type == "header_clear" else 0.92
+			_body_root.position.y = arc * leap_h
+			var whip: float = lerpf(-0.34, 0.52, clampf((ap - 0.32) / 0.28, 0.0, 1.0)) if ap < 0.72 else lerpf(0.52, 0.0, (ap - 0.72) / 0.28)
+			_body_root.rotation.x = whip
+			_body_root.rotation.z = (0.16 if _action_type == "header_clear" else -0.10) * arc
+			_l_arm.rotation.z = 0.85 * arc
+			_r_arm.rotation.z = -0.85 * arc
+			_l_arm.rotation.x = -0.45 * arc
+			_r_arm.rotation.x = -0.45 * arc
+			_l_leg.rotation.x = 0.42 * arc
+			_r_leg.rotation.x = -0.32 * arc
+		elif _action_type == "volley":
+			# 凌空側身窩利抽射！
+			_body_root.position.y = arc * 0.76
+			_body_root.rotation.z = -0.78 * arc
+			_body_root.rotation.x = -0.42 * arc
+			var swing: float = lerpf(1.05, -1.68, clampf((ap - 0.24) / 0.36, 0.0, 1.0)) if ap < 0.70 else lerpf(-1.68, 0.0, (ap - 0.70) / 0.30)
+			_r_leg.rotation.x = swing
+			_l_leg.rotation.x = 0.58 * arc
+			_l_arm.rotation.z = 1.05 * arc
+			_r_arm.rotation.z = -0.92 * arc
+		elif _action_type == "power_shot":
+			# 禁區外大腳拉弓勁射！
+			_body_root.position.y = arc * 0.14
+			var p_ang: float = 0.0
+			if ap < 0.34:
+				p_ang = (ap / 0.34) * 1.42
+				_body_root.rotation.x = -0.16 * (ap / 0.34)
+			elif ap < 0.64:
+				var sp2: float = (ap - 0.34) / 0.30
+				p_ang = lerpf(1.42, -1.62, sp2)
+				_body_root.rotation.x = lerpf(-0.16, 0.28, sp2)
+			else:
+				var rp2: float = (ap - 0.64) / 0.36
+				p_ang = lerpf(-1.62, 0.0, rp2)
+				_body_root.rotation.x = lerpf(0.28, 0.0, rp2)
+			_r_leg.rotation.x = p_ang
+			_l_leg.rotation.x = 0.35 * arc
+			_l_arm.rotation.x = -0.95 * arc
+			_r_arm.rotation.x = 0.72 * arc
+			_l_arm.rotation.z = 0.55 * arc
+		elif _action_type == "slide_tackle":
+			# 低身貼草皮飛剷攔截！
+			var slide_env: float = sin(clampf(ap * 1.15, 0.0, 1.0) * PI)
+			_body_root.position.y = lerpf(0.0, -0.58, slide_env)
+			_body_root.rotation.x = -1.18 * slide_env
+			_body_root.rotation.z = 0.22 * slide_env
+			_r_leg.rotation.x = -1.25 * slide_env
+			_l_leg.rotation.x = 0.62 * slide_env
+			_l_arm.rotation.x = 0.55 * slide_env
+			_r_arm.rotation.x = -0.45 * slide_env
+			_l_arm.rotation.z = 0.65 * slide_env
+			_r_arm.rotation.z = -0.55 * slide_env
+		if _action_timer <= 0.0:
+			_action_type = ""
+			_body_root.position.y = 0.0
+			_body_root.rotation = Vector3.ZERO
+			_l_leg.rotation = Vector3.ZERO
+			_r_leg.rotation = Vector3.ZERO
+			_l_arm.rotation = Vector3.ZERO
+			_r_arm.rotation = Vector3.ZERO
 		return
 
 	if _kick_timer > 0.0:

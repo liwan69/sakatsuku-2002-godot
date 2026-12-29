@@ -569,6 +569,17 @@ var secretary_msg: String = ""
 var _next_player_id: int = 100
 var _next_fixture_id: int = 1
 
+# 月度秘書匯報統計與突發事件冷卻
+var month_w: int = 0
+var month_d: int = 0
+var month_l: int = 0
+var month_gf: int = 0
+var month_ga: int = 0
+var month_income: int = 0
+var month_expense: int = 0
+var month_fan_delta: int = 0
+var _incident_cd: int = 1
+
 
 func get_region_def(p_rid: String = "") -> Dictionary:
 	var target: String = p_rid if p_rid != "" else region_id
@@ -676,6 +687,15 @@ func init_new_game(
 	_build_season_schedule()
 	refresh_scout_list(false)
 	_record_ledger("球會創立資本金 (%s・經濟%s)" % [String(reg["name"]), String(reg["econ_rank"])], funds)
+	month_w = 0
+	month_d = 0
+	month_l = 0
+	month_gf = 0
+	month_ga = 0
+	month_income = 0
+	month_expense = 0
+	month_fan_delta = 0
+	_incident_cd = 1
 	secretary_msg = "歡迎喺【%s (%s)】成立 %s！1 月係冬訓黃金期，快啲到練習場安排六角特訓同個別強化！" % [
 		String(reg["name"]), String(reg["style_tag"]), club_name
 	]
@@ -2016,8 +2036,10 @@ func apply_match_result(
 	var target_fix: Dictionary = fix
 	var fix_id: int = int(fix.get("id", -1))
 	for f: Dictionary in fixtures:
+		var fw: int = int(f.get("week", 2 if int(f.get("half", 0)) == 0 else 4))
+		var fix_w: int = int(fix.get("week", 2 if int(fix.get("half", 0)) == 0 else 4))
 		if (fix_id != -1 and int(f["id"]) == fix_id) or (
-			int(f["month"]) == int(fix.get("month", -1)) and int(f["half"]) == int(fix.get("half", -1))
+			int(f["month"]) == int(fix.get("month", -1)) and fw == fix_w
 		):
 			target_fix = f
 			break
@@ -2034,8 +2056,14 @@ func apply_match_result(
 	var result_str: String = "draw"
 	if my_goals > opp_goals:
 		result_str = "win"
+		month_w += 1
 	elif my_goals < opp_goals:
 		result_str = "loss"
+		month_l += 1
+	else:
+		month_d += 1
+	month_gf += my_goals
+	month_ga += opp_goals
 
 	# 門票收益與獎金結算 (萬円 — 受成立地區經濟加成影響！)
 	var reg: Dictionary = get_region_def()
@@ -2081,6 +2109,7 @@ func apply_match_result(
 	else:
 		fan_delta = -maxi(0, 85 - club_lv * 20)
 	fans = maxi(1000, fans + fan_delta)
+	month_fan_delta += fan_delta
 
 	# 解析出場名單、入球者與助攻者 ID
 	var used_ids: Array[int] = _extract_player_ids(starters_used)
@@ -2301,9 +2330,18 @@ func advance_half_month() -> Dictionary:
 					for an: String in check_skill_awakenings(p):
 						toasts.append(an)
 
+			# 高強度或過勞訓練有隨機拉傷風險 (醫療室可降低機率)
+			if int(p["fatigue"]) >= 72 and int(p["injured_left"]) == 0:
+				var train_inj_prob: float = clampf((0.065 if training_intensity == "hard" else 0.028) - float(med_lv) * 0.014, 0.008, 0.09)
+				if randf() < train_inj_prob:
+					var inj_w: int = randi_range(1, 2)
+					p["injured_left"] = inj_w
+					p["cond"] = maxi(25, int(p["cond"]) - 14)
+					toasts.append("【訓練傷患】%s 操練時肌肉拉傷，需休養 %d 週！" % [String(p["name"]), inj_w])
+
 		# 狀態自然波動
 		var cond_val: int = int(p["cond"])
-		var drift: int = randi_range(-6, 7)
+		var drift: int = randi_range(-8, 9)
 		if cond_val < 55:
 			drift += 3
 		elif cond_val > 85:
@@ -2326,18 +2364,19 @@ func advance_half_month() -> Dictionary:
 				ci[kj] = nv
 				cj[ki] = nv
 
-	# 推進日期 (每個月 4 週：第1/3週專注球會內部運作與特訓，第2/4週迎來焦點大戰！)
+	# 推進日期 (每個月 4 週，雙循環主客場聯賽＋月底秘書總結報告！)
 	var year_ended: bool = false
 	var year_summary: Dictionary = {}
+	var monthly_report: Dictionary = {}
+	var incident: Dictionary = {}
 
 	weekly_ap = MAX_WEEKLY_AP
 	if week < 4:
 		week += 1
 		half = 0 if week <= 2 else 1
 	else:
-		week = 1
-		half = 0
-		month += 1
+		var closed_month: int = month
+		var closed_year: int = year
 		# 每月精品店周邊收益 (亦受地區經濟加成)
 		var shop_lv: int = int(facilities.get("shop", 0))
 		var reg_m: Dictionary = get_region_def()
@@ -2346,18 +2385,467 @@ func advance_half_month() -> Dictionary:
 			funds += merch_rev
 			_record_ledger("官方周邊月度收益", merch_rev)
 
+		monthly_report = _build_monthly_report(closed_year, closed_month)
+		month_w = 0
+		month_d = 0
+		month_l = 0
+		month_gf = 0
+		month_ga = 0
+		month_income = 0
+		month_expense = 0
+		month_fan_delta = 0
+
+		week = 1
+		half = 0
+		month += 1
+
 		if month > 12:
 			year_ended = true
 			year_summary = _process_year_end()
 			toasts.append("第 %d 年賽季圓滿落幕！新球季揭開序幕！" % (year - 1))
+
+	# 隨機特別事件 (球會突發事件／傷患危機／贊助邀約／名宿探班等)
+	_incident_cd = maxi(0, _incident_cd - 1)
+	if not year_ended and _incident_cd <= 0 and randf() < 0.34:
+		incident = roll_random_incident()
+		_incident_cd = randi_range(2, 4)
 
 	_update_calendar_secretary_msg(year_ended)
 	var toast_str: String = " / ".join(toasts)
 	return {
 		"year_ended": year_ended,
 		"year_summary": year_summary,
+		"monthly_report": monthly_report,
+		"incident": incident,
 		"toast": toast_str,
 	}
+
+
+func _build_monthly_report(rep_year: int, rep_month: int) -> Dictionary:
+	var matches: int = month_w + month_d + month_l
+	var net_val: int = month_income - month_expense
+	var cur_rank: int = get_player_rank()
+	var grade: String = "B"
+	var comment: String = ""
+	if matches == 0:
+		grade = "A" if net_val >= 0 else "B"
+		comment = "今個月無正式賽事，球會專心冬訓同營運調整，財政%s，下個月正式迎戰強敵！" % ("穩健" if net_val >= 0 else "略見支出")
+	else:
+		var win_rate: float = float(month_w) / float(maxi(1, matches))
+		if win_rate >= 0.70 and net_val >= 0:
+			grade = "S"
+			comment = "老闆太勁啦！今個月戰績同財政雙豐收，全城球迷都為 %s 瘋狂，繼續保持氣勢衝冠！" % club_name
+		elif win_rate >= 0.50:
+			grade = "A"
+			comment = "今個月表現唔錯，積分榜穩居第 %d 位，球員狀態正逐步上揚！" % cur_rank
+		elif month_l >= month_w + 2:
+			grade = "C"
+			comment = "今個月戰績有啲吃力，建議返練習場微調陣型同加強針對性特訓，下月反彈！"
+		else:
+			grade = "B"
+			comment = "今個月戰績平穩，目前排聯賽第 %d 位，不妨留意球探名單補強關鍵位置。" % cur_rank
+	return {
+		"year": rep_year,
+		"month": rep_month,
+		"w": month_w,
+		"d": month_d,
+		"l": month_l,
+		"gf": month_gf,
+		"ga": month_ga,
+		"matches": matches,
+		"income": month_income,
+		"expense": month_expense,
+		"net": net_val,
+		"funds": funds,
+		"fans": fans,
+		"fan_delta": month_fan_delta,
+		"rank": cur_rank,
+		"team_count": league_table.size(),
+		"division": division,
+		"grade": grade,
+		"comment": comment,
+	}
+
+
+func roll_random_incident() -> Dictionary:
+	var star_p: Dictionary = squad[0] if not squad.is_empty() else {}
+	var star_ovr: int = -1
+	var young_p: Dictionary = star_p
+	for sp: Dictionary in squad:
+		if int(sp.get("study_left", 0)) > 0:
+			continue
+		var ov: int = calc_overall(sp)
+		if ov > star_ovr:
+			star_ovr = ov
+			star_p = sp
+		if int(sp.get("age", 25)) <= 23 and int(sp.get("injured_left", 0)) == 0:
+			young_p = sp
+	var star_name: String = String(star_p.get("name", "球隊核心"))
+	var star_id: int = int(star_p.get("id", -1))
+	var young_name: String = String(young_p.get("name", star_name))
+	var young_id: int = int(young_p.get("id", star_id))
+
+	var pool: Array[Dictionary] = [
+		{
+			"id": "flu_outbreak",
+			"tag": "【突發傷患危機】",
+			"accent": "#e04850",
+			"title": "更衣室爆發季節性流感！",
+			"desc": "秘書緊急匯報：練習場有幾名球員開始發燒咳嗽，若果唔即刻隔離消毒，主力好大機會缺陣未來兩週賽事！",
+			"choice_a": "聘醫療隊全面隔離消毒 (-¥1,200萬｜零傷患＋狀態回復)",
+			"choice_b": "節省開支自然休養 (免費｜隨機1-2名主力缺陣2週)",
+			"target_id": star_id,
+		},
+		{
+			"id": "sponsor_tv_ad",
+			"tag": "【商業贊助邀約】",
+			"accent": "#f2be42",
+			"title": "電視台誠邀拍攝黃金時段廣告！",
+			"desc": "本地人氣飲料品牌睇中我哋王牌【%s】，出價 ¥2,800萬 邀請拍熱血足球廣告，但拍攝會令主力消耗少少體力。" % star_name,
+			"choice_a": "答應拍攝 (+¥2,800萬｜球迷 +500｜主力疲勞 +12)",
+			"choice_b": "婉拒專心備戰 (全隊狀態 +7｜正選連攜 +2)",
+			"target_id": star_id,
+		},
+		{
+			"id": "rainstorm_pitch",
+			"tag": "【場地突發事故】",
+			"accent": "#4aa8ff",
+			"title": "特大暴雨令訓練場草皮積水！",
+			"desc": "連續幾日黑雨令主場及訓練場草皮嚴重積水，工程師警告照常操練容易令球員扭傷腳踝。",
+			"choice_a": "緊急搶修排水系統 (-¥1,500萬｜草皮保養完善＋防傷)",
+			"choice_b": "克服環境照常雨戰操練 (免費｜全隊體能微升但有輕傷風險)",
+			"target_id": young_id,
+		},
+		{
+			"id": "youth_prodigy",
+			"tag": "【街頭球探奇遇】",
+			"accent": "#34d685",
+			"title": "神秘天才少年現身練習場試腳！",
+			"desc": "球探喺街場發掘到一名 18 歲超有靈氣嘅街頭波王，佢主動提出免費參加試訓，老闆點決定？",
+			"choice_a": "立即簽入青訓一隊 (免費簽入18歲高潛新星／陣滿則獎金)",
+			"choice_b": "推薦畀地區足總換取培訓津貼 (+¥1,000萬｜球迷 +300)",
+			"target_id": -1,
+		},
+		{
+			"id": "locker_tension",
+			"tag": "【更衣室突發事件】",
+			"accent": "#e87842",
+			"title": "正選同後備球員因上陣時間鬧意見！",
+			"desc": "更衣室氣氛有啲繃緊，幾名後備球員不滿出場機會太少，同主力產生口角，必須由老闆親自拍板處理。",
+			"choice_a": "請全隊食慶功燒肉聚餐 (-¥800萬｜全隊連攜 +4｜狀態 +9)",
+			"choice_b": "鐵腕罰款嚴明軍紀 (+¥500萬｜連攜 -2｜紀律維持)",
+			"target_id": star_id,
+		},
+		{
+			"id": "foreign_legend_visit",
+			"tag": "【名宿驚喜探班】",
+			"accent": "#ffd14a",
+			"title": "世界級傳奇名宿突訪球會！",
+			"desc": "一位曾經捧起世界盃嘅傳奇球星剛好到訪本地，主動提出願意指導【%s】同年輕球員射門同盤扭心得！" % club_name,
+			"choice_a": "重金安排閉門名宿特訓 (-¥1,800萬｜3名球員能力 +2 兼有機會覺醒)",
+			"choice_b": "舉辦公開簽名見面會 (+¥1,200萬｜球迷 +900)",
+			"target_id": star_id,
+		},
+		{
+			"id": "mega_offer",
+			"tag": "【海外豪門關注】",
+			"accent": "#a67cff",
+			"title": "歐洲球會睇中我哋王牌【%s】！" % star_name,
+			"desc": "歐洲球探連日現場觀察【%s】，並透過經理人提出高額商業肖像及交流合作費，球會內外議論紛紛。" % star_name,
+			"choice_a": "高調宣布非賣品留隊 (王牌狀態 +15｜球迷 +600)",
+			"choice_b": "接受海外商業肖像合作 (+¥3,500萬｜王牌疲勞 +10)",
+			"target_id": star_id,
+		},
+		{
+			"id": "derby_fever",
+			"tag": "【全城足球熱潮】",
+			"accent": "#32c8ff",
+			"title": "街坊商會發起全城應援巡遊！",
+			"desc": "【%s】當地商會同球迷會想合辦大型嘉年華為球隊打氣，電視台同報紙都會大幅報道！" % hometown,
+			"choice_a": "球會贊助派發紀念頸巾 (-¥1,000萬｜球迷 +1,300｜全隊狀態 +8)",
+			"choice_b": "順勢推出限量版主場波衫 (+¥2,400萬｜球迷 +350)",
+			"target_id": -1,
+		},
+		{
+			"id": "training_breakthrough",
+			"tag": "【特訓靈感爆發】",
+			"accent": "#46e08a",
+			"title": "【%s】深夜主動留低加操！" % young_name,
+			"desc": "秘書巡視練習場時發現【%s】喺射燈下瘋狂練波，好似搵到突破樽頸嘅訣竅，但連續加操亦會增加疲勞。" % young_name,
+			"choice_a": "安排教練陪同強化特訓 (該球員兩項能力 +2｜疲勞 +10)",
+			"choice_b": "勸返去休息保護身體 (疲勞歸零｜狀態直上 100%)",
+			"target_id": young_id,
+		},
+		{
+			"id": "referee_seminar",
+			"tag": "【足總高強度友賽】",
+			"accent": "#6ec2ff",
+			"title": "外隊突邀進行閉門熱身友賽！",
+			"desc": "一支海外勁旅途經本地，誠邀我哋踢一場高強度閉門熱身賽，實戰經驗極之寶貴，但亦有可能擦傷碰撞。",
+			"choice_a": "接受挑戰以賽代練 (全隊戰術/速度成長＋連攜 +3｜微風險輕傷)",
+			"choice_b": "改為錄影戰術分析課 (全隊疲勞 -14｜狀態 +6)",
+			"target_id": star_id,
+		},
+	]
+	return pool[randi() % pool.size()]
+
+
+func resolve_incident(inc: Dictionary, choice_idx: int) -> Dictionary:
+	var inc_id: String = String(inc.get("id", ""))
+	var tid: int = int(inc.get("target_id", -1))
+	var target_p: Dictionary = {}
+	for sp: Dictionary in squad:
+		if int(sp.get("id", -1)) == tid:
+			target_p = sp
+			break
+	if target_p.is_empty() and not squad.is_empty():
+		target_p = squad[0]
+
+	var summary: String = ""
+	var headline: String = String(inc.get("title", "球會事件"))
+	var is_positive: bool = true
+
+	match inc_id:
+		"flu_outbreak":
+			if choice_idx == 0:
+				var cost: int = mini(funds, 1200)
+				funds -= cost
+				_record_ledger("特別事件：醫療隊隔離消毒", -cost)
+				for sp: Dictionary in squad:
+					sp["fatigue"] = maxi(0, int(sp["fatigue"]) - 8)
+					sp["cond"] = clampi(int(sp["cond"]) + 5, 20, 100)
+				summary = "醫療隊迅速控制疫情，全隊零人感染，狀態反而回升！"
+			else:
+				var affected: Array[String] = []
+				var candidates: Array[Dictionary] = []
+				for sp: Dictionary in squad:
+					if int(sp["injured_left"]) == 0 and int(sp["study_left"]) == 0:
+						candidates.append(sp)
+				candidates.shuffle()
+				var cnt: int = mini(randi_range(1, 2), candidates.size())
+				for i: int in range(cnt):
+					candidates[i]["injured_left"] = 2
+					candidates[i]["cond"] = maxi(25, int(candidates[i]["cond"]) - 18)
+					affected.append(String(candidates[i]["name"]))
+				is_positive = false
+				summary = "流感喺更衣室蔓延！%s 需要隔離休養 2 週。" % ("、".join(affected) if not affected.is_empty() else "後備球員")
+
+		"sponsor_tv_ad":
+			if choice_idx == 0:
+				funds += 2800
+				fans += 500
+				month_fan_delta += 500
+				_record_ledger("特別事件：電視廣告代言費", 2800)
+				if not target_p.is_empty():
+					target_p["fatigue"] = mini(100, int(target_p["fatigue"]) + 12)
+				summary = "廣告播出後全城熱議！進帳 ¥2,800萬，新增 500 名球迷！"
+			else:
+				for sp: Dictionary in squad:
+					sp["cond"] = clampi(int(sp["cond"]) + 7, 20, 100)
+				_boost_starter_chemistry(2)
+				summary = "球員感受你以足球為先嘅態度，全隊狀態 +7、正選連攜提升！"
+
+		"rainstorm_pitch":
+			if choice_idx == 0:
+				var cost2: int = mini(funds, 1500)
+				funds -= cost2
+				_record_ledger("特別事件：緊急搶修排水草皮", -cost2)
+				for sp: Dictionary in squad:
+					sp["cond"] = clampi(int(sp["cond"]) + 4, 20, 100)
+				summary = "草皮排水系統迅速復原，球員喺頂級草地安心備戰！"
+			else:
+				for sp: Dictionary in squad:
+					var st: Array = sp["stats"] as Array
+					var cp: Array = sp["cap"] as Array
+					if int(st[2]) < int(cp[2]) and randf() < 0.35:
+						st[2] = mini(int(cp[2]), int(st[2]) + 1)
+				if not target_p.is_empty() and randf() < 0.45 and int(target_p["injured_left"]) == 0:
+					target_p["injured_left"] = 1
+					is_positive = false
+					summary = "大雨下操練鍛鍊出頑強體能，但 %s 唔小心滑倒拉傷，需休養 1 週！" % String(target_p["name"])
+				else:
+					summary = "全隊冒雨苦練展現鐵血意志，多名球員體能獲得成長，幸運避過傷患！"
+
+		"youth_prodigy":
+			if choice_idx == 0:
+				if squad.size() < MAX_SQUAD_SIZE:
+					var pos_choices: Array[String] = ["FW", "MF", "DF"]
+					var rpos: String = pos_choices[randi() % pos_choices.size()]
+					var first_names: Array[String] = ["林", "陳", "張", "黃", "李", "中村", "佐伯", "森田"]
+					var last_names: Array[String] = ["天翔", "逸風", "駿朗", "星海", "翔太", "耀陽", "健一", "浩然"]
+					var pname: String = first_names[randi() % first_names.size()] + last_names[randi() % last_names.size()]
+					var base_st: Array = [62, 34, 60, 64, 68, 56] if rpos == "FW" else ([56, 52, 60, 66, 62, 60] if rpos == "MF" else [40, 64, 62, 50, 60, 58])
+					var base_cp: Array = [90, 54, 84, 88, 92, 82] if rpos == "FW" else ([82, 76, 86, 92, 86, 88] if rpos == "MF" else [62, 90, 88, 74, 84, 86])
+					var newbie: Dictionary = _create_player_dict(
+						pname, rpos, "香港", 18, "早熟", "天才", "街場奇才",
+						base_st, base_cp, 520, 3, false, 0, 2
+					)
+					squad.append(newbie)
+					_init_player_chemistry_for_new(newbie)
+					summary = "★ 執到寶！18 歲街場奇才【%s (%s)】正式免費加盟一隊，潛力直逼頂級球星！" % [pname, rpos]
+				else:
+					funds += 1500
+					_record_ledger("特別事件：青訓奇才推薦獎金", 1500)
+					summary = "一隊名單已滿，但你成功推薦該天才少年，獲發 ¥1,500萬 培育獎金！"
+			else:
+				funds += 1000
+				fans += 300
+				month_fan_delta += 300
+				_record_ledger("特別事件：地區青訓津貼", 1000)
+				summary = "球會獲地區足總嘉許，進帳 ¥1,000萬 津貼兼新增 300 名球迷！"
+
+		"locker_tension":
+			if choice_idx == 0:
+				var cost3: int = mini(funds, 800)
+				funds -= cost3
+				_record_ledger("特別事件：全隊燒肉聚餐", -cost3)
+				_boost_starter_chemistry(4)
+				for sp: Dictionary in squad:
+					sp["cond"] = clampi(int(sp["cond"]) + 9, 20, 100)
+				summary = "一餐燒肉冰釋前嫌！全隊笑聲不斷，連攜 +4、狀態大幅飆升！"
+			else:
+				funds += 500
+				_record_ledger("特別事件：隊內紀律罰款", 500)
+				_boost_starter_chemistry(-2)
+				is_positive = false
+				summary = "你嚴厲整頓更衣室紀律，收繳 ¥500萬 罰款，但短期內球員連攜微跌。"
+
+		"foreign_legend_visit":
+			if choice_idx == 0:
+				var cost4: int = mini(funds, 1800)
+				funds -= cost4
+				_record_ledger("特別事件：世界級名宿閉門特訓", -cost4)
+				var pick_pool: Array[Dictionary] = squad.duplicate()
+				pick_pool.shuffle()
+				var boosted: Array[String] = []
+				var awakens: Array[String] = []
+				for i: int in range(mini(3, pick_pool.size())):
+					var pp: Dictionary = pick_pool[i]
+					var st: Array = pp["stats"] as Array
+					var cp: Array = pp["cap"] as Array
+					var ax: int = _pick_weighted_stat_for_pos(String(pp["pos"]))
+					st[ax] = mini(int(cp[ax]), int(st[ax]) + 2)
+					st[3] = mini(int(cp[3]), int(st[3]) + 1)
+					boosted.append(String(pp["name"]))
+					for an: String in check_skill_awakenings(pp):
+						awakens.append(an)
+				summary = "名宿親授秘技！%s 能力即時飛躍！%s" % ["、".join(boosted), (" " + " ".join(awakens)) if not awakens.is_empty() else ""]
+			else:
+				funds += 1200
+				fans += 900
+				month_fan_delta += 900
+				_record_ledger("特別事件：名宿見面會周邊收益", 1200)
+				summary = "見面會逼爆主場廣場！進帳 ¥1,200萬，狂吸 900 名新球迷！"
+
+		"mega_offer":
+			if choice_idx == 0:
+				fans += 600
+				month_fan_delta += 600
+				if not target_p.is_empty():
+					target_p["cond"] = clampi(int(target_p["cond"]) + 15, 20, 100)
+				summary = "球會強硬宣告【%s】係非賣品！王牌深受感動狀態飆升，球迷 +600！" % String(target_p.get("name", "王牌"))
+			else:
+				funds += 3500
+				_record_ledger("特別事件：海外球會肖像合作費", 3500)
+				if not target_p.is_empty():
+					target_p["fatigue"] = mini(100, int(target_p["fatigue"]) + 10)
+				summary = "順利簽訂海外商業肖像合作協議，球會大賺 ¥3,500萬 營運資金！"
+
+		"derby_fever":
+			if choice_idx == 0:
+				var cost5: int = mini(funds, 1000)
+				funds -= cost5
+				_record_ledger("特別事件：全城球迷應援嘉年華", -cost5)
+				fans += 1300
+				month_fan_delta += 1300
+				for sp: Dictionary in squad:
+					sp["cond"] = clampi(int(sp["cond"]) + 8, 20, 100)
+				summary = "全城變成球會應援海！狂增 1,300 名鐵桿球迷，全隊士氣爆燈！"
+			else:
+				funds += 2400
+				fans += 350
+				month_fan_delta += 350
+				_record_ledger("特別事件：限量主場波衫熱賣", 2400)
+				summary = "限量版波衫開賣即秒殺！進帳 ¥2,400萬，新增 350 名球迷！"
+
+		"training_breakthrough":
+			if choice_idx == 0 and not target_p.is_empty():
+				var st_b: Array = target_p["stats"] as Array
+				var cp_b: Array = target_p["cap"] as Array
+				var a1: int = _pick_weighted_stat_for_pos(String(target_p["pos"]))
+				var a2: int = (a1 + 3) % 6
+				st_b[a1] = mini(int(cp_b[a1]), int(st_b[a1]) + 2)
+				st_b[a2] = mini(int(cp_b[a2]), int(st_b[a2]) + 2)
+				target_p["fatigue"] = mini(100, int(target_p["fatigue"]) + 10)
+				var aw_list: Array[String] = check_skill_awakenings(target_p)
+				summary = "【%s】成功突破樽頸，兩項核心能力 +2！%s" % [String(target_p["name"]), (" " + " ".join(aw_list)) if not aw_list.is_empty() else ""]
+			elif not target_p.is_empty():
+				target_p["fatigue"] = 0
+				target_p["cond"] = 100
+				summary = "【%s】聽從老闆建議充分休息，疲勞歸零、狀態直達巔峰 100%！" % String(target_p["name"])
+
+		"referee_seminar":
+			if choice_idx == 0:
+				_boost_starter_chemistry(3)
+				for i: int in range(mini(11, squad.size())):
+					var pp: Dictionary = squad[i]
+					var st: Array = pp["stats"] as Array
+					var cp: Array = pp["cap"] as Array
+					if randf() < 0.45 and int(st[5]) < int(cp[5]):
+						st[5] = mini(int(cp[5]), int(st[5]) + 1)
+					if randf() < 0.35 and int(st[4]) < int(cp[4]):
+						st[4] = mini(int(cp[4]), int(st[4]) + 1)
+				if not target_p.is_empty() and randf() < 0.28 and int(target_p["injured_left"]) == 0:
+					target_p["injured_left"] = 1
+					is_positive = false
+					summary = "熱身賽打出超高水準，全隊連攜 +3 及戰術成長，可惜 %s 碰撞輕傷休養 1 週。" % String(target_p["name"])
+				else:
+					summary = "高強度熱身賽大獲成功！全隊連攜 +3，多名主力戰術與速度同步提升！"
+			else:
+				for sp: Dictionary in squad:
+					sp["fatigue"] = maxi(0, int(sp["fatigue"]) - 14)
+					sp["cond"] = clampi(int(sp["cond"]) + 6, 20, 100)
+				summary = "戰術講座輕鬆充實，全隊疲勞大幅下降 -14，狀態明顯回勇！"
+
+	if summary == "":
+		summary = "事件已妥善處理，球會運作如常。"
+	secretary_msg = summary
+	return {
+		"title": headline,
+		"summary": summary,
+		"positive": is_positive,
+	}
+
+
+func _boost_starter_chemistry(delta: int) -> void:
+	if squad.size() < 2:
+		return
+	var lim: int = mini(11, squad.size())
+	for i: int in range(lim):
+		var pi: Dictionary = squad[i]
+		var ci: Dictionary = pi["chem"] as Dictionary
+		for j: int in range(i + 1, lim):
+			var pj: Dictionary = squad[j]
+			var cj: Dictionary = pj["chem"] as Dictionary
+			var ki: String = str(int(pi["id"]))
+			var kj: String = str(int(pj["id"]))
+			var nv: int = clampi(int(ci.get(kj, 44)) + delta, 0, 100)
+			ci[kj] = nv
+			cj[ki] = nv
+
+
+func _init_player_chemistry_for_new(new_p: Dictionary) -> void:
+	var nid: String = str(int(new_p["id"]))
+	var nchem: Dictionary = new_p.get("chem", {}) as Dictionary
+	for op: Dictionary in squad:
+		var oid: String = str(int(op["id"]))
+		if oid == nid:
+			continue
+		var base_c: int = randi_range(38, 56)
+		nchem[oid] = base_c
+		var ochem: Dictionary = op.get("chem", {}) as Dictionary
+		ochem[nid] = base_c
+	new_p["chem"] = nchem
 
 
 func _process_year_end() -> Dictionary:
@@ -2529,28 +3017,47 @@ func _build_season_schedule() -> void:
 		league_table.append(row)
 		rivals.append(row)
 
-	# 18 輪聯賽時間點 (設於每月第2週與第4週，令第1週/第3週有充裕空間經營練習與球會內部！)
-	var league_slots: Array = [
-		[2, 4], [3, 2], [3, 4], [4, 2], [4, 4], [5, 2],
-		[5, 4], [6, 2], [6, 4], [7, 4], [8, 2], [8, 4],
-		[9, 2], [10, 2], [10, 4], [11, 2], [11, 4], [12, 2],
-	]
+	# 真實雙循環主客場制：同級每支球隊均對賽主場及作客各一次！
+	# J2 (11 支對手 -> 22 輪雙循環)；J1 (15 支對手 -> 30 輪雙循環)，9月第4週預留予 J聯賽盃決賽
+	var league_slots: Array = []
+	if division == "J1":
+		league_slots = [
+			[2, 2], [2, 3], [2, 4], [3, 1], [3, 3], [3, 4],
+			[4, 1], [4, 3], [4, 4], [5, 1], [5, 3], [5, 4],
+			[6, 1], [6, 3], [6, 4], [7, 2], [7, 4], [8, 1],
+			[8, 3], [8, 4], [9, 1], [9, 2], [9, 3], [10, 1],
+			[10, 3], [10, 4], [11, 1], [11, 3], [11, 4], [12, 2],
+		]
+	else:
+		league_slots = [
+			[2, 2], [2, 4], [3, 2], [3, 4], [4, 2], [4, 4],
+			[5, 2], [5, 4], [6, 1], [6, 3], [7, 2], [7, 4],
+			[8, 2], [8, 4], [9, 1], [9, 3], [10, 2], [10, 4],
+			[11, 1], [11, 3], [12, 1], [12, 3],
+		]
 
 	var shuffled: Array[Dictionary] = rivals.duplicate()
 	shuffled.shuffle()
 	var comp_label: String = "J1聯賽" if division == "J1" else "J2聯賽"
+	var n_rivals: int = shuffled.size()
+	var total_rounds: int = mini(league_slots.size(), n_rivals * 2)
 
-	for i: int in range(league_slots.size()):
+	for i: int in range(total_rounds):
 		var slot: Array = league_slots[i] as Array
 		var m_s: int = int(slot[0])
 		var w_s: int = int(slot[1])
-		var opp: Dictionary = shuffled[i % shuffled.size()]
-		var is_home_match: bool = (i % 2 == 0)
+		var is_second_leg: bool = (i >= n_rivals)
+		var r_idx: int = i % n_rivals
+		var opp: Dictionary = shuffled[r_idx]
+		var first_leg_home: bool = (r_idx % 2 == 0)
+		var is_home_match: bool = (not first_leg_home) if is_second_leg else first_leg_home
 		fixtures.append({
 			"id": _next_fixture_id,
 			"month": m_s,
 			"week": w_s,
 			"half": 0 if w_s <= 2 else 1,
+			"round_no": i + 1,
+			"leg": 2 if is_second_leg else 1,
 			"opp_id": String(opp["id"]),
 			"opp_name": String(opp["name"]),
 			"opp_power": int(opp["power"]),
@@ -2570,6 +3077,8 @@ func _build_season_schedule() -> void:
 		"month": 9,
 		"week": 4,
 		"half": 1,
+		"round_no": 0,
+		"leg": 1,
 		"opp_id": String(cup_boss["id"]),
 		"opp_name": String(cup_boss["name"]),
 		"opp_power": int(cup_boss["power"]) - (4 if division == "J2" else 0),
@@ -2625,15 +3134,18 @@ func _simulate_ai_round(exclude_opp_id: String) -> void:
 
 
 func _quick_score_sim(pwr_a: int, pwr_b: int, a_is_home: bool) -> Array:
-	var diff: float = float(pwr_a - pwr_b) + (2.5 if a_is_home else -2.5)
-	var exp_a: float = clampf(1.25 + diff * 0.045, 0.25, 3.6)
-	var exp_b: float = clampf(1.25 - diff * 0.045, 0.25, 3.6)
+	var form_swing: float = randf_range(-4.8, 4.8)
+	if randf() < 0.14:
+		form_swing += randf_range(-6.0, 6.0)
+	var diff: float = float(pwr_a - pwr_b) + (2.8 if a_is_home else -2.8) + form_swing
+	var exp_a: float = clampf(1.28 + diff * 0.046, 0.25, 3.85)
+	var exp_b: float = clampf(1.28 - diff * 0.046, 0.25, 3.85)
 	var ga: int = 0
 	var gb: int = 0
-	for _i: int in range(5):
-		if randf() < exp_a * 0.22:
+	for _i: int in range(6):
+		if randf() < exp_a * 0.20:
 			ga += 1
-		if randf() < exp_b * 0.22:
+		if randf() < exp_b * 0.20:
 			gb += 1
 	return [ga, gb]
 
@@ -2754,6 +3266,10 @@ func _find_slot_for_role(role: String) -> int:
 
 
 func _record_ledger(desc: String, amount: int) -> void:
+	if amount > 0:
+		month_income += amount
+	elif amount < 0:
+		month_expense += (-amount)
 	ledger.push_front({
 		"year": year,
 		"month": month,

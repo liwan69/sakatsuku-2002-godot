@@ -242,11 +242,41 @@ const ATTACK_PATTERNS: Array = [
 		"is_defensive": true,
 		"is_set_piece": false,
 		"setup_txt": "門將已失位！對手近距離攻門滾向白界線，%s 拼命飛奔回門線！",
-		"shot_txt": "千鈞一髮！！%s 喺白界線前飛身大腳解圍，硬生生救回一球！！",
+		"shot_txt": "千鈞一髮！！%s 喺白界線前飛身剷出解圍，硬生生救回一球！！",
 		"goal_txt": "價值連城嘅門線解圍！%s 成為防線英雄！！",
 		"bonus": 0.0,
 		"shot_spd": 17.5,
 		"loft": 5.2,
+		"curve_z": 0.0,
+	},
+	{
+		"id": "volley_strike",
+		"name": "禁區凌空窩利抽射",
+		"tag": "窩利抽射",
+		"weight": 8,
+		"is_defensive": false,
+		"is_set_piece": false,
+		"setup_txt": "邊路高波斜傳至禁區頂！%s 睇準落點唔等波跌地直接起腳！",
+		"shot_txt": "一腳凌空窩利！！%s 側身抽射炮彈直轟龍門上角！！",
+		"goal_txt": "世界級窩利入球！！%s 凌空抽射完美破網！！",
+		"bonus": 1.8,
+		"shot_spd": 22.8,
+		"loft": 3.0,
+		"curve_z": -0.9,
+	},
+	{
+		"id": "header_clearance",
+		"name": "禁區高空頭槌解圍",
+		"tag": "頭槌解圍",
+		"weight": 7,
+		"is_defensive": true,
+		"is_set_piece": false,
+		"setup_txt": "對手邊路吊出危險高空傳中直飛小禁區！%s 搶佔制空點準備迎頂！",
+		"shot_txt": "制空霸權！！%s 騰空躍起力壓前鋒，一記強勁頭槌將皮球頂出禁區外！！",
+		"goal_txt": "漂亮頭槌解圍！%s 高空防守滴水不漏！！",
+		"bonus": 0.0,
+		"shot_spd": 16.0,
+		"loft": 6.0,
 		"curve_z": 0.0,
 	},
 ]
@@ -3049,6 +3079,22 @@ func _issue_card_to_agent(idx: int, straight_red: bool = false) -> void:
 
 
 func _maybe_trigger_foul_card(def_team: int, chance: float) -> void:
+	# 偶發場上突發傷情／抽筋事件（特別喺下半場疲勞偏高時出現，增加臨場換人與比賽隨機張力！）
+	if _minute >= 48.0 and _rng.randf() < 0.08:
+		var victim_idx: int = _pick_role_agent(_rng.randi_range(0, 1), ["FW", "MF", "DF"])
+		if victim_idx >= 0 and victim_idx < _agents.size():
+			var va: Dictionary = _agents[victim_idx] as Dictionary
+			if float(va.get("stamina", 100.0)) < 68.0 and not bool(va.get("sent_off", false)):
+				va["stamina"] = minf(float(va.get("stamina", 50.0)), 22.0)
+				var vp: Dictionary = va.get("player", {}) as Dictionary
+				var vname: String = String(vp.get("name", "隊員"))
+				var vteam: String = _club_name if int(va.get("team", 0)) == 0 else _opp_name
+				var min_k: int = clampi(int(floorf(_minute)), 1, 90)
+				var kind_s: String = "小腿抽筋" if _rng.randf() < 0.55 else "硬碰撞傷大腿"
+				_card_events.append("%d' [傷情] %s %s" % [min_k, vname, kind_s])
+				sfx_requested.emit("whistle")
+				commentary_posted.emit("突發", "【突發傷情 %d'】%s 嘅 %s 拼搶後疑似%s，體力急跌！建議考慮換人調動！" % [min_k, vteam, vname, kind_s])
+				_emit_match_hud_snapshot()
 	if _rng.randf() > chance:
 		return
 	var idx: int = _pick_role_agent(def_team, ["DF", "MF"])
@@ -3926,7 +3972,7 @@ func _step_active_highlight(dt: float) -> void:
 		_update_all_highlight_agents(dt, manual_d)
 
 		if pat_id == "sliding_tackle_block":
-			# 進攻球員加速殺向禁區，防守中堅斜刺飛鏟斷波解圍！
+			# 進攻球員加速殺向禁區，防守中堅斜刺飛剷斷波解圍！
 			_move_agent_toward(creator_idx, s_target, 7.2, dt)
 			var c_now: Vector3 = (_agents[creator_idx] as Dictionary)["pos"] as Vector3
 			_move_agent_toward(defender_idx, c_now + Vector3(dir * 0.4, 0.0, 0.0), 9.4, dt)
@@ -3942,8 +3988,51 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_last_team = 1 - team
 					_ball_last_toucher_idx = defender_idx
 					_ball_vel = Vector3(-dir * 12.5, 3.8, float(_hl_cur["flank"]) * 4.5)
-					_kick_spark_timer = 0.35
-					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					_kick_spark_timer = 0.42
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_slide_tackle()
+					sfx_requested.emit("kick")
+					sfx_requested.emit("crowd_roar")
+					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
+					if not def_sk.is_empty():
+						_trigger_hikari(defender_idx, "★ 絕招發動・%s！" % String(def_sk["name"]), String(pat["shot_txt"]) % def_name)
+					else:
+						commentary_posted.emit(String(pat["tag"]), String(pat["shot_txt"]) % def_name)
+					_enter_highlight_aftermath(1.45)
+			return
+
+		elif pat_id == "header_clearance":
+			# 高空傳中飛入禁區，中堅騰空躍起頭槌解圍！
+			var clear_pt: Vector3 = Vector3(dir * 11.4, 0.0, float(_hl_cur["flank"]) * 1.2)
+			if def_phase == 0:
+				_move_agent_toward(defender_idx, clear_pt, 8.6, dt)
+				_move_agent_toward(shooter_idx, clear_pt + Vector3(-dir * 0.85, 0.0, 0.4), 7.0, dt)
+				_ball_owner_idx = creator_idx
+				_attach_ball_to_owner()
+				_hl_stage_timer -= dt
+				if _hl_stage_timer <= 0.0:
+					var sp_c: Vector3 = (_agents[creator_idx] as Dictionary)["pos"] as Vector3
+					_ball_owner_idx = -1
+					_ball_vel = Vector3((clear_pt.x - sp_c.x) / 0.72, 6.2, (clear_pt.z - sp_c.z) / 0.72)
+					((_agents[creator_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					sfx_requested.emit("kick")
+					_hl_cur["def_phase"] = 1
+					_hl_stage_timer = 0.72
+			else:
+				_move_agent_toward(defender_idx, clear_pt, 9.2, dt)
+				_move_agent_toward(shooter_idx, clear_pt + Vector3(-dir * 0.7, 0.0, 0.3), 7.2, dt)
+				_ball_pos += _ball_vel * dt
+				_ball_vel.y -= 11.5 * dt
+				_ball_pos.y = maxf(0.26, _ball_pos.y)
+				_hl_stage_timer -= dt
+				if _hl_stage_timer <= 0.0:
+					_hl_def_highlights_count += 1
+					_ball_owner_idx = -1
+					_ball_last_team = 1 - team
+					_ball_last_toucher_idx = defender_idx
+					_ball_pos.y = 2.05
+					_ball_vel = Vector3(-dir * 16.5, 5.8, float(_hl_cur["flank"]) * 4.2)
+					_kick_spark_timer = 0.36
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_header_clearance()
 					sfx_requested.emit("kick")
 					sfx_requested.emit("crowd_roar")
 					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
@@ -3985,7 +4074,7 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_last_toucher_idx = defender_idx
 					_ball_vel = Vector3.ZERO
 					_emit_carrier_if_changed(true)
-					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_slide_tackle()
 					sfx_requested.emit("kick")
 					sfx_requested.emit("crowd_roar")
 					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
@@ -3997,7 +4086,7 @@ func _step_active_highlight(dt: float) -> void:
 			return
 
 		else:
-			# goal_line_clearance：對手挑過失位門將，後衛狂奔回白界線前飛身大腳解圍！
+			# goal_line_clearance：對手挑過失位門將，後衛狂奔回白界線前飛身飛剷解圍！
 			var goal_pt: Vector3 = Vector3(dir * 14.95, 0.0, 0.0)
 			if def_phase == 0:
 				_move_agent_toward(creator_idx, s_target, 6.8, dt)
@@ -4029,7 +4118,7 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_last_toucher_idx = defender_idx
 					_ball_vel = Vector3(-dir * 16.5, 6.2, float(_hl_cur["flank"]) * 5.0)
 					_kick_spark_timer = 0.45
-					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_kick()
+					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_slide_tackle()
 					sfx_requested.emit("kick")
 					sfx_requested.emit("crowd_roar")
 					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
@@ -4231,7 +4320,10 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	_ball_is_shot = true
 	_ball_shot_team = team
 	_ball_shot_hikari = is_hikari
-	_ball_shot_power = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 2.0)) + (16.0 if is_hikari else 0.0)
+	var shooter_sta: float = float(a.get("stamina", 85.0))
+	var sta_pen: float = -7.5 if shooter_sta < 35.0 else (2.0 if shooter_sta > 80.0 else 0.0)
+	var late_drama: float = _rng.randf_range(-5.5, 6.5) + (3.5 if _minute >= 80.0 else 0.0)
+	_ball_shot_power = atk * 0.62 + tec * 0.38 + float(pat.get("bonus", 2.0)) + sta_pen + late_drama + (16.0 if is_hikari else 0.0)
 	if team == 0:
 		_ball_shot_power += (_my_avg_chem - 45.0) * 0.12
 	_ball_last_team = team
@@ -4239,12 +4331,23 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	_ball_vel = Vector3(to_goal.x * shot_spd, loft, to_goal.z * shot_spd)
 	_hl_ball_curve_z = curve_z
 	_hl_shot_block_checked = false
-	_kick_spark_timer = 0.90 if is_hikari else 0.42
+	_kick_spark_timer = 0.90 if is_hikari else 0.45
 
 	_hl_stage = 2
 	_hl_stage_timer = 1.95
 
-	(a["actor"] as Player3DActor).trigger_kick()
+	var pat_id_s: String = String(_hl_cur.get("pat_id", ""))
+	var shooter_act: Player3DActor = a["actor"] as Player3DActor
+	if pat_id_s == "wing_cross_header" or pat_id_s == "corner_header":
+		_ball_pos.y = maxf(_ball_pos.y, 1.95)
+		shooter_act.trigger_header()
+	elif pat_id_s == "volley_strike" or pat_id_s == "bicycle_volley":
+		_ball_pos.y = maxf(_ball_pos.y, 1.35)
+		shooter_act.trigger_volley()
+	elif pat_id_s == "long_range_screamer" or pat_id_s == "free_kick_curve" or pat_id_s == "penalty_kick":
+		shooter_act.trigger_power_shot()
+	else:
+		shooter_act.trigger_kick()
 	sfx_requested.emit("kick")
 	var gk_idx: int = int(_hl_cur["gk_idx"])
 	var gk_a: Dictionary = _agents[gk_idx] as Dictionary
