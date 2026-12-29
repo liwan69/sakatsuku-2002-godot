@@ -181,6 +181,7 @@ var _off_team_hex: RadarChartControl
 var _off_ops_hb: HBoxContainer
 var _lbl_off_ap: Label
 var _off_left_vb: VBoxContainer
+var _off_status_vb: VBoxContainer
 var _off_dock_hb: HBoxContainer
 var _off_match_day: bool = false
 
@@ -561,6 +562,52 @@ func _make_box(
 	return st
 
 
+func _make_wp_pill(bg: Color, border: Color, bw: int = 2, radius: int = 16, px: int = 12, py: int = 5) -> StyleBoxFlat:
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(bw)
+	sb.set_corner_radius_all(radius)
+	sb.shadow_color = Color(0.0, 0.08, 0.04, 0.32)
+	sb.shadow_size = 4
+	sb.shadow_offset = Vector2(0, 2)
+	sb.content_margin_left = float(px)
+	sb.content_margin_right = float(px)
+	sb.content_margin_top = float(py)
+	sb.content_margin_bottom = float(py)
+	return sb
+
+
+func _add_scenic_bg(parent: Control, tex_path: String, dim_alpha: float = 0.14) -> void:
+	var tex: Texture2D = null
+	if ResourceLoader.exists(tex_path):
+		var res: Resource = ResourceLoader.load(tex_path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	if tex == null:
+		var abs_p: String = ProjectSettings.globalize_path(tex_path)
+		if FileAccess.file_exists(abs_p):
+			var img: Image = Image.new()
+			if img.load(abs_p) == OK and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+	if tex == null:
+		return
+	var tr: TextureRect = TextureRect.new()
+	tr.name = "ScenicBackdrop"
+	tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tr.texture = tex
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(tr)
+	if dim_alpha > 0.01:
+		var veil: ColorRect = ColorRect.new()
+		veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		veil.color = Color(0.03, 0.08, 0.10, dim_alpha)
+		veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(veil)
+
+
 func _make_3d_portrait(kind: String, sz: Vector2, animate: bool = false, player_data: Dictionary = {}, kit_override: Color = Color(0, 0, 0, 0)) -> Control:
 	var p3d: Control = Portrait3DControl.new(sz, animate)
 	if kind == "secretary":
@@ -736,6 +783,7 @@ func _build_title_layer() -> void:
 	_title_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_title_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_title_layer)
+	_add_scenic_bg(_title_layer, "res://assets/textures/stadium_twilight_bg.jpg", 0.22)
 
 	var top_strip: PanelContainer = PanelContainer.new()
 	top_strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -1095,7 +1143,7 @@ func _on_load_saved_game() -> void:
 
 
 # ==============================================================================
-# 1) Office 社長室畫面 (v4.1 家用機級：即時 3D 社長室 ＋ 3D 秘書步出敬禮 ＋ iPhone 大字體與超好撳日程進行鍵)
+# 1) Office 社長室畫面 (v5.8 《Winning Post 10》風格：中央大留白實景社長室＋頂部翠綠橢圓日期徽章＋左翠綠弧形選單帶＋右側白底綠邊成長簡表＋右下破框秘書立繪對話條！)
 # ==============================================================================
 func _build_office_layer() -> void:
 	_office_layer = Control.new()
@@ -1105,244 +1153,232 @@ func _build_office_layer() -> void:
 	_office_layer.visible = false
 	_root.add_child(_office_layer)
 
+	# ── 1. Winning Post 10 頂部輕盈資訊列（左資金球會 / 中央翠綠橢圓日期徽章 / 右聯賽戰力狀態）──
 	var top_bar: PanelContainer = PanelContainer.new()
-	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_left = 0
-	top_bar.offset_top = 0
-	top_bar.offset_right = 0
-	top_bar.offset_bottom = 50
+	top_bar.anchor_left = 0.08
+	top_bar.anchor_right = 0.92
+	top_bar.anchor_top = 0.0
+	top_bar.anchor_bottom = 0.0
+	top_bar.offset_top = 3
+	top_bar.offset_bottom = 42
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_bar.add_theme_stylebox_override("panel", _make_tex_box("office_top", COL_OFFICE_CRIMSON, 12, 3))
+	top_bar.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.11, 0.16, 0.14, 0.86), Color(0.42, 0.80, 0.44, 0.90), 2, 19, 14, 3))
 	_office_layer.add_child(top_bar)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
 	top_hb.add_theme_constant_override("separation", 10)
+	top_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(top_hb)
 
-	var off_badge: PanelContainer = PanelContainer.new()
-	off_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	off_badge.add_theme_stylebox_override("panel", _make_tex_box("strip_blue", Color(0.08, 0.22, 0.56, 0.96), 12, 2))
-	off_badge.add_child(_make_label("Office", 21, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3))
-	top_hb.add_child(off_badge)
-
 	_off_club_flag = ClubFlagControl.new()
-	_off_club_flag.custom_minimum_size = Vector2(44, 28)
+	_off_club_flag.custom_minimum_size = Vector2(38, 24)
 	top_hb.add_child(_off_club_flag)
 
-	_lbl_off_date = _make_label("1年目  1月1週前半", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 3)
-	top_hb.add_child(_lbl_off_date)
+	_lbl_off_funds = _make_label("3億5000万円", 17, Color(0.96, 0.99, 0.94, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_off_funds.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_hb.add_child(_lbl_off_funds)
 
-	_lbl_off_club_info = _make_label("九龍FC [J2 第1位]", 14, Color(0.98, 0.94, 0.82, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
+	# ★ 中央標誌性 Winning Post 10 翠綠橢圓日期徽章！
+	var date_oval: PanelContainer = PanelContainer.new()
+	date_oval.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	date_oval.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.11, 0.48, 0.18, 0.98), Color(0.84, 0.98, 0.78, 0.96), 2, 18, 18, 2))
+	_lbl_off_date = _make_label("1年目  1月/1週", 17, Color(1.0, 1.0, 0.96, 1.0), HORIZONTAL_ALIGNMENT_CENTER, 2)
+	date_oval.add_child(_lbl_off_date)
+	top_hb.add_child(date_oval)
+
+	_lbl_off_club_info = _make_label("九龍FC [J2 第1位・戰力58]", 14, Color(0.88, 0.98, 0.88, 1.0), HORIZONTAL_ALIGNMENT_RIGHT, 2)
 	_lbl_off_club_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lbl_off_club_info.clip_text = true
 	top_hb.add_child(_lbl_off_club_info)
 
-	var fund_plate: PanelContainer = PanelContainer.new()
-	fund_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fp_sb: StyleBox = _make_box(Color(0.06, 0.08, 0.16, 0.86), COL_GOLD, 2, 4, 12, 2)
-	fund_plate.add_theme_stylebox_override("panel", fp_sb)
-	_lbl_off_funds = _make_label("3億5000万円", 20, COL_DIGITAL_CYAN, HORIZONTAL_ALIGNMENT_RIGHT, 2)
-	fund_plate.add_child(_lbl_off_funds)
-	top_hb.add_child(fund_plate)
-
-	# 左側無框錯落手作家用機選單帶（打破呆板工整 AI 框，露出更多 3D 社長室與秘書辦公枱！）
-	var left_rail: MarginContainer = MarginContainer.new()
-	left_rail.anchor_left = 0.008
-	left_rail.anchor_right = 0.255
-	left_rail.anchor_top = 0.108
-	left_rail.anchor_bottom = 0.985
-	left_rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_office_layer.add_child(left_rail)
+	# ── 2. Winning Post 10 左側翠綠半透明流線選單帶（纖巧緊湊，絕不遮擋中央實景社長室！）──
+	var left_arc: PanelContainer = PanelContainer.new()
+	left_arc.anchor_left = 0.0
+	left_arc.anchor_right = 0.178
+	left_arc.anchor_top = 0.092
+	left_arc.anchor_bottom = 0.795
+	var arc_sb: StyleBoxFlat = _make_wp_pill(Color(0.10, 0.42, 0.16, 0.78), Color(0.56, 0.92, 0.44, 0.88), 2, 0, 8, 8)
+	arc_sb.corner_radius_top_right = 24
+	arc_sb.corner_radius_bottom_right = 24
+	left_arc.add_theme_stylebox_override("panel", arc_sb)
+	_office_layer.add_child(left_arc)
 
 	_off_left_vb = VBoxContainer.new()
-	_off_left_vb.add_theme_constant_override("separation", 7)
-	_off_left_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left_rail.add_child(_off_left_vb)
+	_off_left_vb.add_theme_constant_override("separation", 6)
+	left_arc.add_child(_off_left_vb)
 
-	var _wrap_stagger: Callable = func(ctrl: Control, pad_r: int, stretch: float = 1.0) -> MarginContainer:
-		var mc: MarginContainer = MarginContainer.new()
-		mc.add_theme_constant_override("margin_right", pad_r)
-		mc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		mc.size_flags_stretch_ratio = stretch
-		mc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		mc.add_child(ctrl)
-		return mc
+	var _make_wp_nav_btn: Callable = func(txt: String, is_accent: bool = false) -> Button:
+		var b: Button = Button.new()
+		b.text = txt
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var bg_n: Color = Color(0.94, 0.82, 0.14, 0.96) if is_accent else Color(0.08, 0.24, 0.12, 0.88)
+		var bg_h: Color = Color(1.0, 0.90, 0.26, 1.0) if is_accent else Color(0.18, 0.56, 0.24, 0.96)
+		var bdr: Color = Color(1.0, 0.98, 0.80, 0.98) if is_accent else Color(0.58, 0.92, 0.52, 0.82)
+		var t_col: Color = Color(0.10, 0.16, 0.08, 1.0) if is_accent else Color(0.96, 1.0, 0.96, 1.0)
+		b.add_theme_stylebox_override("normal", _make_wp_pill(bg_n, bdr, 2, 12, 10, 4))
+		b.add_theme_stylebox_override("hover", _make_wp_pill(bg_h, Color(1.0, 0.94, 0.42, 1.0), 2, 12, 10, 4))
+		var p_sb: StyleBoxFlat = _make_wp_pill(bg_h.lightened(0.14), Color(1.0, 0.96, 0.52, 1.0), 3, 12, 10, 4)
+		p_sb.content_margin_top = 6.0
+		p_sb.content_margin_bottom = 2.0
+		b.add_theme_stylebox_override("pressed", p_sb)
+		b.add_theme_stylebox_override("focus", _make_wp_pill(bg_h, COL_GOLD, 2, 12, 10, 4))
+		b.add_theme_color_override("font_color", t_col)
+		b.add_theme_color_override("font_hover_color", Color(0.08, 0.14, 0.06, 1.0) if is_accent else Color(1.0, 0.96, 0.52, 1.0))
+		b.add_theme_color_override("font_pressed_color", Color(0.10, 0.16, 0.08, 1.0) if is_accent else Color.WHITE)
+		b.add_theme_font_size_override("font_size", 16)
+		SegaUIAnim.bind_link(b, 1.05, 0.88)
+		return b
 
-	_btn_off_advance = Button.new()
-	_btn_off_advance.text = "▶ 前進一週"
-	_style_link_button(_btn_off_advance, Color(0.10, 0.44, 0.28, 0.94), Color(0.16, 0.60, 0.36, 0.98), COL_GOLD, Color(1.0, 0.98, 0.88, 1.0), 17, 6)
+	_btn_off_advance = _make_wp_nav_btn.call("▶ 進入下週", true)
 	_btn_off_advance.pressed.connect(_on_office_advance_clicked)
-	_off_left_vb.add_child(_wrap_stagger.call(_btn_off_advance, 0, 1.32))
+	_off_left_vb.add_child(_btn_off_advance)
 
-	var btn_ht: Button = Button.new()
-	btn_ht.text = "練習・海外留學"
-	_style_link_button(btn_ht, Color(0.11, 0.30, 0.58, 0.92), Color(0.18, 0.44, 0.78, 0.96), Color(0.68, 0.86, 1.0, 0.92), Color.WHITE, 15, 5)
+	var btn_ht: Button = _make_wp_nav_btn.call("練習・留學", false)
 	btn_ht.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_practice_screen("training")
 	)
-	_off_left_vb.add_child(_wrap_stagger.call(btn_ht, 14, 1.0))
+	_off_left_vb.add_child(btn_ht)
 
-	var btn_tac: Button = Button.new()
-	btn_tac.text = "戰術・3D陣型"
-	_style_link_button(btn_tac, Color(0.12, 0.40, 0.24, 0.92), Color(0.18, 0.54, 0.32, 0.96), Color(0.62, 0.94, 0.72, 0.90), Color.WHITE, 15, 5)
+	var btn_tac: Button = _make_wp_nav_btn.call("戰術・陣型", false)
 	btn_tac.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_tactics_screen()
 	)
-	_off_left_vb.add_child(_wrap_stagger.call(btn_tac, 5, 1.0))
+	_off_left_vb.add_child(btn_tac)
 
-	var btn_hr: Button = Button.new()
-	btn_hr.text = "球探・轉會交涉"
-	_style_link_button(btn_hr, Color(0.56, 0.32, 0.11, 0.92), Color(0.74, 0.44, 0.16, 0.96), COL_GOLD, Color(1.0, 0.97, 0.88, 1.0), 15, 5)
+	var btn_hr: Button = _make_wp_nav_btn.call("球探・轉會", false)
 	btn_hr.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_personnel_screen("scout")
 	)
-	_off_left_vb.add_child(_wrap_stagger.call(btn_hr, 18, 1.0))
+	_off_left_vb.add_child(btn_hr)
 
-	var btn_fac: Button = Button.new()
-	btn_fac.text = "球場・施設擴建"
-	_style_link_button(btn_fac, Color(0.46, 0.16, 0.22, 0.92), Color(0.64, 0.24, 0.30, 0.96), Color(0.96, 0.76, 0.58, 0.90), Color.WHITE, 15, 5)
+	var btn_fac: Button = _make_wp_nav_btn.call("球場・施設", false)
 	btn_fac.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_facilities_screen("build")
 	)
-	_off_left_vb.add_child(_wrap_stagger.call(btn_fac, 9, 1.0))
+	_off_left_vb.add_child(btn_fac)
 
-	# 底部並排雙功能掣（聯賽數據＋系統設定），打破「7條一模一樣長方形疊羅漢」嘅死板排法！
-	var util_hb: HBoxContainer = HBoxContainer.new()
-	util_hb.add_theme_constant_override("separation", 6)
-	util_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	util_hb.size_flags_stretch_ratio = 0.88
-	_off_left_vb.add_child(util_hb)
-
-	var btn_data: Button = Button.new()
-	btn_data.text = "數據室"
-	btn_data.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_data.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_link_button(btn_data, Color(0.18, 0.24, 0.38, 0.92), Color(0.28, 0.38, 0.56, 0.96), COL_CHROME_EDGE, Color.WHITE, 14, 4)
+	var btn_data: Button = _make_wp_nav_btn.call("聯賽・數據", false)
 	btn_data.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_data_screen("table")
 	)
-	util_hb.add_child(btn_data)
+	_off_left_vb.add_child(btn_data)
 
-	var btn_cfg: Button = Button.new()
-	btn_cfg.text = "設定"
-	btn_cfg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_cfg.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_style_link_button(btn_cfg, Color(0.24, 0.20, 0.18, 0.92), Color(0.38, 0.30, 0.24, 0.96), Color(0.86, 0.76, 0.56, 0.88), Color(0.98, 0.95, 0.88, 1.0), 14, 4)
+	var btn_cfg: Button = _make_wp_nav_btn.call("系統・設定", false)
 	btn_cfg.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_settings_modal()
 	)
-	util_hb.add_child(btn_cfg)
+	_off_left_vb.add_child(btn_cfg)
 
-	# 右上秘書進場匯報牌（暖米白日系紙本備忘便條風格，配立體 3D 秘書頭像，完全打破全深藍 AI 框！）
-	_off_sec_card = PanelContainer.new()
-	_off_sec_card.anchor_left = 0.560
-	_off_sec_card.anchor_right = 0.990
-	_off_sec_card.anchor_top = 0.105
-	_off_sec_card.anchor_bottom = 0.320
-	_off_sec_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_off_sec_card.add_theme_stylebox_override("panel", _make_box(Color(0.95, 0.91, 0.82, 0.94), Color(0.68, 0.44, 0.18, 0.95), 2, 6, 10, 6))
-	_office_layer.add_child(_off_sec_card)
-	var st_hb: HBoxContainer = HBoxContainer.new()
-	st_hb.add_theme_constant_override("separation", 8)
-	st_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_off_sec_card.add_child(st_hb)
-	st_hb.add_child(_make_3d_portrait("secretary", Vector2(74, 74), true))
-	_lbl_off_sec_note = _make_label("秘書 佐藤美咲：球會運作順利，請指示行程。", 14, Color(0.18, 0.13, 0.09, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 0)
-	_lbl_off_sec_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_lbl_off_sec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	st_hb.add_child(_lbl_off_sec_note)
+	# ★ 左下角標誌性 Winning Post 10 翠綠圓形「▶ 前進 / 試合開始」主行動鍵！
+	_btn_off_advance_big = Button.new()
+	_btn_off_advance_big.anchor_left = 0.010
+	_btn_off_advance_big.anchor_right = 0.172
+	_btn_off_advance_big.anchor_top = 0.815
+	_btn_off_advance_big.anchor_bottom = 0.985
+	_btn_off_advance_big.text = "▶ 前進一週"
+	_btn_off_advance_big.add_theme_stylebox_override("normal", _make_wp_pill(Color(0.10, 0.56, 0.22, 0.96), Color(0.92, 1.0, 0.80, 0.96), 3, 28, 10, 6))
+	_btn_off_advance_big.add_theme_stylebox_override("hover", _make_wp_pill(Color(0.16, 0.70, 0.28, 1.0), COL_GOLD, 3, 28, 10, 6))
+	_btn_off_advance_big.add_theme_stylebox_override("pressed", _make_wp_pill(Color(0.86, 0.68, 0.10, 1.0), Color.WHITE, 3, 28, 10, 6))
+	_btn_off_advance_big.add_theme_color_override("font_color", Color.WHITE)
+	_btn_off_advance_big.add_theme_font_size_override("font_size", 17)
+	SegaUIAnim.bind_link(_btn_off_advance_big, 1.06, 0.88)
+	_btn_off_advance_big.pressed.connect(_on_office_advance_clicked)
+	_office_layer.add_child(_btn_off_advance_big)
 
-	# 右中球會總實力六角形面板（戰術草皮綠黑板質感，一眼睇晒六維能力！）
+	# ── 3. Winning Post 10 右上懸浮「白底翠綠邊」主力成長簡表 ＋ 緊湊六維圖 ──
+	var right_feed: VBoxContainer = VBoxContainer.new()
+	right_feed.anchor_left = 0.775
+	right_feed.anchor_right = 0.990
+	right_feed.anchor_top = 0.095
+	right_feed.anchor_bottom = 0.635
+	right_feed.add_theme_constant_override("separation", 4)
+	right_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_office_layer.add_child(right_feed)
+
+	var feed_hdr: PanelContainer = PanelContainer.new()
+	feed_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	feed_hdr.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.11, 0.50, 0.19, 0.94), Color(0.82, 0.98, 0.80, 0.94), 2, 12, 10, 3))
+	feed_hdr.add_child(_make_label("◀ 主力狀態・能力變化 ▶", 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 1))
+	right_feed.add_child(feed_hdr)
+
+	_off_status_vb = VBoxContainer.new()
+	_off_status_vb.add_theme_constant_override("separation", 3)
+	_off_status_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right_feed.add_child(_off_status_vb)
+
+	# 精巧白底綠邊六維能力卡（承襲 Winning Post 10 清爽數據圖質感）
 	var hex_card: PanelContainer = PanelContainer.new()
-	hex_card.anchor_left = 0.728
-	hex_card.anchor_right = 0.990
-	hex_card.anchor_top = 0.338
-	hex_card.anchor_bottom = 0.818
+	hex_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	hex_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hex_card.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.25, 0.16, 0.86), COL_GOLD, 2, 6, 8, 5))
-	_office_layer.add_child(hex_card)
-	var hex_vb: VBoxContainer = VBoxContainer.new()
-	hex_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hex_vb.add_theme_constant_override("separation", 2)
-	hex_card.add_child(hex_vb)
-	hex_vb.add_child(_make_label("★ 球會戰術六維評估", 12, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 1))
+	hex_card.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.08, 0.22, 0.14, 0.82), Color(0.56, 0.90, 0.52, 0.90), 2, 14, 6, 4))
+	right_feed.add_child(hex_card)
 	_off_team_hex = RadarChartControl.new()
 	_off_team_hex.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_off_team_hex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_off_team_hex.custom_minimum_size = Vector2(180, 155)
-	hex_vb.add_child(_off_team_hex)
+	_off_team_hex.custom_minimum_size = Vector2(140, 115)
+	hex_card.add_child(_off_team_hex)
 
-	# 中下「本週球會內部運作指令列」（胡桃木配黃銅銘牌質感，與秘書辦公枱呼應！）
+	# ── 4. 輕巧懸浮「本週指令列」（中下不擋主風景，白底綠邊微藥丸按鈕）──
 	var ops_card: PanelContainer = PanelContainer.new()
-	ops_card.anchor_left = 0.268
-	ops_card.anchor_right = 0.716
-	ops_card.anchor_top = 0.678
-	ops_card.anchor_bottom = 0.834
-	ops_card.add_theme_stylebox_override("panel", _make_box(Color(0.24, 0.15, 0.09, 0.86), Color(0.90, 0.74, 0.36, 0.92), 2, 5, 10, 5))
+	ops_card.anchor_left = 0.190
+	ops_card.anchor_right = 0.745
+	ops_card.anchor_top = 0.690
+	ops_card.anchor_bottom = 0.802
+	ops_card.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.96, 0.98, 0.95, 0.88), Color(0.20, 0.62, 0.28, 0.92), 2, 14, 10, 4))
 	_office_layer.add_child(ops_card)
 	var ops_vb: VBoxContainer = VBoxContainer.new()
-	ops_vb.add_theme_constant_override("separation", 3)
+	ops_vb.add_theme_constant_override("separation", 2)
 	ops_card.add_child(ops_vb)
-	_lbl_off_ap = _make_label("★ 本週球會內部運作 (剩餘指令：2 / 2)", 12, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_off_ap = _make_label("★ 本週球會內部指令 (剩餘：2 / 2)", 12, Color(0.10, 0.36, 0.14, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 0)
 	ops_vb.add_child(_lbl_off_ap)
 	_off_ops_hb = HBoxContainer.new()
 	_off_ops_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_off_ops_hb.add_theme_constant_override("separation", 5)
 	ops_vb.add_child(_off_ops_hb)
 
-	# 底部懸浮琺瑯捷徑徽章（無沉重外框，輕盈懸浮於 3D 辦公枱前！）
-	var dock_box: MarginContainer = MarginContainer.new()
-	dock_box.anchor_left = 0.268
-	dock_box.anchor_right = 0.768
-	dock_box.anchor_top = 0.852
-	dock_box.anchor_bottom = 0.985
-	dock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_office_layer.add_child(dock_box)
-
+	# 隱藏式快捷容器（保留與舊動畫調用相容）
 	_off_dock_hb = HBoxContainer.new()
-	_off_dock_hb.add_theme_constant_override("separation", 6)
-	dock_box.add_child(_off_dock_hb)
+	_off_dock_hb.visible = false
+	_office_layer.add_child(_off_dock_hb)
 
-	var shortcuts: Array = [
-		{"en": "Youth", "cn": "留學", "cb": func() -> void: _open_practice_screen("study")},
-		{"en": "TV", "cn": "陣型", "cb": func() -> void: _open_tactics_screen()},
-		{"en": "Scout", "cn": "球探", "cb": func() -> void: _open_personnel_screen("scout")},
-		{"en": "Stad", "cn": "球場", "cb": func() -> void: _open_facilities_screen("build")},
-		{"en": "Save", "cn": "存檔", "cb": func() -> void: _on_save_clicked()},
-		{"en": "Fame", "cn": "殿堂", "cb": func() -> void: _open_data_screen("fame")},
-	]
-	for sc_d: Variant in shortcuts:
-		var sd: Dictionary = sc_d as Dictionary
-		var b: Button = Button.new()
-		b.text = "%s\n%s" % [String(sd["en"]), String(sd["cn"])]
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_tex_button(b, "dock_badge", "strip_blue_hi", Color(0.12, 0.20, 0.38, 0.86), Color.WHITE, 13)
-		var fn: Callable = sd["cb"] as Callable
-		b.pressed.connect(func() -> void:
-			_play_sfx("click")
-			fn.call()
-		)
-		_off_dock_hb.add_child(b)
+	# ── 5. Winning Post 10 標誌性右下「白底翠綠邊秘書對話條」＋「破框高清女秘書立繪 (photo-4.jpg)」！──
+	_off_sec_card = PanelContainer.new()
+	_off_sec_card.anchor_left = 0.190
+	_off_sec_card.anchor_right = 0.985
+	_off_sec_card.anchor_top = 0.822
+	_off_sec_card.anchor_bottom = 0.982
+	_off_sec_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_off_sec_card.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.98, 0.99, 0.97, 0.95), Color(0.22, 0.68, 0.30, 0.96), 3, 18, 16, 8))
+	_office_layer.add_child(_off_sec_card)
 
-	# 右下角超大醒目「▶ 前進一週 / ★ 試合進行！」主按鈕 (iPhone 拇指一撳即推進，絕唔會撳唔到！)
-	_btn_off_advance_big = Button.new()
-	_btn_off_advance_big.anchor_left = 0.78
-	_btn_off_advance_big.anchor_right = 0.99
-	_btn_off_advance_big.anchor_top = 0.835
-	_btn_off_advance_big.anchor_bottom = 0.985
-	_btn_off_advance_big.text = "▶ 前進一週"
-	_style_tex_button(_btn_off_advance_big, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 18)
-	_btn_off_advance_big.pressed.connect(_on_office_advance_clicked)
-	_office_layer.add_child(_btn_off_advance_big)
+	var sec_msg_margin: MarginContainer = MarginContainer.new()
+	sec_msg_margin.add_theme_constant_override("margin_right", 150)
+	sec_msg_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_off_sec_card.add_child(sec_msg_margin)
+
+	_lbl_off_sec_note = _make_label("秘書 佐藤美咲：球會運作順利，請社長指示本週行程！", 15, Color(0.12, 0.18, 0.14, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 0)
+	_lbl_off_sec_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_off_sec_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_off_sec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_off_sec_note.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sec_msg_margin.add_child(_lbl_off_sec_note)
+
+	# ★ 破框彈出高清退地女秘書立繪（疊喺對話條右方並高出頂邊，100% 還原 Winning Post 10！）
+	var pop_sec: Control = _make_3d_portrait("secretary", Vector2(180, 195), true)
+	pop_sec.anchor_left = 0.795
+	pop_sec.anchor_right = 0.995
+	pop_sec.anchor_top = 0.560
+	pop_sec.anchor_bottom = 0.995
+	pop_sec.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_office_layer.add_child(pop_sec)
 
 
 func _enter_office_screen() -> void:
@@ -1350,7 +1386,7 @@ func _enter_office_screen() -> void:
 	_in_match = false
 	_hide_all_layers()
 	_office_layer.visible = true
-	_flash_screen_wipe(Color(0.24, 0.08, 0.14, 0.42))
+	_flash_screen_wipe(Color(0.08, 0.30, 0.14, 0.35))
 	if world_3d != null:
 		world_3d.sync_club_visuals(state)
 		world_3d.set_camera_mode("office")
@@ -1358,30 +1394,52 @@ func _enter_office_screen() -> void:
 	if audio != null:
 		audio.set_music_mode("office")
 	_refresh_office_screen()
-	SegaUIAnim.cascade_children(_off_left_vb, Vector2.ZERO, 0.035, 0.22)
-	SegaUIAnim.cascade_children(_off_dock_hb, Vector2.ZERO, 0.035, 0.22)
+	SegaUIAnim.cascade_children(_off_left_vb, Vector2.ZERO, 0.032, 0.20)
 	if _off_sec_card != null:
-		SegaUIAnim.fade_slide_control(_off_sec_card, 0.0, 0.94, 0.28)
+		SegaUIAnim.fade_slide_control(_off_sec_card, 0.0, 0.95, 0.24)
 
 
 func _refresh_office_screen() -> void:
 	if state == null:
 		return
 	var reg: Dictionary = state.get_region_def()
-	_lbl_off_date.text = "%d年目  %d月 第%d週" % [state.year, state.month, state.week]
+	_lbl_off_date.text = "%d年目  %d月/%d週" % [state.year, state.month, state.week]
 	_lbl_off_funds.text = GameState.format_yen(state.funds)
-	_lbl_off_club_info.text = "%s (%s・經濟%s) [%s 第%d位・戰力%d]" % [
-		state.club_name, String(reg["name"]), String(reg["econ_rank"]),
-		state.division, state.get_player_rank(), state.get_team_power()
+	_lbl_off_club_info.text = "%s [%s 第%d位・戰力%d]" % [
+		state.club_name, state.division, state.get_player_rank(), state.get_team_power()
 	]
 	if _off_club_flag != null and _off_club_flag.has_method("set_club"):
 		_off_club_flag.call("set_club", "player", state.kit_color, state.player_flag_style)
 	if _off_team_hex != null:
 		_off_team_hex.set_team_hex(state.get_team_hex_stats(), "戰力 %d" % state.get_team_power())
 
+	# ★ 更新 Winning Post 10 右上懸浮「白底翠綠邊」主力成長藥丸條！
+	if _off_status_vb != null:
+		_clear_container(_off_status_vb)
+		var shown: int = mini(4, state.squad.size())
+		for i: int in range(shown):
+			var sp: Dictionary = state.squad[i] as Dictionary
+			var pill: PanelContainer = PanelContainer.new()
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_theme_stylebox_override("panel", _make_wp_pill(Color(0.97, 0.99, 0.97, 0.94), Color(0.22, 0.66, 0.28, 0.92), 2, 11, 8, 2))
+			var hb: HBoxContainer = HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 4)
+			hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_child(hb)
+			var nm_l: Label = _make_label(String(sp.get("name", "球員")), 12, Color(0.10, 0.16, 0.12, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 0)
+			nm_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nm_l.clip_text = true
+			hb.add_child(nm_l)
+			var ovr_v: int = state.get_player_ovr(sp)
+			var fat_v: int = int(sp.get("fatigue", 0))
+			var arr_txt: String = "▲%d" % ovr_v if fat_v < 45 else "▼%d" % ovr_v
+			var arr_col: Color = Color(0.12, 0.46, 0.86, 1.0) if fat_v < 45 else Color(0.84, 0.22, 0.18, 1.0)
+			hb.add_child(_make_label(arr_txt, 12, arr_col, HORIZONTAL_ALIGNMENT_RIGHT, 0))
+			_off_status_vb.add_child(pill)
+
 	# 更新本週球會內部運作指令列 (每週 2 次指令)
 	if _lbl_off_ap != null and _off_ops_hb != null:
-		_lbl_off_ap.text = "★ 本週球會內部運作 (剩餘指令：%d / %d) — 賽前調整與特訓！" % [state.weekly_ap, GameState.MAX_WEEKLY_AP]
+		_lbl_off_ap.text = "★ 本週球會指令 (剩餘：%d / %d) — %s・經濟%s" % [state.weekly_ap, GameState.MAX_WEEKLY_AP, String(reg["name"]), String(reg["econ_rank"])]
 		_clear_container(_off_ops_hb)
 		for op_v: Variant in GameState.CLUB_OPS_DEF:
 			var opd: Dictionary = op_v as Dictionary
@@ -1391,8 +1449,14 @@ func _refresh_office_screen() -> void:
 			ob.tooltip_text = String(opd["desc"])
 			ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			ob.disabled = state.weekly_ap <= 0
-			var oc: Color = Color.html(String(opd.get("col", "#24649c")))
-			_style_link_button(ob, oc, oc.lightened(0.20), COL_GOLD if state.weekly_ap > 0 else COL_CHROME_EDGE, Color.WHITE, 12, 4)
+			var oc: Color = Color(0.14, 0.52, 0.22, 0.94) if state.weekly_ap > 0 else Color(0.62, 0.66, 0.64, 0.72)
+			ob.add_theme_stylebox_override("normal", _make_wp_pill(oc, Color(0.82, 0.96, 0.78, 0.90), 1, 10, 6, 3))
+			ob.add_theme_stylebox_override("hover", _make_wp_pill(oc.lightened(0.16), COL_GOLD, 2, 10, 6, 3))
+			ob.add_theme_stylebox_override("pressed", _make_wp_pill(Color(0.88, 0.72, 0.14, 0.98), Color.WHITE, 2, 10, 6, 3))
+			ob.add_theme_stylebox_override("disabled", _make_wp_pill(Color(0.70, 0.74, 0.72, 0.60), Color(0.55, 0.60, 0.58, 0.60), 1, 10, 6, 3))
+			ob.add_theme_color_override("font_color", Color.WHITE)
+			ob.add_theme_font_size_override("font_size", 13)
+			SegaUIAnim.bind_link(ob, 1.05, 0.88)
 			ob.pressed.connect(func() -> void:
 				var rr: Dictionary = state.run_club_operation(op_id)
 				_play_sfx("hikari" if bool(rr.get("ok", false)) else "fail")
@@ -1407,29 +1471,27 @@ func _refresh_office_screen() -> void:
 	_off_match_day = not cur_fix.is_empty()
 	if _off_match_day:
 		var opp_n: String = String(cur_fix.get("opp_name", "對手"))
-		_btn_off_advance.text = "★ 試合 vs %s" % opp_n
-		_style_tex_button(_btn_off_advance, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 15)
+		_btn_off_advance.text = "★ 試合進行"
 		if _btn_off_advance_big != null:
-			_btn_off_advance_big.text = "★ 比賽開始！\nvs %s" % opp_n
-			_style_tex_button(_btn_off_advance_big, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 16)
+			_btn_off_advance_big.text = "★ 開波！\nvs %s" % opp_n
+			_btn_off_advance_big.add_theme_stylebox_override("normal", _make_wp_pill(Color(0.84, 0.22, 0.16, 0.96), COL_GOLD, 3, 28, 10, 6))
 	else:
 		_btn_off_advance.scale = Vector2.ONE
 		_btn_off_advance.modulate = Color.WHITE
-		_btn_off_advance.text = "▶ 前進一週"
-		_style_tex_button(_btn_off_advance, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 16)
+		_btn_off_advance.text = "▶ 進入下週"
 		if _btn_off_advance_big != null:
 			_btn_off_advance_big.scale = Vector2.ONE
 			_btn_off_advance_big.modulate = Color.WHITE
-			_btn_off_advance_big.text = "▶ 前進一週\n(進入下週營運)"
-			_style_tex_button(_btn_off_advance_big, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, COL_GOLD, 16)
+			_btn_off_advance_big.text = "▶ 前進一週"
+			_btn_off_advance_big.add_theme_stylebox_override("normal", _make_wp_pill(Color(0.10, 0.56, 0.22, 0.96), Color(0.92, 1.0, 0.80, 0.96), 3, 28, 10, 6))
 
-	var note: String = state.secretary_msg if state.secretary_msg.strip_edges() != "" else "今週係球會內部備戰期，記得先用「本週球會內部運作」強化球隊！"
+	var note: String = state.secretary_msg if state.secretary_msg.strip_edges() != "" else "今週係球會內部備戰期，記得先用本週球會指令調整狀態，準備好就可以按左下「▶ 前進一週」！"
 	if _off_match_day:
 		var ha: String = "主場" if bool(cur_fix.get("is_home", true)) else "客場"
-		note = "今週係【%s】比賽日！對陣 %s (%s)，按「★ 比賽開始」即入球場！" % [
+		note = "今週係【%s】比賽日！對陣 %s (%s)，按左下「★ 開波！」即刻入黃昏大球場！" % [
 			String(cur_fix.get("comp", "聯賽")), String(cur_fix.get("opp_name", "對手")), ha
 		]
-	_lbl_off_sec_note.text = "秘書 佐藤美咲：\n" + note
+	_lbl_off_sec_note.text = "【秘書 佐藤美咲】\n" + note
 
 
 # ==============================================================================
@@ -1807,6 +1869,7 @@ func _build_practice_layer() -> void:
 	_practice_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_practice_layer.visible = false
 	_root.add_child(_practice_layer)
+	_add_scenic_bg(_practice_layer, "res://assets/textures/training_campus_bg.jpg", 0.16)
 
 	# 頂部天藍運動風格 PRACTICE 橫條 (還原 photo-4.jpg 左下 PRACTICE 風格！)
 	var top_bar: PanelContainer = PanelContainer.new()
@@ -2185,6 +2248,7 @@ func _build_personnel_layer() -> void:
 	_personnel_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_personnel_layer.visible = false
 	_root.add_child(_personnel_layer)
+	_add_scenic_bg(_personnel_layer, "res://assets/textures/office_room_bg.jpg", 0.22)
 
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -2521,6 +2585,7 @@ func _build_facilities_layer() -> void:
 	_facilities_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_facilities_layer.visible = false
 	_root.add_child(_facilities_layer)
+	_add_scenic_bg(_facilities_layer, "res://assets/textures/training_campus_bg.jpg", 0.16)
 
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -2765,6 +2830,7 @@ func _build_data_layer() -> void:
 	_data_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_data_layer.visible = false
 	_root.add_child(_data_layer)
+	_add_scenic_bg(_data_layer, "res://assets/textures/stadium_twilight_bg.jpg", 0.24)
 
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)

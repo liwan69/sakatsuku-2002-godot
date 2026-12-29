@@ -1,388 +1,196 @@
-extends SubViewportContainer
+extends Control
 
-## SEGA 創造球會特大號 2002 (v5.4) — 全角色 SEGA 新創造球會 RTW 風格即時 3D 頭像工作室
-## 100% 透明背景 (退地 / transparent_bg = true) + 獨立柔光攝影棚 (own_world_3d = true)：
-## - 全角色（所有球員、秘書 佐藤美咲、領隊、雙實況旁述員）全面採用 RTWHeadBuilder 雕刻 3D 頭雕＋高質感繪製半寫實人面貼圖＋柔順分層髮束！
-## - 採用經典《SEGA 新創造球會 RTW》2.5 頭身可愛立體比例，徹底告別積木／球體拼貼五官！
+## SEGA 創造球會特大號 2002 (v5.8) — 全角色高清退地日系立繪系統 (Winning Post 10 風格)
+## 全面接入用戶提供嘅 AAA 日系手繪人物立繪（女秘書、總教練、8 大球星類型），
+## 100% 透明退地＋輕量 Live2D 呼吸微動與加盟慶祝彈跳動畫，iPhone Xogot 60FPS 超流暢零卡頓！
 
-var _vp: SubViewport
-var _world_root: Node3D
-var _rig_root: Node3D
-var _head_pivot: Node3D
-var _cam: Camera3D
+const PORTRAIT_DIR: String = "res://assets/textures/portraits/"
 
+static var _tex_cache: Dictionary = {}
+
+var _img_main: TextureRect
+var _img_duo_l: TextureRect
+var _img_duo_r: TextureRect
 var _animate: bool = false
 var _celebrate_spin: bool = false
 var _time_acc: float = 0.0
-var _base_yaw: float = 0.0
 var _built: bool = false
 var _pending_setup: Callable = Callable()
 
 
+static func _get_portrait_tex(key: String) -> Texture2D:
+	if _tex_cache.has(key):
+		return _tex_cache[key] as Texture2D
+	var path: String = PORTRAIT_DIR + key + ".png"
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	if tex == null:
+		var abs_p: String = ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(abs_p):
+			var img: Image = Image.new()
+			if img.load(abs_p) == OK and not img.is_empty():
+				tex = ImageTexture.create_from_image(img)
+	_tex_cache[key] = tex
+	return tex
+
+
+static func pick_player_portrait_key(p: Dictionary) -> String:
+	var pid: int = int(p.get("id", 1))
+	var pname: String = String(p.get("name", "選手"))
+	var nat: String = String(p.get("nat", String(p.get("nationality", "日本"))))
+	var pos: String = String(p.get("pos", "MF"))
+	var age: int = int(p.get("age", 21))
+	var pers: String = String(p.get("personality", "冷靜"))
+
+	var seed_val: int = absi((pname + "_" + str(pid) + "_" + nat).hash())
+	var r_mod: int = seed_val % 100
+
+	if nat in ["尼日利亞", "喀麥隆", "塞內加爾", "科特迪瓦", "加納"]:
+		return "player_african_star"
+	if nat in ["巴西", "阿根廷", "哥倫比亞", "烏拉圭", "墨西哥"]:
+		if r_mod < 68:
+			return "player_latin_smile"
+		elif r_mod < 86:
+			return "player_euro_long"
+		return "player_euro_vet"
+	if nat in ["意大利", "法國", "西班牙", "英格蘭", "德國", "荷蘭", "葡萄牙", "克羅地亞", "比利時", "瑞典"]:
+		if age >= 29 or (pos in ["DF", "GK"] and r_mod < 48):
+			return "player_euro_vet" if (r_mod % 2 == 0) else "player_bald_tank"
+		if r_mod < 28:
+			return "player_euro_red"
+		elif r_mod < 58:
+			return "player_euro_long"
+		elif r_mod < 80:
+			return "player_euro_vet"
+		return "player_bald_tank"
+
+	# 東亞／日本／香港球員：以俊朗青年、熱血剛毅為主，按年齡與位置自然分配多元面孔！
+	if age >= 28 or pers in ["熱血", "孤傲", "硬漢"] or (pos in ["DF", "GK"] and r_mod < 48):
+		return "player_jp_fierce"
+	if r_mod < 62:
+		return "player_jp_young"
+	elif r_mod < 88:
+		return "player_jp_fierce"
+	elif r_mod < 95:
+		return "player_latin_smile"
+	return "player_euro_long"
+
+
 func _init(p_size: Vector2 = Vector2(72, 72), p_animate: bool = false) -> void:
 	custom_minimum_size = p_size
-	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_animate = p_animate
 
 
 func _ready() -> void:
-	_ensure_viewport()
+	_ensure_built()
 	if _pending_setup.is_valid():
 		_pending_setup.call()
 		_pending_setup = Callable()
 	set_process(_animate or _celebrate_spin)
 
 
-func _ensure_viewport() -> void:
+func _ensure_built() -> void:
 	if _built:
 		return
 	_built = true
 
-	_vp = SubViewport.new()
-	_vp.own_world_3d = true
-	_vp.transparent_bg = true
-	_vp.msaa_3d = Viewport.MSAA_2X
-	var sz: Vector2i = Vector2i(
-		clampi(int(round(custom_minimum_size.x * 1.6)), 96, 384),
-		clampi(int(round(custom_minimum_size.y * 1.6)), 96, 384)
-	)
-	_vp.size = sz
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (_animate or _celebrate_spin) else SubViewport.UPDATE_ONCE
-	add_child(_vp)
+	_img_main = TextureRect.new()
+	_img_main.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_img_main.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_img_main.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_img_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_img_main)
 
-	_world_root = Node3D.new()
-	_vp.add_child(_world_root)
+	_img_duo_l = TextureRect.new()
+	_img_duo_l.anchor_left = 0.0
+	_img_duo_l.anchor_right = 0.56
+	_img_duo_l.anchor_top = 0.0
+	_img_duo_l.anchor_bottom = 1.0
+	_img_duo_l.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_img_duo_l.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_img_duo_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_img_duo_l.visible = false
+	add_child(_img_duo_l)
 
-	# 柔和攝影棚美顏三點光（令繪製半寫實人面貼圖自然通透，避免過硬陰影！）
-	var env_node: WorldEnvironment = WorldEnvironment.new()
-	var env: Environment = Environment.new()
-	env.background_mode = Environment.BG_CLEAR_COLOR
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.96, 0.95, 0.98)
-	env.ambient_light_energy = 0.92
-	env_node.environment = env
-	_world_root.add_child(env_node)
-
-	var key_light: DirectionalLight3D = DirectionalLight3D.new()
-	key_light.light_color = Color(1.0, 0.97, 0.93)
-	key_light.light_energy = 0.82
-	key_light.rotation_degrees = Vector3(-18.0, 26.0, 0.0)
-	_world_root.add_child(key_light)
-
-	var rim_light: DirectionalLight3D = DirectionalLight3D.new()
-	rim_light.light_color = Color(0.76, 0.90, 1.0)
-	rim_light.light_energy = 0.52
-	rim_light.rotation_degrees = Vector3(10.0, -145.0, 0.0)
-	_world_root.add_child(rim_light)
-
-	var fill_light: DirectionalLight3D = DirectionalLight3D.new()
-	fill_light.light_color = Color(1.0, 0.92, 0.88)
-	fill_light.light_energy = 0.34
-	fill_light.rotation_degrees = Vector3(12.0, -30.0, 0.0)
-	_world_root.add_child(fill_light)
-
-	_cam = Camera3D.new()
-	_cam.fov = 29.0
-	_cam.look_at_from_position(Vector3(0.0, 0.14, 2.38), Vector3(0.0, 0.06, 0.0), Vector3.UP)
-	_world_root.add_child(_cam)
-
-	_rig_root = Node3D.new()
-	_world_root.add_child(_rig_root)
+	_img_duo_r = TextureRect.new()
+	_img_duo_r.anchor_left = 0.44
+	_img_duo_r.anchor_right = 1.0
+	_img_duo_r.anchor_top = 0.0
+	_img_duo_r.anchor_bottom = 1.0
+	_img_duo_r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_img_duo_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_img_duo_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_img_duo_r.visible = false
+	add_child(_img_duo_r)
 
 
 func _process(delta: float) -> void:
-	if _rig_root == null:
-		return
 	_time_acc += delta
+	if _img_main == null:
+		return
+	_img_main.pivot_offset = Vector2(_img_main.size.x * 0.5, _img_main.size.y)
 	if _celebrate_spin:
-		_rig_root.rotation.y = sin(_time_acc * 1.45) * 0.36
-		_rig_root.position.y = sin(_time_acc * 2.5) * 0.022
-		if _head_pivot != null:
-			_head_pivot.rotation.x = sin(_time_acc * 2.1) * 0.045
+		var pop: float = 1.0 + 0.045 * sin(_time_acc * 4.2)
+		_img_main.scale = Vector2(pop, pop)
+		_img_main.position.y = -absf(sin(_time_acc * 3.0)) * 5.0
 	elif _animate:
-		_rig_root.rotation.y = _base_yaw + sin(_time_acc * 1.15) * 0.12
-		_rig_root.position.y = sin(_time_acc * 1.9) * 0.010
-		if _head_pivot != null:
-			_head_pivot.rotation.x = sin(_time_acc * 1.6 + 0.5) * 0.032
+		# 柔和 Winning Post / Live2D 式呼吸微動，令人物立繪更有生命力！
+		var breath_y: float = 1.0 + 0.014 * sin(_time_acc * 2.1)
+		var breath_x: float = 1.0 - 0.006 * sin(_time_acc * 2.1)
+		_img_main.scale = Vector2(breath_x, breath_y)
+		_img_main.position.y = sin(_time_acc * 1.4) * 1.6
 
 
-func _clear_rig() -> void:
-	if _rig_root == null:
+func set_celebrate_mode(active: bool) -> void:
+	_celebrate_spin = active
+	if is_inside_tree():
+		set_process(_animate or _celebrate_spin)
+
+
+func _show_single(tex: Texture2D, flip_h: bool = false) -> void:
+	if _img_main == null:
 		return
-	for ch: Node in _rig_root.get_children():
-		ch.queue_free()
-	_head_pivot = null
+	_img_main.visible = true
+	_img_main.texture = tex
+	_img_main.flip_h = flip_h
+	_img_duo_l.visible = false
+	_img_duo_r.visible = false
 
 
-func _refresh_update_mode() -> void:
-	if _vp != null:
-		_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (_animate or _celebrate_spin) else SubViewport.UPDATE_ONCE
-	set_process(_animate or _celebrate_spin)
-
-
-func set_celebrate_mode(enabled: bool) -> void:
-	_celebrate_spin = enabled
-	_animate = enabled
-	_refresh_update_mode()
-
-
-func set_player(p: Dictionary, kit_col: Color = Color("#1b4d89"), accent_col: Color = Color("#e8c468")) -> void:
+func set_player(p: Dictionary, _kit_col: Color = Color("#1b4d89"), _accent_col: Color = Color("#e8c468")) -> void:
 	if not _built:
-		_pending_setup = func() -> void: set_player(p, kit_col, accent_col)
+		_pending_setup = func() -> void: set_player(p, _kit_col, _accent_col)
 		return
-	_clear_rig()
-	_cam.fov = 29.0
-	_cam.look_at_from_position(Vector3(0.0, 0.14, 2.34), Vector3(0.0, 0.08, 0.0), Vector3.UP)
-
-	var pos: String = String(p.get("pos", "MF"))
-	var prof: Dictionary = RTWHeadBuilder.select_player_face_profile(p)
-
-	var eff_kit: Color = kit_col
-	var eff_trim: Color = accent_col
-	if pos == "GK":
-		eff_kit = Color(0.84, 0.56, 0.10) if kit_col.r < 0.6 else Color(0.10, 0.58, 0.44)
-		eff_trim = Color(0.12, 0.16, 0.24)
-
-	_base_yaw = float(prof["yaw"])
-	_rig_root.rotation.y = _base_yaw
-
-	_build_rtw_player_bust(
-		String(prof["face_key"]),
-		prof["skin_tint"] as Color,
-		prof["skin_color"] as Color,
-		int(prof["hair_style"]),
-		prof["hair_col"] as Color,
-		bool(prof["has_headband"]),
-		eff_kit,
-		eff_trim
-	)
-	_refresh_update_mode()
+	var key: String = pick_player_portrait_key(p)
+	var flip_v: bool = (absi(String(p.get("name", "")).hash()) % 7 == 0)
+	_show_single(_get_portrait_tex(key), flip_v)
 
 
 func set_secretary() -> void:
 	if not _built:
 		_pending_setup = func() -> void: set_secretary()
 		return
-	_clear_rig()
-	_cam.fov = 29.0
-	_cam.look_at_from_position(Vector3(0.0, 0.14, 2.30), Vector3(0.0, 0.09, 0.0), Vector3.UP)
-	_base_yaw = 0.06
-	_rig_root.rotation.y = _base_yaw
-	_build_rtw_secretary_bust()
-	_refresh_update_mode()
+	_show_single(_get_portrait_tex("portrait_secretary"), false)
 
 
 func set_coach() -> void:
 	if not _built:
 		_pending_setup = func() -> void: set_coach()
 		return
-	_clear_rig()
-	_cam.fov = 29.0
-	_cam.look_at_from_position(Vector3(0.0, 0.14, 2.32), Vector3(0.0, 0.08, 0.0), Vector3.UP)
-	_base_yaw = -0.05
-	_rig_root.rotation.y = _base_yaw
-	_build_rtw_coach_bust()
-	_refresh_update_mode()
+	_show_single(_get_portrait_tex("portrait_coach"), false)
 
 
 func set_commentators() -> void:
 	if not _built:
 		_pending_setup = func() -> void: set_commentators()
 		return
-	_clear_rig()
-	_cam.fov = 33.0
-	_cam.look_at_from_position(Vector3(0.0, 0.14, 3.05), Vector3(0.0, 0.07, 0.0), Vector3.UP)
-	_base_yaw = 0.0
-	_rig_root.rotation.y = 0.0
-	_build_rtw_commentators_duo()
-	_refresh_update_mode()
-
-
-# ==============================================================================
-# 3D 幾何輔助與材質工廠
-# ==============================================================================
-func _mat(col: Color, rough: float = 0.54, metal: float = 0.0, emit: float = 0.0) -> StandardMaterial3D:
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = rough
-	m.metallic = metal
-	if emit > 0.0:
-		m.emission_enabled = true
-		m.emission = col
-		m.emission_energy_multiplier = emit
-	return m
-
-
-func _add_mesh(parent: Node3D, mesh: Mesh, m: Material, pos: Vector3, scl: Vector3 = Vector3.ONE, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = scl
-	mi.rotation_degrees = rot_deg
-	parent.add_child(mi)
-	return mi
-
-
-func _add_sphere(parent: Node3D, r: float, m: Material, pos: Vector3, scl: Vector3 = Vector3.ONE, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = r
-	sm.height = r * 2.0
-	sm.radial_segments = 18
-	sm.rings = 12
-	return _add_mesh(parent, sm, m, pos, scl, rot_deg)
-
-
-func _add_cyl(parent: Node3D, r_top: float, r_bot: float, h: float, m: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var cm: CylinderMesh = CylinderMesh.new()
-	cm.top_radius = r_top
-	cm.bottom_radius = r_bot
-	cm.height = h
-	cm.radial_segments = 16
-	return _add_mesh(parent, cm, m, pos, Vector3.ONE, rot_deg)
-
-
-func _add_box(parent: Node3D, sz: Vector3, m: Material, pos: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var bm: BoxMesh = BoxMesh.new()
-	bm.size = sz
-	return _add_mesh(parent, bm, m, pos, Vector3.ONE, rot_deg)
-
-
-# ==============================================================================
-# 1) 球員 RTW 3D 頭雕＋球衣半身像 (2.5 頭身精緻比例！)
-# ==============================================================================
-func _build_rtw_player_bust(
-	face_key: String,
-	skin_tint: Color,
-	_skin_col: Color,
-	hair_style: int,
-	hair_col: Color,
-	has_headband: bool,
-	kit_col: Color,
-	trim_col: Color
-) -> void:
-	var m_skin_shade: StandardMaterial3D = RTWHeadBuilder.make_skin_material(face_key, skin_tint, 0.94)
-	var m_kit: StandardMaterial3D = _mat(kit_col, 0.48, 0.05)
-	var m_trim: StandardMaterial3D = _mat(trim_col, 0.34, 0.22)
-
-	# 自然寫實運動員肩胸比例（流線飽滿雙肩＋自然頭身比，唔再係大頭公仔！）
-	_add_sphere(_rig_root, 0.43, m_kit, Vector3(0.0, -0.44, -0.02), Vector3(1.26, 0.72, 0.64))
-	_add_cyl(_rig_root, 0.33, 0.35, 0.38, m_kit, Vector3(0.0, -0.60, -0.02))
-	_add_sphere(_rig_root, 0.16, m_kit, Vector3(-0.42, -0.44, -0.01), Vector3(0.92, 1.05, 0.82))
-	_add_sphere(_rig_root, 0.16, m_kit, Vector3(0.42, -0.44, -0.01), Vector3(0.92, 1.05, 0.82))
-	_add_cyl(_rig_root, 0.138, 0.158, 0.072, m_trim, Vector3(0.0, -0.22, 0.02))
-	_add_box(_rig_root, Vector3(0.078, 0.092, 0.026), _mat(trim_col.lightened(0.14), 0.28, 0.42), Vector3(0.16, -0.40, 0.24), Vector3(-10, 14, 0))
-
-	# 頸部（同源臉部膚色貼圖，零色差！）
-	_add_cyl(_rig_root, 0.096, 0.114, 0.20, m_skin_shade, Vector3(0.0, -0.12, 0.0))
-
-	# 寫實自然比例頭雕（縮細至 0.90，視覺清爽協調！）
-	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0.0, 0.20, 0.0)
-	_head_pivot.scale = Vector3(0.90, 0.90, 0.90)
-	_rig_root.add_child(_head_pivot)
-
-	var head_node: Node3D = RTWHeadBuilder.build_rtw_head_node(face_key, hair_style, hair_col, skin_tint, has_headband, trim_col, true)
-	_head_pivot.add_child(head_node)
-
-
-# ==============================================================================
-# 2) SEGA 新創造球會 RTW 秘書 (佐藤美咲) 專屬 3D 頭雕與炭灰西裝套裝！
-# ==============================================================================
-func _build_rtw_secretary_bust() -> void:
-	var m_skin_shade: StandardMaterial3D = RTWHeadBuilder.make_skin_material("face_secretary", Color.WHITE, 0.95)
-	var m_blazer: StandardMaterial3D = _mat(Color(0.24, 0.25, 0.28), 0.50, 0.05) # 參考圖質感炭灰西裝外套！
-	var m_blazer_lapel: StandardMaterial3D = _mat(Color(0.18, 0.19, 0.22), 0.46, 0.08)
-	var m_blouse: StandardMaterial3D = _mat(Color(0.97, 0.94, 0.87), 0.44, 0.02) # 溫柔米白色內搭上衣
-
-	# 優雅真人比例秘書西裝肩身
-	_add_sphere(_rig_root, 0.37, m_blazer, Vector3(0.0, -0.45, -0.02), Vector3(1.20, 0.72, 0.60))
-	_add_cyl(_rig_root, 0.27, 0.29, 0.38, m_blazer, Vector3(0.0, -0.60, -0.02))
-	_add_sphere(_rig_root, 0.13, m_blazer, Vector3(-0.36, -0.45, -0.01), Vector3(0.90, 1.02, 0.78))
-	_add_sphere(_rig_root, 0.13, m_blazer, Vector3(0.36, -0.45, -0.01), Vector3(0.90, 1.02, 0.78))
-	# 米白內搭 V 領＋西裝翻領
-	_add_cyl(_rig_root, 0.11, 0.075, 0.28, m_blouse, Vector3(0.0, -0.39, 0.12))
-	_add_box(_rig_root, Vector3(0.068, 0.24, 0.05), m_blazer_lapel, Vector3(-0.088, -0.38, 0.185), Vector3(0, 12, -16))
-	_add_box(_rig_root, Vector3(0.068, 0.24, 0.05), m_blazer_lapel, Vector3(0.088, -0.38, 0.185), Vector3(0, -12, 16))
-	# 金色小胸針
-	_add_sphere(_rig_root, 0.022, _mat(Color(0.98, 0.82, 0.28), 0.22, 0.72), Vector3(0.15, -0.37, 0.22))
-
-	# 纖細頸部
-	_add_cyl(_rig_root, 0.080, 0.094, 0.20, m_skin_shade, Vector3(0.0, -0.14, 0.0))
-
-	# 自然寫實比例秘書頭雕（縮細至 0.92，頭肩比例更自然耐看！）
-	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0.0, 0.20, 0.0)
-	_head_pivot.scale = Vector3(0.92, 0.92, 0.92)
-	_rig_root.add_child(_head_pivot)
-
-	var sec_hair_col: Color = Color(0.36, 0.23, 0.20) # 參考圖柔暖栗棕髮色！
-	var head_node: Node3D = RTWHeadBuilder.build_rtw_head_node("face_secretary", 99, sec_hair_col, Color.WHITE, false, Color.WHITE, true)
-	_head_pivot.add_child(head_node)
-
-
-# ==============================================================================
-# 3) 3D 球會領隊 / 監督 (RTW 風格威嚴名帥)
-# ==============================================================================
-func _build_rtw_coach_bust() -> void:
-	var m_skin_shade: StandardMaterial3D = RTWHeadBuilder.make_skin_material("face_coach", Color.WHITE, 0.94)
-	var m_suit: StandardMaterial3D = _mat(Color(0.11, 0.16, 0.26), 0.46, 0.08)
-	var m_shirt: StandardMaterial3D = _mat(Color(0.95, 0.96, 0.98), 0.42, 0.0)
-	var m_tie: StandardMaterial3D = _mat(Color(0.76, 0.16, 0.22), 0.34, 0.12)
-
-	_add_sphere(_rig_root, 0.43, m_suit, Vector3(0.0, -0.45, -0.02), Vector3(1.26, 0.72, 0.64))
-	_add_cyl(_rig_root, 0.33, 0.35, 0.38, m_suit, Vector3(0.0, -0.60, -0.02))
-	_add_cyl(_rig_root, 0.10, 0.08, 0.28, m_shirt, Vector3(0.0, -0.40, 0.13))
-	_add_box(_rig_root, Vector3(0.052, 0.24, 0.045), m_tie, Vector3(0.0, -0.42, 0.21))
-	_add_cyl(_rig_root, 0.102, 0.118, 0.20, m_skin_shade, Vector3(0.0, -0.14, 0.0))
-
-	_head_pivot = Node3D.new()
-	_head_pivot.position = Vector3(0.0, 0.19, 0.0)
-	_head_pivot.scale = Vector3(0.90, 0.90, 0.90)
-	_rig_root.add_child(_head_pivot)
-
-	var head_node: Node3D = RTWHeadBuilder.build_rtw_head_node("face_coach", 8, Color(0.28, 0.28, 0.32), Color.WHITE, false, Color.WHITE, true)
-	_head_pivot.add_child(head_node)
-
-
-# ==============================================================================
-# 4) 3D 雙實況旁述員 (八塚實況 ＋ 解説員，RTW 風格頭雕＋耳麥)
-# ==============================================================================
-func _build_rtw_commentators_duo() -> void:
-	var configs: Array = [
-		{"x": -0.46, "face": "face_jp_young", "suit": Color(0.12, 0.22, 0.44), "tie": Color(0.86, 0.24, 0.20), "hair": Color(0.14, 0.13, 0.16), "style": 4, "yaw": 12.0},
-		{"x": 0.46, "face": "face_coach", "suit": Color(0.22, 0.18, 0.26), "tie": Color(0.92, 0.72, 0.18), "hair": Color(0.32, 0.30, 0.34), "style": 8, "yaw": -12.0},
-	]
-	var m_mic: StandardMaterial3D = _mat(Color(0.14, 0.16, 0.20), 0.35, 0.45)
-
-	for cfg_v: Variant in configs:
-		var cfg: Dictionary = cfg_v as Dictionary
-		var holder: Node3D = Node3D.new()
-		holder.position = Vector3(float(cfg["x"]), -0.02, 0.0)
-		holder.rotation_degrees.y = float(cfg["yaw"])
-		holder.scale = Vector3(0.86, 0.86, 0.86)
-		_rig_root.add_child(holder)
-
-		var fk: String = String(cfg["face"])
-		var m_sk: StandardMaterial3D = RTWHeadBuilder.make_skin_material(fk, Color.WHITE, 0.94)
-		var m_st: StandardMaterial3D = _mat(cfg["suit"] as Color, 0.48, 0.06)
-		var m_sh: StandardMaterial3D = _mat(Color(0.96, 0.97, 0.99), 0.45, 0.0)
-		var m_ti: StandardMaterial3D = _mat(cfg["tie"] as Color, 0.35, 0.12)
-
-		_add_sphere(holder, 0.40, m_st, Vector3(0.0, -0.44, -0.02), Vector3(1.18, 0.72, 0.62))
-		_add_cyl(holder, 0.095, 0.075, 0.26, m_sh, Vector3(0.0, -0.39, 0.12))
-		_add_box(holder, Vector3(0.048, 0.22, 0.042), m_ti, Vector3(0.0, -0.41, 0.20))
-		_add_cyl(holder, 0.096, 0.112, 0.20, m_sk, Vector3(0.0, -0.14, 0.0))
-
-		var hp: Node3D = Node3D.new()
-		hp.position = Vector3(0.0, 0.19, 0.0)
-		hp.scale = Vector3(0.90, 0.90, 0.90)
-		holder.add_child(hp)
-		var hn: Node3D = RTWHeadBuilder.build_rtw_head_node(fk, int(cfg["style"]), cfg["hair"] as Color, Color.WHITE, false, Color.WHITE, true)
-		hp.add_child(hn)
-
-		# 實況耳麥＋收音咪桿
-		_add_box(hp, Vector3(0.065, 0.11, 0.085), m_mic, Vector3(0.32, -0.02, 0.0), Vector3(0, 0, -6))
-		_add_box(hp, Vector3(0.24, 0.020, 0.020), m_mic, Vector3(0.21, -0.12, 0.22), Vector3(8, 28, -14))
-		_add_sphere(hp, 0.026, _mat(Color(0.08, 0.09, 0.12), 0.7, 0.0), Vector3(0.09, -0.15, 0.32))
+	_img_main.visible = false
+	_img_duo_l.visible = true
+	_img_duo_r.visible = true
+	_img_duo_l.texture = _get_portrait_tex("player_jp_young")
+	_img_duo_r.texture = _get_portrait_tex("portrait_coach")
+	_img_duo_r.flip_h = true
