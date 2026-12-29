@@ -640,6 +640,21 @@ func set_label_text(txt: String, show: bool) -> void:
 			_label_bg_mi.scale = Vector3(w, 1.0, 1.0)
 
 
+func set_formation_role_tint(role: String) -> void:
+	_ensure_built()
+	var c: Color = Color(0.14, 0.72, 0.34, 1.0)
+	if role == "GK":
+		c = Color(0.98, 0.80, 0.10, 1.0)
+	elif role == "DF":
+		c = Color(0.14, 0.50, 0.96, 1.0)
+	elif role == "FW":
+		c = Color(0.94, 0.24, 0.16, 1.0)
+	if _mat_jersey != null:
+		_mat_jersey.albedo_color = c
+	if _mat_stripe != null:
+		_mat_stripe.albedo_color = c.lightened(0.28)
+
+
 func show_stat_bar(ratio: float) -> void:
 	_ensure_built()
 	if _stat_bar_root == null or _stat_bar_fill == null:
@@ -647,17 +662,18 @@ func show_stat_bar(ratio: float) -> void:
 	if ratio < 0.0:
 		_stat_bar_root.visible = false
 		return
-	var r: float = clampf(ratio, 0.06, 1.0)
+	var r: float = clampf(ratio, 0.08, 1.0)
 	_stat_bar_root.visible = true
+	_stat_bar_root.scale = Vector3(1.18, 1.24, 1.18)
 	var bar_full_h: float = 1.50
 	_stat_bar_fill.scale = Vector3(1.0, r, 1.0)
 	_stat_bar_fill.position = Vector3(0.0, 0.08 + bar_full_h * r * 0.5, 0.0)
 	if r >= 0.78:
-		_mat_bar_fill.albedo_color = Color(0.32, 0.92, 1.0, 1.0)
+		_mat_bar_fill.albedo_color = Color(0.42, 0.96, 1.0, 1.0)
 	elif r >= 0.55:
-		_mat_bar_fill.albedo_color = Color(0.16, 0.70, 1.0, 1.0)
+		_mat_bar_fill.albedo_color = Color(0.22, 0.76, 1.0, 1.0)
 	else:
-		_mat_bar_fill.albedo_color = Color(0.24, 0.54, 0.92, 1.0)
+		_mat_bar_fill.albedo_color = Color(0.30, 0.58, 0.96, 1.0)
 
 
 func hide_stat_bar() -> void:
@@ -673,20 +689,20 @@ func animate_move(delta: float, speed_norm: float) -> void:
 		return
 
 	if spd > 0.06:
-		_run_phase += dt * (7.5 + spd * 7.5)
-		var amp: float = clampf(spd, 0.0, 1.15) * 0.76
-		var bob: float = absf(sin(_run_phase)) * 0.13 * clampf(spd, 0.0, 1.0)
-		_body_root.position.y = lerpf(_body_root.position.y, bob, clampf(dt * 14.0, 0.0, 1.0))
-		_body_root.rotation.x = lerpf(_body_root.rotation.x, 0.08 * clampf(spd, 0.0, 1.0), clampf(dt * 10.0, 0.0, 1.0))
-		_body_root.rotation.z = lerpf(_body_root.rotation.z, 0.0, clampf(dt * 10.0, 0.0, 1.0))
+		_run_phase += dt * (8.2 + spd * 7.8)
+		var amp: float = clampf(spd, 0.0, 1.2) * 0.84
+		var bob: float = absf(sin(_run_phase)) * 0.14 * clampf(spd, 0.0, 1.0)
+		_body_root.position.y = lerpf(_body_root.position.y, bob, clampf(dt * 15.0, 0.0, 1.0))
+		_body_root.rotation.x = lerpf(_body_root.rotation.x, 0.14 * clampf(spd, 0.0, 1.0), clampf(dt * 12.0, 0.0, 1.0))
+		_body_root.rotation.z = lerpf(_body_root.rotation.z, sin(_run_phase) * 0.05 * clampf(spd, 0.0, 1.0), clampf(dt * 12.0, 0.0, 1.0))
 
 		_l_leg.rotation.x = sin(_run_phase) * amp
 		if _kick_timer <= 0.0:
 			_r_leg.rotation.x = -sin(_run_phase) * amp
-		_l_arm.rotation.x = -sin(_run_phase) * amp * 0.85
-		_r_arm.rotation.x = sin(_run_phase) * amp * 0.85
-		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, 0.08, clampf(dt * 10.0, 0.0, 1.0))
-		_r_arm.rotation.z = lerpf(_r_arm.rotation.z, -0.08, clampf(dt * 10.0, 0.0, 1.0))
+		_l_arm.rotation.x = -sin(_run_phase) * amp * 0.92
+		_r_arm.rotation.x = sin(_run_phase) * amp * 0.92
+		_l_arm.rotation.z = lerpf(_l_arm.rotation.z, 0.10, clampf(dt * 10.0, 0.0, 1.0))
+		_r_arm.rotation.z = lerpf(_r_arm.rotation.z, -0.10, clampf(dt * 10.0, 0.0, 1.0))
 	else:
 		_run_phase += dt * 2.4
 		var idle_t: float = clampf(dt * 10.0, 0.0, 1.0)

@@ -176,6 +176,8 @@ var _formation_zone_band: Node3D
 var _chem_beams_root: Node3D
 var _chem_pulse_mats: Array[StandardMaterial3D] = []
 var _selected_formation_slot: int = -1
+var _show_chem_beams: bool = true
+var _world_env: Environment = null
 
 # E. Match Engine 3D Nodes & Agents
 var _match_root: Node3D
@@ -412,22 +414,24 @@ func _build_environment_and_sun() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.92, 0.98, 1.0)
-	env.ambient_light_energy = 0.72
+	env.ambient_light_color = Color(0.84, 0.89, 0.96, 1.0)
+	env.ambient_light_energy = 0.62
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	_world_env = env
 
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.name = "WorldEnv"
 	we.environment = env
 	add_child(we)
 
-	# Single sunny DirectionalLight3D, shadowless for locked 60fps on iPhone Xogot
+	# Single warm afternoon DirectionalLight3D, shadowless for locked 60fps on iPhone Xogot
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "SunLight"
-	sun.light_color = Color(1.0, 0.97, 0.90, 1.0)
-	sun.light_energy = 1.18
+	sun.light_color = Color(1.0, 0.95, 0.86, 1.0)
+	sun.light_energy = 1.28
 	sun.shadow_enabled = false
-	sun.rotation_degrees = Vector3(-46.0, 34.0, 0.0)
+	sun.rotation_degrees = Vector3(-44.0, 36.0, 0.0)
 	add_child(sun)
 
 
@@ -1677,11 +1681,13 @@ func _rebuild_formation_display(state: GameState) -> void:
 
 		var is_gk: bool = (i == 0)
 		actor.configure(gk_col if is_gk else home_col, shorts_col, is_gk, p_name, true, false)
+		actor.set_formation_role_tint(role_str)
 		actor.set_label_text(tag_str, true)
 		actor.show_stat_bar(clampf(float(ovr_val) / 99.0, 0.14, 1.0))
 		actor.set_selected(i == _selected_formation_slot)
 
 	# Rebuild glowing 3D CylinderMesh Chemistry Beams hovering 0.25m above grass
+	_chem_beams_root.visible = _show_chem_beams
 	for child in _chem_beams_root.get_children():
 		child.queue_free()
 	_chem_pulse_mats.clear()
@@ -1960,6 +1966,13 @@ func set_formation_highlight(slot_idx: int) -> void:
 	_selected_formation_slot = slot_idx
 	for i in range(_formation_actors.size()):
 		_formation_actors[i].set_selected(i == slot_idx)
+
+
+func set_show_chem_beams(show: bool) -> void:
+	_ensure_world_built()
+	_show_chem_beams = show
+	if _chem_beams_root != null:
+		_chem_beams_root.visible = _show_chem_beams
 
 
 func _parse_color(raw: Variant, fallback: Color) -> Color:
@@ -2673,6 +2686,7 @@ func _pass_to_teammate(from_idx: int, fast_skip: bool) -> void:
 	_kick_spark_timer = 0.45 if is_hikari_pass else 0.16
 	if not fast_skip:
 		(from_a["actor"] as Player3DActor).trigger_kick()
+		sfx_requested.emit("kick")
 
 
 func _fire_shot(shooter_idx: int, fast_skip: bool) -> void:
@@ -2717,6 +2731,7 @@ func _fire_shot(shooter_idx: int, fast_skip: bool) -> void:
 
 	if not fast_skip:
 		(a["actor"] as Player3DActor).trigger_kick()
+		sfx_requested.emit("kick")
 		var def_gk_idx: int = 11 if team == 0 else 0
 		var gk_a: Dictionary = _agents[def_gk_idx] as Dictionary
 		var gk_pos: Vector3 = gk_a["pos"] as Vector3
@@ -2766,12 +2781,15 @@ func _resolve_goal_mouth(conceding_team: int, fast_skip: bool) -> void:
 	var min_int: int = clampi(int(roundf(_minute)), 1, 90)
 	var scorer_name: String = "隊員"
 	var scorer_id: Variant = null
+	var celeb_pos: Vector3 = Vector3(clampf(_ball_pos.x, -GOAL_X, GOAL_X), 0.9, clampf(_ball_pos.z, -3.0, 3.0))
 	if _ball_last_toucher_idx >= 0 and _ball_last_toucher_idx < _agents.size():
 		var sa: Dictionary = _agents[_ball_last_toucher_idx] as Dictionary
 		var sp: Dictionary = sa["player"] as Dictionary
 		scorer_name = String(sp.get("name", "隊員"))
 		scorer_id = sp.get("id", scorer_name)
 		if not fast_skip:
+			var sc_pos: Vector3 = sa["pos"] as Vector3
+			celeb_pos = Vector3(clampf(sc_pos.x, -GOAL_X + 1.5, GOAL_X - 1.5), 1.05, clampf(sc_pos.z, -7.5, 7.5))
 			(sa["actor"] as Player3DActor).trigger_celebrate()
 
 	if scoring_team == 0:
@@ -2792,8 +2810,9 @@ func _resolve_goal_mouth(conceding_team: int, fast_skip: bool) -> void:
 
 	if not fast_skip:
 		sfx_requested.emit("goal")
-		_goal_zoom_timer = 1.55
-		_goal_focus_pos = Vector3(clampf(_ball_pos.x, -GOAL_X, GOAL_X), 0.9, clampf(_ball_pos.z, -3.0, 3.0))
+		sfx_requested.emit("crowd_roar")
+		_goal_zoom_timer = 1.95
+		_goal_focus_pos = celeb_pos
 		if _fireworks_east != null and _fireworks_west != null and _fireworks_east.is_inside_tree():
 			if scoring_team == 0:
 				_fireworks_east.restart()
@@ -2807,12 +2826,12 @@ func _resolve_goal_mouth(conceding_team: int, fast_skip: bool) -> void:
 		commentary_posted.emit("進球", "GOAL！！第 %d 分鐘，%s 由 %s 破網得分！！目前 %d - %d！" % [min_int, team_label, scorer_name, _my_goals, _opp_goals])
 
 	_reset_kickoff(conceding_team)
-	_phase_pause = 0.25 if fast_skip else 1.25
+	_phase_pause = 0.25 if fast_skip else 1.55
 
 
 func _trigger_hikari(agent_idx: int, title: String, subtitle: String) -> void:
 	_hikari_cd = _rng.randf_range(7.5, 12.5)
-	_hikari_timer = 1.70
+	_hikari_timer = 1.90
 	_hikari_orbit_phase = 0.0
 	var pos: Vector3 = Vector3.ZERO
 	if agent_idx >= 0 and agent_idx < _agents.size():
@@ -2821,6 +2840,9 @@ func _trigger_hikari(agent_idx: int, title: String, subtitle: String) -> void:
 		(ag["actor"] as Player3DActor).trigger_hikari_aura()
 	_hikari_focus_pos = pos
 
+	if _world_env != null:
+		_world_env.tonemap_exposure = 0.56
+	sfx_requested.emit("heartbeat")
 	sfx_requested.emit("hikari")
 	hikari_triggered.emit(title, subtitle)
 	commentary_posted.emit("光技", "%s — %s" % [title, subtitle])
@@ -2832,6 +2854,8 @@ func _finish_match() -> void:
 	_finished = true
 	_running = false
 	_ball_sparks.emitting = false
+	if _world_env != null:
+		_world_env.tonemap_exposure = 1.0
 
 	clock_changed.emit(90, "完場")
 	sfx_requested.emit("whistle")
@@ -2884,8 +2908,8 @@ func _sync_match_visuals(dt: float) -> void:
 		_ball_mesh.rotate_z(-_ball_vel.x * dt * 2.2)
 		_ball_mesh.rotate_x(_ball_vel.z * dt * 2.2)
 
-	_ball_shadow.position = Vector3(_ball_pos.x, 0.02, _ball_pos.z)
-	var sh_scale: float = clampf(1.0 - (_ball_pos.y - 0.26) * 0.14, 0.45, 1.0)
+	_ball_shadow.position = Vector3(_ball_pos.x, 0.025, _ball_pos.z)
+	var sh_scale: float = clampf(1.12 - (_ball_pos.y - 0.26) * 0.15, 0.45, 1.15)
 	_ball_shadow.scale = Vector3(sh_scale, 1.0, sh_scale)
 
 	if _kick_spark_timer > 0.0:
@@ -2903,7 +2927,13 @@ func _sync_match_visuals(dt: float) -> void:
 
 	if _hikari_timer > 0.0:
 		_hikari_timer = maxf(0.0, _hikari_timer - dt)
-		_hikari_orbit_phase += dt * 1.4
+		_hikari_orbit_phase += dt * 1.65
+		if _world_env != null:
+			var target_exp: float = 0.56 if _hikari_timer > 0.45 else 1.0
+			_world_env.tonemap_exposure = lerpf(_world_env.tonemap_exposure, target_exp, clampf(dt * 5.0, 0.0, 1.0))
+	elif _world_env != null and absf(_world_env.tonemap_exposure - 1.0) > 0.01:
+		_world_env.tonemap_exposure = lerpf(_world_env.tonemap_exposure, 1.0, clampf(dt * 4.5, 0.0, 1.0))
+
 	if _goal_zoom_timer > 0.0:
 		_goal_zoom_timer = maxf(0.0, _goal_zoom_timer - dt)
 
@@ -2917,43 +2947,45 @@ func _compute_camera_target() -> Array:
 	var lerp_spd: float = 3.8
 
 	if _camera_mode == "office":
-		# Original Sakatsuku 2002 President's Office with gentle breathing sway
 		lerp_spd = 3.0
 		var sw_x: float = sin(_world_time * 0.34) * 0.22
 		var sw_y: float = sin(_world_time * 0.48) * 0.06
 		desired_pos = OFFICE_CENTER + Vector3(0.45 + sw_x, 2.05 + sw_y, 3.35)
 		desired_look = OFFICE_CENTER + Vector3(-0.30, 1.35, -2.0)
 	elif _camera_mode == "prematch":
-		# Low turf-level pre-match view looking up at billowing dual club flags & packed crowd (photo-3.png)
 		lerp_spd = 4.2
 		var sway_p: float = sin(_world_time * 0.45) * 0.9
 		desired_pos = Vector3(sway_p, 2.8, 9.8)
 		desired_look = Vector3(0.0, 3.4, -5.0)
 	elif _camera_mode == "match":
-		lerp_spd = 5.2
-		if _hikari_timer > 0.22:
-			var ox: float = sin(_hikari_orbit_phase) * 2.6
-			var oz: float = cos(_hikari_orbit_phase) * 1.2
+		lerp_spd = 5.4
+		if _hikari_timer > 0.25:
+			# Console-grade heroic front close-up swoop around the glowing star player!
+			lerp_spd = 7.2
+			var ox: float = sin(_hikari_orbit_phase) * 2.2
+			var oz: float = cos(_hikari_orbit_phase) * 1.1
 			desired_pos = Vector3(
-				clampf(_hikari_focus_pos.x * 0.85 + ox, -14.0, 14.0),
-				4.4,
-				clampf(_hikari_focus_pos.z + 6.2 + oz, 2.0, 15.5)
+				clampf(_hikari_focus_pos.x + 2.4 + ox, -14.5, 14.5),
+				2.35,
+				clampf(_hikari_focus_pos.z + 4.4 + oz, 1.5, 14.0)
 			)
-			desired_look = Vector3(_hikari_focus_pos.x, 1.05, _hikari_focus_pos.z)
+			desired_look = Vector3(_hikari_focus_pos.x, 1.15, _hikari_focus_pos.z)
 		elif _goal_zoom_timer > 0.0:
+			# Low dramatic goal celebration sweep framing scorer + packed stands + fireworks!
+			lerp_spd = 5.6
+			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 1.8) * 2.4
 			desired_pos = Vector3(
-				clampf(_goal_focus_pos.x * 0.74, -13.0, 13.0),
-				5.6,
-				clampf(_goal_focus_pos.z + 8.0, 3.5, 16.0)
+				clampf(_goal_focus_pos.x * 0.78 + sweep_x, -13.5, 13.5),
+				3.4,
+				clampf(_goal_focus_pos.z + 6.4, 2.5, 15.0)
 			)
-			desired_look = _goal_focus_pos
+			desired_look = Vector3(_goal_focus_pos.x, 1.25, _goal_focus_pos.z)
 		else:
 			# Original low-angle Sakatsuku 2002 live TV follow camera (photo-1.png & photo-4.jpg)!
-			# Tighter & lower so grass, player shadows, overhead nameplates & packed crowd stands fill frame!
 			var pan_x: float = clampf(_ball_pos.x * 0.82, -13.0, 13.0)
 			var atk_zoom: float = clampf(absf(_ball_pos.x) * 0.09, 0.0, 1.4)
-			var pan_z: float = 14.6 - atk_zoom + clampf(_ball_pos.z * 0.28, -2.0, 2.2)
-			var cam_y: float = 7.6 - atk_zoom * 0.65
+			var pan_z: float = 14.4 - atk_zoom + clampf(_ball_pos.z * 0.28, -2.0, 2.2)
+			var cam_y: float = 7.4 - atk_zoom * 0.65
 			desired_pos = Vector3(pan_x, cam_y, pan_z)
 			desired_look = Vector3(
 				clampf(_ball_pos.x * 0.90, -14.5, 14.5),
@@ -2961,10 +2993,10 @@ func _compute_camera_target() -> Array:
 				clampf(_ball_pos.z * 0.52, -5.8, 5.8)
 			)
 	elif _camera_mode == "formation":
-		# Original photo-2.png 45-degree low angled tactical view from behind our goal looking toward attack!
-		lerp_spd = 4.2
-		desired_pos = Vector3(-20.2, 15.6, 7.2)
-		desired_look = Vector3(0.5, 0.5, 0.0)
+		# Original photo-2.png symmetric 45-degree tactical pitch behind our goal looking toward attack!
+		lerp_spd = 4.6
+		desired_pos = Vector3(-22.8, 15.8, 1.6)
+		desired_look = Vector3(1.2, 0.4, 0.0)
 	elif _camera_mode == "training":
 		lerp_spd = 4.0
 		var sway_x: float = sin(_world_time * 0.30) * 2.4

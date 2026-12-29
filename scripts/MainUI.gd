@@ -77,10 +77,28 @@ var audio: AudioSFX
 var world_3d: ClubWorld3D
 var match_view: ClubWorld3D
 
+const OFFICE_BG_TEX_PATH: String = "res://assets/textures/office_room_bg.jpg"
+const UI_SKIN_PATHS: Dictionary = {
+	"office_top": "res://assets/ui/office_top_bar.png",
+	"strip_blue": "res://assets/ui/menu_strip_blue.png",
+	"strip_blue_hi": "res://assets/ui/menu_strip_blue_hi.png",
+	"strip_green": "res://assets/ui/menu_strip_green.png",
+	"strip_green_hi": "res://assets/ui/menu_strip_green_hi.png",
+	"strip_crimson": "res://assets/ui/menu_strip_crimson.png",
+	"tactics_top": "res://assets/ui/tactics_top_bar.png",
+	"match_top": "res://assets/ui/match_top_bar.png",
+	"silver_top": "res://assets/ui/silver_top_bar.png",
+	"dock_badge": "res://assets/ui/dock_badge.png",
+	"carrier_bar": "res://assets/ui/carrier_bar.png",
+	"hikari_bar": "res://assets/ui/hikari_bar.png",
+}
+
 var _font: Font
 var _sec_tex: Texture2D
 var _coach_tex: Texture2D
 var _comm_tex: Texture2D
+var _office_bg_tex: Texture2D
+var _ui_tex: Dictionary = {}
 
 var _screen_mode: String = "title"
 var _practice_sub: String = "training"
@@ -90,6 +108,9 @@ var _data_sub: String = "table"
 
 var _selected_swap_idx: int = -1
 var _selected_person_idx: int = 0
+var _fw_type_idx: int = 0
+var _mf_type_idx: int = 0
+var _chem_beams_on: bool = true
 var _in_match: bool = false
 var _prematch_timer: float = 0.0
 var _pulse_time: float = 0.0
@@ -99,6 +120,7 @@ var _last_away_score: int = 0
 
 # 獨立 8 大圖層 (每個功能都有專屬獨立構圖！)
 var _root: Control
+var _office_bg_rect: TextureRect
 var _title_layer: Control
 var _office_layer: Control
 var _tactics_layer: Control
@@ -132,6 +154,7 @@ var _lbl_off_funds: Label
 var _lbl_off_club_info: Label
 var _btn_off_advance: Button
 var _lbl_off_sec_note: Label
+var _off_sec_card: PanelContainer
 var _off_left_vb: VBoxContainer
 var _off_dock_hb: HBoxContainer
 var _off_match_day: bool = false
@@ -143,9 +166,13 @@ var _lbl_tac_df: Label
 var _lbl_tac_press: Label
 var _lbl_tac_form_sel: Label
 var _lbl_tac_ment_sel: Label
+var _lbl_tac_fw_sel: Label
+var _lbl_tac_mf_sel: Label
+var _btn_tac_chem: Button
 var _lbl_tac_coach_advice: Label
 var _tac_roster_body: VBoxContainer
 var _tac_coach_bar: PanelContainer
+var _hikari_vignette: ColorRect
 
 # 3) Practice / Hometown Controls (全新底部橫向卡牌專屬介面！)
 var _lbl_prac_status: Label
@@ -253,12 +280,23 @@ func _process(delta: float) -> void:
 			_goal_banner.visible = false
 	if _hikari_timer > 0.0:
 		_hikari_timer -= delta
-		if _hikari_timer <= 0.0 and _hikari_banner != null:
-			_hikari_banner.visible = false
+		if _hikari_vignette != null:
+			_hikari_vignette.visible = true
+			_hikari_vignette.color = Color(0.0, 0.02, 0.08, clampf(_hikari_timer / 2.4 * 0.46, 0.0, 0.46))
+		if _hikari_timer <= 0.0:
+			if _hikari_banner != null:
+				_hikari_banner.visible = false
+			if _hikari_vignette != null:
+				_hikari_vignette.visible = false
 	if _screen_mode == "prematch" and _prematch_timer > 0.0:
 		_prematch_timer -= delta
 		if _prematch_timer <= 0.0:
 			_launch_live_match_from_prematch()
+	# 社長室預渲染 3D 畫面細微呼吸鏡頭感 (Dreamcast/PS2 活絡質感)
+	if _office_bg_rect != null and _office_bg_rect.visible:
+		var sw: float = sin(_pulse_time * 0.45) * 6.0
+		_office_bg_rect.offset_left = -10.0 + sw
+		_office_bg_rect.offset_right = 10.0 + sw
 	# 比賽日讓 Office 左側「★ 試合進行」按鈕持續呼吸發光！
 	if _screen_mode == "office" and _off_match_day and _btn_off_advance != null and _btn_off_advance.is_visible_in_tree():
 		var pulse: float = 1.0 + 0.03 * sin(_pulse_time * 5.2)
@@ -277,6 +315,13 @@ func _load_assets() -> void:
 		_coach_tex = load(COACH_TEX_PATH) as Texture2D
 	if ResourceLoader.exists(COMMENTATORS_TEX_PATH):
 		_comm_tex = load(COMMENTATORS_TEX_PATH) as Texture2D
+	if ResourceLoader.exists(OFFICE_BG_TEX_PATH):
+		_office_bg_tex = load(OFFICE_BG_TEX_PATH) as Texture2D
+	_ui_tex.clear()
+	for k: String in UI_SKIN_PATHS.keys():
+		var p: String = String(UI_SKIN_PATHS[k])
+		if ResourceLoader.exists(p):
+			_ui_tex[k] = load(p) as Texture2D
 
 
 func _build_root_theme() -> void:
@@ -336,8 +381,50 @@ func _connect_world_signals() -> void:
 
 
 # ==============================================================================
-# 樣式與連結動畫統一工具 (每粒掣自動綁定流暢動畫！)
+# 樣式與連結動畫統一工具 (v4.0 拉絲金屬 StyleBoxTexture + 連結彈跳動畫！)
 # ==============================================================================
+func _make_tex_box(skin_key: String, fallback_bg: Color, px: int = 10, py: int = 5) -> StyleBox:
+	if _ui_tex.has(skin_key) and _ui_tex[skin_key] is Texture2D:
+		var st: StyleBoxTexture = StyleBoxTexture.new()
+		st.texture = _ui_tex[skin_key] as Texture2D
+		st.texture_margin_left = 10.0
+		st.texture_margin_right = 10.0
+		st.texture_margin_top = 8.0
+		st.texture_margin_bottom = 8.0
+		st.content_margin_left = float(px)
+		st.content_margin_right = float(px)
+		st.content_margin_top = float(py)
+		st.content_margin_bottom = float(py)
+		return st
+	return _make_box(fallback_bg, COL_CHROME_EDGE, 2, 3, px, py)
+
+
+func _style_tex_button(
+	btn: Button,
+	skin_norm: String,
+	skin_hi: String,
+	fallback_bg: Color,
+	txt_col: Color = Color.WHITE,
+	font_sz: int = 16,
+	hover_shift: Vector2 = Vector2.ZERO
+) -> void:
+	var n: StyleBox = _make_tex_box(skin_norm, fallback_bg, 12, 5)
+	var h: StyleBox = _make_tex_box(skin_hi, fallback_bg.lightened(0.18), 12, 5)
+	var p: StyleBox = _make_tex_box(skin_hi, fallback_bg.darkened(0.18), 12, 5)
+	var d: StyleBox = _make_box(Color(0.20, 0.24, 0.28, 0.72), Color(0.45, 0.48, 0.52, 0.7), 1, 3, 12, 5)
+	btn.add_theme_stylebox_override("normal", n)
+	btn.add_theme_stylebox_override("hover", h)
+	btn.add_theme_stylebox_override("pressed", p)
+	btn.add_theme_stylebox_override("focus", h)
+	btn.add_theme_stylebox_override("disabled", d)
+	btn.add_theme_color_override("font_color", txt_col)
+	btn.add_theme_color_override("font_hover_color", COL_GOLD)
+	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	btn.add_theme_color_override("font_disabled_color", Color(0.7, 0.74, 0.78, 0.7))
+	btn.add_theme_font_size_override("font_size", font_sz)
+	SegaUIAnim.bind_link(btn, 1.045, 0.955, hover_shift)
+
+
 func _make_box(
 	bg: Color,
 	border: Color = COL_CHROME_EDGE,
@@ -484,6 +571,8 @@ func _clear_container(c: Node) -> void:
 
 
 func _hide_all_layers() -> void:
+	if _office_bg_rect != null:
+		_office_bg_rect.visible = false
 	_title_layer.visible = false
 	_office_layer.visible = false
 	_tactics_layer.visible = false
@@ -503,6 +592,22 @@ func _flash_screen_wipe(tint: Color = Color(0.05, 0.18, 0.44, 0.62)) -> void:
 # 建構全部獨立圖層
 # ==============================================================================
 func _build_all_layers() -> void:
+	# 預渲染 DC/PS2 級高清 3D 社長室底圖 (僅於 Title / Office 顯示，進入球場/陣型/比賽自動切換全即時 3D!)
+	_office_bg_rect = TextureRect.new()
+	_office_bg_rect.name = "OfficePreRenderedBG"
+	_office_bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_office_bg_rect.offset_left = -10.0
+	_office_bg_rect.offset_top = -6.0
+	_office_bg_rect.offset_right = 10.0
+	_office_bg_rect.offset_bottom = 6.0
+	_office_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_office_bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_office_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _office_bg_tex != null:
+		_office_bg_rect.texture = _office_bg_tex
+	_office_bg_rect.visible = false
+	_root.add_child(_office_bg_rect)
+
 	_build_title_layer()
 	_build_office_layer()
 	_build_tactics_layer()
@@ -723,10 +828,14 @@ func _refresh_title_styles() -> void:
 func _show_title_screen() -> void:
 	_screen_mode = "title"
 	_hide_all_layers()
+	if _office_bg_rect != null and _office_bg_tex != null:
+		_office_bg_rect.visible = true
 	_title_layer.visible = true
 	_btn_load_save.visible = FileAccess.file_exists(GameState.SAVE_PATH)
 	if world_3d != null:
 		world_3d.set_camera_mode("office")
+	if audio != null:
+		audio.set_music_mode("office")
 
 
 func _on_start_new_club() -> void:
@@ -754,7 +863,7 @@ func _on_load_saved_game() -> void:
 
 
 # ==============================================================================
-# 1) Office 社長室畫面 (紅黑金屬頂條 + 左側滑動藍綠選單條 + 底部彈跳 6 捷徑)
+# 1) Office 社長室畫面 (v4.0 家用機級：高清預渲染社長室 ＋ 拉絲金屬貼圖選單 ＋ 秘書進場動畫)
 # ==============================================================================
 func _build_office_layer() -> void:
 	_office_layer = Control.new()
@@ -769,13 +878,8 @@ func _build_office_layer() -> void:
 	top_bar.offset_left = 0
 	top_bar.offset_top = 0
 	top_bar.offset_right = 0
-	top_bar.offset_bottom = 52
-	var top_sb: StyleBoxFlat = _make_box(COL_OFFICE_CRIMSON, COL_CHROME_EDGE, 2, 0, 12, 4)
-	top_sb.border_width_top = 0
-	top_sb.border_width_left = 0
-	top_sb.border_width_right = 0
-	top_sb.border_width_bottom = 3
-	top_bar.add_theme_stylebox_override("panel", top_sb)
+	top_bar.offset_bottom = 54
+	top_bar.add_theme_stylebox_override("panel", _make_tex_box("office_top", COL_OFFICE_CRIMSON, 14, 4))
 	_office_layer.add_child(top_bar)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
@@ -783,32 +887,32 @@ func _build_office_layer() -> void:
 	top_bar.add_child(top_hb)
 
 	var off_badge: PanelContainer = PanelContainer.new()
-	off_badge.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.22, 0.56, 0.96), COL_GOLD, 2, 3, 14, 2))
+	off_badge.add_theme_stylebox_override("panel", _make_tex_box("strip_blue", Color(0.08, 0.22, 0.56, 0.96), 14, 2))
 	off_badge.add_child(_make_label("Office", 24, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 3))
 	top_hb.add_child(off_badge)
 
 	_lbl_off_date = _make_label("1年目  1月1週前半", 20, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 3)
 	top_hb.add_child(_lbl_off_date)
 
-	_lbl_off_club_info = _make_label("九龍FC  [J2 第1位・戰力55]", 14, Color(0.96, 0.92, 0.78, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
+	_lbl_off_club_info = _make_label("九龍FC  [J2 第1位・戰力55]", 14, Color(0.98, 0.94, 0.82, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
 	_lbl_off_club_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hb.add_child(_lbl_off_club_info)
 
 	var fund_plate: PanelContainer = PanelContainer.new()
-	var fp_sb: StyleBoxFlat = _make_box(Color(0.04, 0.06, 0.08, 0.96), COL_RED_ACCENT, 2, 3, 16, 3)
+	var fp_sb: StyleBoxFlat = _make_box(Color(0.03, 0.05, 0.08, 0.96), COL_GOLD, 2, 3, 16, 3)
 	fund_plate.add_theme_stylebox_override("panel", fp_sb)
 	_lbl_off_funds = _make_label("3億5000万円", 22, COL_DIGITAL_CYAN, HORIZONTAL_ALIGNMENT_RIGHT, 2)
 	fund_plate.add_child(_lbl_off_funds)
 	top_hb.add_child(fund_plate)
 
-	# 左側經典垂直金屬選單條 (懸停/點擊向右滑出動畫！)
+	# 左側經典垂直拉絲金屬選單條 (StyleBoxTexture + 懸停/點擊向右滑出動畫！)
 	var left_rail: PanelContainer = PanelContainer.new()
 	left_rail.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	left_rail.offset_left = 10
 	left_rail.offset_top = 74
-	left_rail.offset_right = 224
-	left_rail.offset_bottom = 456
-	left_rail.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.08, 0.14, 0.42), Color(0.65, 0.72, 0.80, 0.45), 1, 2, 6, 10))
+	left_rail.offset_right = 226
+	left_rail.offset_bottom = 458
+	left_rail.add_theme_stylebox_override("panel", _make_box(Color(0.03, 0.06, 0.12, 0.44), Color(0.76, 0.82, 0.90, 0.48), 1, 3, 6, 10))
 	_office_layer.add_child(left_rail)
 
 	_off_left_vb = VBoxContainer.new()
@@ -817,15 +921,15 @@ func _build_office_layer() -> void:
 
 	_btn_off_advance = Button.new()
 	_btn_off_advance.text = "▶ 日程進行"
-	_btn_off_advance.custom_minimum_size = Vector2(198, 42)
-	_style_link_button(_btn_off_advance, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 17, 2, Vector2(10.0, 0.0))
+	_btn_off_advance.custom_minimum_size = Vector2(200, 42)
+	_style_tex_button(_btn_off_advance, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 17, Vector2(10.0, 0.0))
 	_btn_off_advance.pressed.connect(_on_office_advance_clicked)
 	_off_left_vb.add_child(_btn_off_advance)
 
 	var btn_ht: Button = Button.new()
 	btn_ht.text = "ホームタウン (練習)"
-	btn_ht.custom_minimum_size = Vector2(198, 40)
-	_style_link_button(btn_ht, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 16, 2, Vector2(10.0, 0.0))
+	btn_ht.custom_minimum_size = Vector2(200, 40)
+	_style_tex_button(btn_ht, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 16, Vector2(10.0, 0.0))
 	btn_ht.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_practice_screen("training")
@@ -838,8 +942,8 @@ func _build_office_layer() -> void:
 
 	var btn_tac: Button = Button.new()
 	btn_tac.text = "システム (3D陣型)"
-	btn_tac.custom_minimum_size = Vector2(198, 38)
-	_style_link_button(btn_tac, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16, 2, Vector2(10.0, 0.0))
+	btn_tac.custom_minimum_size = Vector2(200, 38)
+	_style_tex_button(btn_tac, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 16, Vector2(10.0, 0.0))
 	btn_tac.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_tactics_screen()
@@ -848,8 +952,8 @@ func _build_office_layer() -> void:
 
 	var btn_hr: Button = Button.new()
 	btn_hr.text = "人事 (球探・移籍)"
-	btn_hr.custom_minimum_size = Vector2(198, 38)
-	_style_link_button(btn_hr, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16, 2, Vector2(10.0, 0.0))
+	btn_hr.custom_minimum_size = Vector2(200, 38)
+	_style_tex_button(btn_hr, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 16, Vector2(10.0, 0.0))
 	btn_hr.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_personnel_screen("scout")
@@ -858,8 +962,8 @@ func _build_office_layer() -> void:
 
 	var btn_fac: Button = Button.new()
 	btn_fac.text = "施設 (3D球場擴建)"
-	btn_fac.custom_minimum_size = Vector2(198, 38)
-	_style_link_button(btn_fac, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16, 2, Vector2(10.0, 0.0))
+	btn_fac.custom_minimum_size = Vector2(200, 38)
+	_style_tex_button(btn_fac, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 16, Vector2(10.0, 0.0))
 	btn_fac.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_facilities_screen("build")
@@ -868,8 +972,8 @@ func _build_office_layer() -> void:
 
 	var btn_data: Button = Button.new()
 	btn_data.text = "データ室 (聯賽數據)"
-	btn_data.custom_minimum_size = Vector2(198, 38)
-	_style_link_button(btn_data, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 16, 2, Vector2(10.0, 0.0))
+	btn_data.custom_minimum_size = Vector2(200, 38)
+	_style_tex_button(btn_data, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 16, Vector2(10.0, 0.0))
 	btn_data.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_data_screen("table")
@@ -878,46 +982,46 @@ func _build_office_layer() -> void:
 
 	var btn_cfg: Button = Button.new()
 	btn_cfg.text = "設定 (儲存・視角)"
-	btn_cfg.custom_minimum_size = Vector2(198, 36)
-	_style_link_button(btn_cfg, Color(0.14, 0.24, 0.34, 0.90), COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 15, 2, Vector2(10.0, 0.0))
+	btn_cfg.custom_minimum_size = Vector2(200, 36)
+	_style_tex_button(btn_cfg, "dock_badge", "strip_blue_hi", Color(0.14, 0.24, 0.34, 0.90), Color.WHITE, 15, Vector2(10.0, 0.0))
 	btn_cfg.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_settings_modal()
 	)
 	_off_left_vb.add_child(btn_cfg)
 
-	# 右上細長秘書備忘錄
-	var sec_tip: PanelContainer = PanelContainer.new()
-	sec_tip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	sec_tip.offset_left = -355
-	sec_tip.offset_top = 64
-	sec_tip.offset_right = -14
-	sec_tip.offset_bottom = 140
-	sec_tip.add_theme_stylebox_override("panel", _make_box(Color(0.04, 0.06, 0.12, 0.80), COL_CHROME_EDGE, 1, 3, 10, 6))
-	_office_layer.add_child(sec_tip)
+	# 右上秘書進場匯報牌 (進入社長室時帶流暢進場動畫！)
+	_off_sec_card = PanelContainer.new()
+	_off_sec_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_off_sec_card.offset_left = -380
+	_off_sec_card.offset_top = 64
+	_off_sec_card.offset_right = -14
+	_off_sec_card.offset_bottom = 148
+	_off_sec_card.add_theme_stylebox_override("panel", _make_box(Color(0.03, 0.05, 0.10, 0.86), COL_GOLD, 2, 4, 10, 6))
+	_office_layer.add_child(_off_sec_card)
 	var st_hb: HBoxContainer = HBoxContainer.new()
-	st_hb.add_theme_constant_override("separation", 8)
-	sec_tip.add_child(st_hb)
+	st_hb.add_theme_constant_override("separation", 10)
+	_off_sec_card.add_child(st_hb)
 	if _sec_tex != null:
 		var tr_s: TextureRect = TextureRect.new()
 		tr_s.texture = _sec_tex
 		tr_s.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr_s.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		tr_s.custom_minimum_size = Vector2(52, 52)
+		tr_s.custom_minimum_size = Vector2(62, 62)
 		st_hb.add_child(tr_s)
-	_lbl_off_sec_note = _make_label("秘書：球會運作順利，請指示行程。", 12, Color(0.95, 0.96, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_off_sec_note = _make_label("秘書 佐藤美咲：球會運作順利，請指示行程。", 13, Color(0.96, 0.97, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 1)
 	_lbl_off_sec_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_off_sec_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	st_hb.add_child(_lbl_off_sec_note)
 
-	# 底部原版 6 大捷徑列 (每粒向上彈跳動畫！)
+	# 底部原版 6 大拉絲金屬捷徑牌 (每粒向上彈跳動畫！)
 	var dock_box: PanelContainer = PanelContainer.new()
 	dock_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	dock_box.offset_left = 236
-	dock_box.offset_top = -68
+	dock_box.offset_top = -70
 	dock_box.offset_right = -20
 	dock_box.offset_bottom = -10
-	dock_box.add_theme_stylebox_override("panel", _make_box(Color(0.03, 0.06, 0.12, 0.74), COL_CHROME_EDGE, 1, 4, 8, 5))
+	dock_box.add_theme_stylebox_override("panel", _make_box(Color(0.03, 0.06, 0.12, 0.68), COL_GOLD, 1, 5, 8, 5))
 	_office_layer.add_child(dock_box)
 
 	_off_dock_hb = HBoxContainer.new()
@@ -937,7 +1041,7 @@ func _build_office_layer() -> void:
 		var b: Button = Button.new()
 		b.text = "%s\n%s" % [String(sd["en"]), String(sd["cn"])]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_link_button(b, Color(0.08, 0.16, 0.34, 0.90), COL_MENU_BLUE_HI, COL_GOLD, Color.WHITE, 12, 3, Vector2(0.0, -5.0))
+		_style_tex_button(b, "dock_badge", "strip_blue_hi", Color(0.08, 0.16, 0.34, 0.90), Color.WHITE, 12, Vector2(0.0, -5.0))
 		var fn: Callable = sd["cb"] as Callable
 		b.pressed.connect(func() -> void:
 			_play_sfx("click")
@@ -950,14 +1054,20 @@ func _enter_office_screen() -> void:
 	_screen_mode = "office"
 	_in_match = false
 	_hide_all_layers()
+	if _office_bg_rect != null and _office_bg_tex != null:
+		_office_bg_rect.visible = true
 	_office_layer.visible = true
 	_flash_screen_wipe(Color(0.24, 0.05, 0.06, 0.50))
 	if world_3d != null:
 		world_3d.sync_club_visuals(state)
 		world_3d.set_camera_mode("office")
+	if audio != null:
+		audio.set_music_mode("office")
 	_refresh_office_screen()
 	SegaUIAnim.cascade_children(_off_left_vb, Vector2(-28.0, 0.0), 0.04, 0.24)
 	SegaUIAnim.cascade_children(_off_dock_hb, Vector2(0.0, 20.0), 0.04, 0.24)
+	if _off_sec_card != null:
+		SegaUIAnim.fade_slide_control(_off_sec_card, 0.0, 0.92, 0.30)
 
 
 func _refresh_office_screen() -> void:
@@ -974,12 +1084,12 @@ func _refresh_office_screen() -> void:
 	_off_match_day = not cur_fix.is_empty()
 	if _off_match_day:
 		_btn_off_advance.text = "★ 試合進行 vs %s" % String(cur_fix.get("opp_name", "對手"))
-		_style_link_button(_btn_off_advance, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, COL_GOLD, 15, 2, Vector2(10.0, 0.0))
+		_style_tex_button(_btn_off_advance, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 15, Vector2(10.0, 0.0))
 	else:
 		_btn_off_advance.scale = Vector2.ONE
 		_btn_off_advance.modulate = Color.WHITE
 		_btn_off_advance.text = "▶ 日程進行"
-		_style_link_button(_btn_off_advance, COL_MENU_BLUE, COL_MENU_BLUE_HI, COL_CHROME_EDGE, Color.WHITE, 17, 2, Vector2(10.0, 0.0))
+		_style_tex_button(_btn_off_advance, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, Color.WHITE, 17, Vector2(10.0, 0.0))
 
 	var note: String = state.secretary_msg if state.secretary_msg.strip_edges() != "" else "今日球會運作順利，請透過左側選單指示行程。"
 	if _off_match_day:
@@ -987,7 +1097,7 @@ func _refresh_office_screen() -> void:
 		note = "今期係【%s】比賽日！對陣 %s (%s)，按「★ 試合進行」即入球場！" % [
 			String(cur_fix.get("comp", "聯賽")), String(cur_fix.get("opp_name", "對手")), ha
 		]
-	_lbl_off_sec_note.text = note
+	_lbl_off_sec_note.text = "秘書 佐藤美咲：\n" + note
 
 
 # ==============================================================================
@@ -1006,8 +1116,8 @@ func _build_tactics_layer() -> void:
 	top_bar.offset_left = 0
 	top_bar.offset_top = 0
 	top_bar.offset_right = 0
-	top_bar.offset_bottom = 52
-	top_bar.add_theme_stylebox_override("panel", _make_box(COL_BRONZE_BAR, COL_GOLD, 2, 0, 12, 4))
+	top_bar.offset_bottom = 54
+	top_bar.add_theme_stylebox_override("panel", _make_tex_box("tactics_top", COL_BRONZE_BAR, 12, 4))
 	_tactics_layer.add_child(top_bar)
 
 	var top_hb: HBoxContainer = HBoxContainer.new()
@@ -1015,14 +1125,14 @@ func _build_tactics_layer() -> void:
 	top_bar.add_child(top_hb)
 
 	var zone_p: PanelContainer = PanelContainer.new()
-	zone_p.add_theme_stylebox_override("panel", _make_box(COL_MENU_BLUE, COL_GOLD, 1, 2, 10, 2))
+	zone_p.add_theme_stylebox_override("panel", _make_tex_box("strip_blue", COL_MENU_BLUE, 10, 2))
 	zone_p.add_child(_make_label("ZONE", 16, COL_GOLD, HORIZONTAL_ALIGNMENT_CENTER, 2))
 	top_hb.add_child(zone_p)
 
 	_lbl_tac_system = _make_label("SYSTEM  4-4-2", 16, Color.WHITE)
 	_lbl_tac_style = _make_label("TACTICS  靜觀平衡", 16, Color.WHITE)
-	_lbl_tac_df = _make_label("戰力 55", 15, COL_GOLD)
-	_lbl_tac_press = _make_label("連攜 50.0", 15, Color(0.88, 0.94, 1.0, 1.0))
+	_lbl_tac_df = _make_label("DF TYPE ライン", 15, COL_GOLD)
+	_lbl_tac_press = _make_label("戰力 55 / 連攜 50", 14, Color(0.88, 0.96, 1.0, 1.0))
 	top_hb.add_child(_lbl_tac_system)
 	top_hb.add_child(_lbl_tac_style)
 	top_hb.add_child(_lbl_tac_df)
@@ -1034,7 +1144,7 @@ func _build_tactics_layer() -> void:
 
 	var btn_go_scout: Button = Button.new()
 	btn_go_scout.text = "移籍・球探"
-	_style_link_button(btn_go_scout, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_CHROME_EDGE, Color.WHITE, 13)
+	_style_tex_button(btn_go_scout, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 13)
 	btn_go_scout.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_open_personnel_screen("scout")
@@ -1043,7 +1153,7 @@ func _build_tactics_layer() -> void:
 
 	var btn_back: Button = Button.new()
 	btn_back.text = "返回 Office"
-	_style_link_button(btn_back, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_GOLD, Color.WHITE, 13)
+	_style_tex_button(btn_back, "strip_crimson", "strip_crimson", COL_OFFICE_CRIMSON, COL_GOLD, 13)
 	btn_back.pressed.connect(func() -> void:
 		_play_sfx("click")
 		_enter_office_screen()
@@ -1053,9 +1163,9 @@ func _build_tactics_layer() -> void:
 	var sys_tab: PanelContainer = PanelContainer.new()
 	sys_tab.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	sys_tab.offset_left = 12
-	sys_tab.offset_top = 56
-	sys_tab.offset_right = 196
-	sys_tab.offset_bottom = 88
+	sys_tab.offset_top = 58
+	sys_tab.offset_right = 200
+	sys_tab.offset_bottom = 90
 	sys_tab.add_theme_stylebox_override("panel", _make_box(COL_TEAL_TAB, COL_CHROME_EDGE, 1, 2, 10, 3))
 	sys_tab.add_child(_make_label("システム (陣型・戰術)", 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER))
 	_tactics_layer.add_child(sys_tab)
@@ -1063,16 +1173,17 @@ func _build_tactics_layer() -> void:
 	var left_ctrl: PanelContainer = PanelContainer.new()
 	left_ctrl.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	left_ctrl.offset_left = 12
-	left_ctrl.offset_top = 104
-	left_ctrl.offset_right = 272
-	left_ctrl.offset_bottom = 266
-	left_ctrl.add_theme_stylebox_override("panel", _make_box(Color(0.10, 0.14, 0.22, 0.84), COL_CHROME_EDGE, 2, 2, 8, 8))
+	left_ctrl.offset_top = 100
+	left_ctrl.offset_right = 278
+	left_ctrl.offset_bottom = 368
+	left_ctrl.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.12, 0.20, 0.86), COL_GOLD, 2, 3, 8, 8))
 	_tactics_layer.add_child(left_ctrl)
 
 	var lc_vb: VBoxContainer = VBoxContainer.new()
-	lc_vb.add_theme_constant_override("separation", 8)
+	lc_vb.add_theme_constant_override("separation", 7)
 	left_ctrl.add_child(lc_vb)
 
+	# 1) 陣型 SYSTEM
 	var f_hb: HBoxContainer = HBoxContainer.new()
 	f_hb.add_theme_constant_override("separation", 4)
 	lc_vb.add_child(f_hb)
@@ -1090,6 +1201,59 @@ func _build_tactics_layer() -> void:
 	btn_fr.pressed.connect(func() -> void: _cycle_formation(1))
 	f_hb.add_child(btn_fr)
 
+	# 2) FWタイプ (還原 photo-2.png!)
+	var fw_hb: HBoxContainer = HBoxContainer.new()
+	fw_hb.add_theme_constant_override("separation", 4)
+	lc_vb.add_child(fw_hb)
+	var btn_fwl: Button = Button.new()
+	btn_fwl.text = "◀"
+	_style_link_button(btn_fwl, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 13)
+	btn_fwl.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_fw_type_idx = (_fw_type_idx + 2) % 3
+		_refresh_tactics_screen()
+	)
+	fw_hb.add_child(btn_fwl)
+	_lbl_tac_fw_sel = _make_label("FWタイプ  A", 13, Color(1.0, 0.86, 0.72, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	_lbl_tac_fw_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fw_hb.add_child(_lbl_tac_fw_sel)
+	var btn_fwr: Button = Button.new()
+	btn_fwr.text = "▶"
+	_style_link_button(btn_fwr, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 13)
+	btn_fwr.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_fw_type_idx = (_fw_type_idx + 1) % 3
+		_refresh_tactics_screen()
+	)
+	fw_hb.add_child(btn_fwr)
+
+	# 3) MFタイプ (還原 photo-2.png!)
+	var mf_hb: HBoxContainer = HBoxContainer.new()
+	mf_hb.add_theme_constant_override("separation", 4)
+	lc_vb.add_child(mf_hb)
+	var btn_mfl: Button = Button.new()
+	btn_mfl.text = "◀"
+	_style_link_button(btn_mfl, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 13)
+	btn_mfl.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_mf_type_idx = (_mf_type_idx + 2) % 3
+		_refresh_tactics_screen()
+	)
+	mf_hb.add_child(btn_mfl)
+	_lbl_tac_mf_sel = _make_label("MFタイプ  E", 13, Color(0.72, 0.96, 0.82, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	_lbl_tac_mf_sel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mf_hb.add_child(_lbl_tac_mf_sel)
+	var btn_mfr: Button = Button.new()
+	btn_mfr.text = "▶"
+	_style_link_button(btn_mfr, COL_OFFICE_CRIMSON, COL_RED_ACCENT, COL_CHROME_EDGE, Color.WHITE, 13)
+	btn_mfr.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_mf_type_idx = (_mf_type_idx + 1) % 3
+		_refresh_tactics_screen()
+	)
+	mf_hb.add_child(btn_mfr)
+
+	# 4) 戰術 TACTICS
 	var m_hb: HBoxContainer = HBoxContainer.new()
 	m_hb.add_theme_constant_override("separation", 4)
 	lc_vb.add_child(m_hb)
@@ -1107,9 +1271,21 @@ func _build_tactics_layer() -> void:
 	btn_mr.pressed.connect(func() -> void: _cycle_mentality(1))
 	m_hb.add_child(btn_mr)
 
+	_btn_tac_chem = Button.new()
+	_btn_tac_chem.text = "3D 連攜光線：開啟"
+	_style_tex_button(_btn_tac_chem, "strip_blue", "strip_blue_hi", COL_MENU_BLUE, COL_GOLD, 13)
+	_btn_tac_chem.pressed.connect(func() -> void:
+		_play_sfx("click")
+		_chem_beams_on = not _chem_beams_on
+		_btn_tac_chem.text = "3D 連攜光線：%s" % ("開啟" if _chem_beams_on else "隱藏")
+		if world_3d != null:
+			world_3d.set_show_chem_beams(_chem_beams_on)
+	)
+	lc_vb.add_child(_btn_tac_chem)
+
 	var btn_auto: Button = Button.new()
 	btn_auto.text = "自動最強 11 人配置"
-	_style_link_button(btn_auto, COL_MENU_GREEN, COL_MENU_GREEN_HI, COL_GOLD, Color.WHITE, 13)
+	_style_tex_button(btn_auto, "strip_green", "strip_green_hi", COL_MENU_GREEN, Color.WHITE, 13)
 	btn_auto.pressed.connect(func() -> void:
 		_play_sfx("coin")
 		state.auto_pick_best_xi()
@@ -1145,7 +1321,7 @@ func _build_tactics_layer() -> void:
 	_tac_coach_bar.offset_top = -102
 	_tac_coach_bar.offset_right = -12
 	_tac_coach_bar.offset_bottom = -8
-	_tac_coach_bar.add_theme_stylebox_override("panel", _make_box(Color(0.14, 0.22, 0.34, 0.86), Color(0.55, 0.70, 0.86, 0.85), 2, 2, 12, 8))
+	_tac_coach_bar.add_theme_stylebox_override("panel", _make_box(Color(0.12, 0.20, 0.34, 0.88), Color(0.62, 0.78, 0.94, 0.88), 2, 3, 12, 8))
 	_tactics_layer.add_child(_tac_coach_bar)
 
 	var c_hb: HBoxContainer = HBoxContainer.new()
@@ -1176,6 +1352,7 @@ func _open_tactics_screen() -> void:
 		world_3d.sync_club_visuals(state)
 		world_3d.set_camera_mode("formation")
 		world_3d.set_formation_highlight(-1)
+		world_3d.set_show_chem_beams(_chem_beams_on)
 	_refresh_tactics_screen()
 	SegaUIAnim.fade_slide_control(_tac_coach_bar, 0.0, 0.96, 0.24)
 
@@ -1200,19 +1377,27 @@ func _cycle_mentality(dir: int) -> void:
 		idx = 0
 	idx = (idx + dir + MENTALITY_LIST.size()) % MENTALITY_LIST.size()
 	state.mentality = MENTALITY_LIST[idx]
+	if world_3d != null:
+		world_3d.sync_club_visuals(state)
 	_refresh_tactics_screen()
 	SegaUIAnim.punch_banner(_lbl_tac_ment_sel, 1.18, 0.20)
 
 
 func _refresh_tactics_screen() -> void:
 	var m_name: String = String(MENTALITY_NAMES.get(state.mentality, "靜觀平衡"))
+	var fw_codes: Array[String] = ["A (柱躉)", "B (突擊)", "C (邊切)"]
+	var mf_codes: Array[String] = ["E (盒型)", "B (菱形)", "C (雙腰)"]
 	_lbl_tac_system.text = "SYSTEM  %s" % state.formation
 	_lbl_tac_style.text = "TACTICS  %s" % m_name
-	_lbl_tac_df.text = "戰力 %d" % state.get_team_power()
-	_lbl_tac_press.text = "連攜 %.1f" % state.get_avg_starter_chem()
+	_lbl_tac_df.text = "DF TYPE ライン"
+	_lbl_tac_press.text = "戰力 %d | 連攜 %.1f" % [state.get_team_power(), state.get_avg_starter_chem()]
 	_lbl_tac_form_sel.text = "陣型  %s" % state.formation
 	_lbl_tac_ment_sel.text = "戰術  %s" % m_name
-	_lbl_tac_coach_advice.text = "%s\n（點選右側兩名球員互換位置，中間 3D 球場即時亮起站位與垂直能力條）" % String(FORMATION_DESCS.get(state.formation, ""))
+	if _lbl_tac_fw_sel != null:
+		_lbl_tac_fw_sel.text = "FWタイプ %s" % fw_codes[_fw_type_idx % 3]
+	if _lbl_tac_mf_sel != null:
+		_lbl_tac_mf_sel.text = "MFタイプ %s" % mf_codes[_mf_type_idx % 3]
+	_lbl_tac_coach_advice.text = "%s\n（中間 3D 球場已實時顯示位置分色球員、藍色 ZONE 區域與垂直能力棒！）" % String(FORMATION_DESCS.get(state.formation, ""))
 
 	_clear_container(_tac_roster_body)
 	for i: int in range(state.squad.size()):
@@ -1491,8 +1676,8 @@ func _build_personnel_layer() -> void:
 	top_bar.offset_left = 0
 	top_bar.offset_top = 0
 	top_bar.offset_right = 0
-	top_bar.offset_bottom = 48
-	top_bar.add_theme_stylebox_override("panel", _make_box(COL_SILVER_TOP, COL_CHROME_EDGE, 2, 0, 14, 4))
+	top_bar.offset_bottom = 50
+	top_bar.add_theme_stylebox_override("panel", _make_tex_box("silver_top", COL_SILVER_TOP, 14, 4))
 	_personnel_layer.add_child(top_bar)
 
 	var thb: HBoxContainer = HBoxContainer.new()
