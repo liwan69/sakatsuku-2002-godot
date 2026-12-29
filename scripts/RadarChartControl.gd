@@ -201,7 +201,8 @@ func _draw() -> void:
 	for i in range(6):
 		var is_b: bool = _boost_axes.has(i)
 		var suffix: String = "▲" if is_b else ""
-		var label_text: String = "%s%d%s" % [AXIS_LABELS[i], int(roundf(_stats[i])), suffix]
+		var grd: String = GameState.stat_to_grade(int(roundf(_stats[i])))
+		var label_text: String = "%s%s%s" % [AXIS_LABELS[i], grd, suffix]
 		var txt_size: Vector2 = font.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		var anchor: Vector2 = center + dirs[i] * label_dist
 		var draw_x: float = anchor.x - txt_size.x * 0.5

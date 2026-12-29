@@ -5,6 +5,7 @@ extends RefCounted
 const SAVE_PATH: String = "user://sakatsuku2002_save.json"
 const MAX_SQUAD_SIZE: int = 24
 const MIN_SQUAD_SIZE: int = 13
+const MAX_STUDY_ABROAD: int = 2
 
 # 陣型座標 (0..100, GK 固定於下方 x=50, y=89; FW 位於上方 y=19..23)
 const FORMATIONS: Dictionary = {
@@ -247,38 +248,38 @@ const SPONSORS_DEF: Array = [
 	},
 ]
 
-# J2 聯賽對手 (11 隊 + 玩家 = 12 隊)
+# J2 聯賽對手 (11 隊 + 玩家 = 12 隊，v8.1 加強電腦球隊實力)
 const J2_CLUBS: Array = [
-	{"id": "j2_sapporo", "name": "札幌紅鷹", "power": 57},
-	{"id": "j2_sendai", "name": "仙台黃金", "power": 56},
-	{"id": "j2_niigata", "name": "新潟天鵝", "power": 59},
-	{"id": "j2_omiya", "name": "大宮松鼠", "power": 55},
-	{"id": "j2_kawasaki", "name": "川崎藍鋒", "power": 61},
-	{"id": "j2_shonan", "name": "湘南綠波", "power": 54},
-	{"id": "j2_kofu", "name": "甲府疾風", "power": 52},
-	{"id": "j2_fukuoka", "name": "福岡黃蜂", "power": 58},
-	{"id": "j2_tosu", "name": "鳥栖沙岩", "power": 51},
-	{"id": "j2_oita", "name": "大分三神", "power": 60},
-	{"id": "j2_yokohama_fc", "name": "橫濱海鷗", "power": 53},
+	{"id": "j2_sapporo", "name": "札幌紅鷹", "power": 65},
+	{"id": "j2_sendai", "name": "仙台黃金", "power": 64},
+	{"id": "j2_niigata", "name": "新潟天鵝", "power": 68},
+	{"id": "j2_omiya", "name": "大宮松鼠", "power": 63},
+	{"id": "j2_kawasaki", "name": "川崎藍鋒", "power": 70},
+	{"id": "j2_shonan", "name": "湘南綠波", "power": 62},
+	{"id": "j2_kofu", "name": "甲府疾風", "power": 60},
+	{"id": "j2_fukuoka", "name": "福岡黃蜂", "power": 66},
+	{"id": "j2_tosu", "name": "鳥栖沙岩", "power": 58},
+	{"id": "j2_oita", "name": "大分三神", "power": 69},
+	{"id": "j2_yokohama_fc", "name": "橫濱海鷗", "power": 61},
 ]
 
-# J1 聯賽對手 (15 隊 + 玩家 = 16 隊)
+# J1 聯賽對手 (15 隊 + 玩家 = 16 隊，v8.1 豪門勁旅強化)
 const J1_CLUBS: Array = [
-	{"id": "j1_kashima", "name": "鹿島常勝", "power": 78},
-	{"id": "j1_iwata", "name": "磐田天藍", "power": 80},
-	{"id": "j1_marinos", "name": "橫濱水手", "power": 77},
-	{"id": "j1_urawa", "name": "浦和紅鑽", "power": 75},
-	{"id": "j1_shimizu", "name": "清水心跳", "power": 74},
-	{"id": "j1_nagoya", "name": "名古屋鯨魚", "power": 73},
-	{"id": "j1_gamba", "name": "大阪飛腳", "power": 74},
-	{"id": "j1_cerezo", "name": "大阪櫻花", "power": 70},
-	{"id": "j1_kashiwa", "name": "柏雷素爾", "power": 71},
-	{"id": "j1_tokyo", "name": "東京藍紅", "power": 72},
-	{"id": "j1_hiroshima", "name": "廣島紫箭", "power": 69},
-	{"id": "j1_kobe", "name": "神戶勝利", "power": 68},
-	{"id": "j1_ichihara", "name": "市原傑夫", "power": 71},
-	{"id": "j1_verdy", "name": "東京綠茵", "power": 70},
-	{"id": "j1_kyoto", "name": "京都紫桑", "power": 67},
+	{"id": "j1_kashima", "name": "鹿島常勝", "power": 86},
+	{"id": "j1_iwata", "name": "磐田天藍", "power": 88},
+	{"id": "j1_marinos", "name": "橫濱水手", "power": 85},
+	{"id": "j1_urawa", "name": "浦和紅鑽", "power": 83},
+	{"id": "j1_shimizu", "name": "清水心跳", "power": 82},
+	{"id": "j1_nagoya", "name": "名古屋鯨魚", "power": 80},
+	{"id": "j1_gamba", "name": "大阪飛腳", "power": 82},
+	{"id": "j1_cerezo", "name": "大阪櫻花", "power": 78},
+	{"id": "j1_kashiwa", "name": "柏雷素爾", "power": 79},
+	{"id": "j1_tokyo", "name": "東京藍紅", "power": 80},
+	{"id": "j1_hiroshima", "name": "廣島紫箭", "power": 77},
+	{"id": "j1_kobe", "name": "神戶勝利", "power": 76},
+	{"id": "j1_ichihara", "name": "市原傑夫", "power": 78},
+	{"id": "j1_verdy", "name": "東京綠茵", "power": 77},
+	{"id": "j1_kyoto", "name": "京都紫桑", "power": 74},
 ]
 
 # 28 名創造球會 2002 經典傳奇與球星池 (橫跨 Tier 1..3)
@@ -1544,6 +1545,14 @@ func _score_player_for_role(p: Dictionary, role: String) -> float:
 	return score
 
 
+func get_active_study_count() -> int:
+	var cnt: int = 0
+	for sp: Dictionary in squad:
+		if int(sp.get("study_left", 0)) > 0:
+			cnt += 1
+	return cnt
+
+
 func send_study_abroad(player_id: int, dest_id: String) -> Dictionary:
 	var idx: int = _find_squad_index(player_id)
 	if idx == -1:
@@ -1553,6 +1562,8 @@ func send_study_abroad(player_id: int, dest_id: String) -> Dictionary:
 		return {"ok": false, "msg": "%s 正在海外留學中。" % String(p["name"])}
 	if int(p["injured_left"]) > 0:
 		return {"ok": false, "msg": "%s 目前受傷中，無法出發留學。" % String(p["name"])}
+	if get_active_study_count() >= MAX_STUDY_ABROAD:
+		return {"ok": false, "msg": "海外留學名額已滿（上限 %d 人）！請待現有球員歸隊後再派遣。" % MAX_STUDY_ABROAD}
 
 	# 確保留學後至少仍有 11 名健康可用球員
 	var avail_count: int = 0
@@ -3629,12 +3640,12 @@ func _simulate_ai_round(exclude_opp_id: String) -> void:
 
 
 func _quick_score_sim(pwr_a: int, pwr_b: int, a_is_home: bool) -> Array:
-	var form_swing: float = randf_range(-4.8, 4.8)
+	var form_swing: float = randf_range(-4.2, 4.2)
 	if randf() < 0.14:
-		form_swing += randf_range(-6.0, 6.0)
-	var diff: float = float(pwr_a - pwr_b) + (2.8 if a_is_home else -2.8) + form_swing
-	var exp_a: float = clampf(1.28 + diff * 0.046, 0.25, 3.85)
-	var exp_b: float = clampf(1.28 - diff * 0.046, 0.25, 3.85)
+		form_swing += randf_range(-5.5, 5.5)
+	var diff: float = float(pwr_a - pwr_b) + (2.6 if a_is_home else -2.6) + form_swing
+	var exp_a: float = clampf(1.24 + diff * 0.052, 0.20, 4.10)
+	var exp_b: float = clampf(1.24 - diff * 0.052, 0.20, 4.10)
 	var ga: int = 0
 	var gb: int = 0
 	for _i: int in range(6):
@@ -3643,6 +3654,60 @@ func _quick_score_sim(pwr_a: int, pwr_b: int, a_is_home: bool) -> Array:
 		if randf() < exp_b * 0.20:
 			gb += 1
 	return [ga, gb]
+
+
+static func stat_to_grade(val: int) -> String:
+	if val >= 88:
+		return "S"
+	if val >= 74:
+		return "A"
+	if val >= 60:
+		return "B"
+	if val >= 46:
+		return "C"
+	if val >= 32:
+		return "D"
+	return "E"
+
+
+static func grade_color(g: String) -> Color:
+	match g:
+		"S":
+			return Color(0.92, 0.52, 0.02, 1.0)
+		"A":
+			return Color(0.84, 0.14, 0.18, 1.0)
+		"B":
+			return Color(0.10, 0.42, 0.86, 1.0)
+		"C":
+			return Color(0.12, 0.58, 0.28, 1.0)
+		"D":
+			return Color(0.42, 0.48, 0.58, 1.0)
+		_:
+			return Color(0.56, 0.56, 0.62, 1.0)
+
+
+static func calc_atk_rating(p: Dictionary) -> int:
+	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	if st.size() < 6:
+		return 50
+	var atk_v: float = float(st[0]) * 0.50 + float(st[3]) * 0.28 + float(st[4]) * 0.22
+	return clampi(int(roundf(atk_v)), 10, 99)
+
+
+static func calc_def_rating(p: Dictionary) -> int:
+	var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+	if st.size() < 6:
+		return 50
+	var def_v: float = float(st[1]) * 0.52 + float(st[5]) * 0.28 + float(st[2]) * 0.20
+	return clampi(int(roundf(def_v)), 10, 99)
+
+
+static func calc_overall_grade(p: Dictionary) -> String:
+	return stat_to_grade(calc_overall(p))
+
+
+static func calc_team_power_grade(pwr: int) -> String:
+	return stat_to_grade(pwr)
 
 
 func _extract_player_ids(arr: Array) -> Array[int]:

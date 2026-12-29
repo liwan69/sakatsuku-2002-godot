@@ -54,46 +54,46 @@ func _ensure_viewport() -> void:
 	_world_root = Node3D.new()
 	_vp.add_child(_world_root)
 
-	# ★ Broadcast Studio 美顏四點光＋Filmic 色調映射（令 3D 自製頭雕五官通透立體、髮絲自帶高光輪廓！）
+	# ★ v8.1 柔光控爆棚燈＋Filmic 色調（杜絕面孔過曝發白，突出溫暖膚色與頭髮絲質層次！）
 	var env_node: WorldEnvironment = WorldEnvironment.new()
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.96, 0.96, 0.99)
-	env.ambient_light_energy = 0.88
+	env.ambient_light_color = Color(0.95, 0.93, 0.92)
+	env.ambient_light_energy = 0.52
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.06
+	env.tonemap_exposure = 0.94
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.09
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.08
 	env_node.environment = env
 	_world_root.add_child(env_node)
 
-	# 1. 柔暖主光（自然提亮臉頰與眉眼）
+	# 1. 柔暖主光（自然立體打光、不刺眼）
 	var key_light: DirectionalLight3D = DirectionalLight3D.new()
-	key_light.light_color = Color(1.0, 0.97, 0.94)
-	key_light.light_energy = 0.86
-	key_light.rotation_degrees = Vector3(-16.0, 24.0, 0.0)
+	key_light.light_color = Color(1.0, 0.95, 0.90)
+	key_light.light_energy = 0.62
+	key_light.rotation_degrees = Vector3(-22.0, 28.0, 0.0)
 	_world_root.add_child(key_light)
 
-	# 2. 柔桃下補光（柔化下巴與頸部陰影，面色健康自然）
+	# 2. 柔桃下補光（輕柔填補下巴陰影）
 	var fill_light: DirectionalLight3D = DirectionalLight3D.new()
-	fill_light.light_color = Color(1.0, 0.91, 0.86)
-	fill_light.light_energy = 0.36
-	fill_light.rotation_degrees = Vector3(16.0, -28.0, 0.0)
+	fill_light.light_color = Color(1.0, 0.90, 0.84)
+	fill_light.light_energy = 0.22
+	fill_light.rotation_degrees = Vector3(14.0, -32.0, 0.0)
 	_world_root.add_child(fill_light)
 
-	# 3. 寶藍體育棚側輪廓光（勾出立體肩線與髮際層次）
+	# 3. 寶藍側輪廓光（柔和勾出肩線與髮際層次）
 	var kicker_light: DirectionalLight3D = DirectionalLight3D.new()
-	kicker_light.light_color = Color(0.64, 0.84, 1.0)
-	kicker_light.light_energy = 0.50
+	kicker_light.light_color = Color(0.68, 0.84, 1.0)
+	kicker_light.light_energy = 0.28
 	kicker_light.rotation_degrees = Vector3(8.0, -138.0, 0.0)
 	_world_root.add_child(kicker_light)
 
-	# 4. 香檳金頂背輪廓光（令頭頂髮絲帶細膩天使光圈！）
+	# 4. 香檳金頂背輪廓光（細緻髮絲輪廓光圈）
 	var rim_gold: DirectionalLight3D = DirectionalLight3D.new()
-	rim_gold.light_color = Color(1.0, 0.92, 0.72)
-	rim_gold.light_energy = 0.56
+	rim_gold.light_color = Color(1.0, 0.92, 0.76)
+	rim_gold.light_energy = 0.30
 	rim_gold.rotation_degrees = Vector3(-34.0, 152.0, 0.0)
 	_world_root.add_child(rim_gold)
 

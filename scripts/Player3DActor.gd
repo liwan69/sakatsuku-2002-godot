@@ -102,8 +102,9 @@ var _mat_hair: StandardMaterial3D
 var _mat_select_ring: StandardMaterial3D
 var _mat_hikari_ring: StandardMaterial3D
 var _mat_bar_fill: StandardMaterial3D
+var _mat_bar_def_fill: StandardMaterial3D
 
-# VFX, Selection, Overhead Nameplate & Vertical Formation Stat Bar
+# VFX, Selection, Overhead Nameplate & Vertical Formation Dual Stat Pillars (攻/守兩條柱體)
 var _select_ring: MeshInstance3D
 var _hikari_ring: MeshInstance3D
 var _hikari_particles: CPUParticles3D
@@ -117,6 +118,7 @@ var _card_badge_mi: MeshInstance3D
 var _mat_card_badge: StandardMaterial3D
 var _stat_bar_root: Node3D
 var _stat_bar_fill: MeshInstance3D
+var _stat_bar_def_fill: MeshInstance3D
 
 # Animation runtime state
 var _is_selected: bool = false
@@ -287,15 +289,15 @@ static func _ensure_shared_resources() -> void:
 	_mesh_label_quad = QuadMesh.new()
 	_mesh_label_quad.size = Vector2(1.0, 0.40)
 
-	# Vertical 3D Formation Stat Bar meshes (white frame + dark blue track + glowing blue fill)
+	# Vertical 3D Formation Dual Stat Pillar meshes (classic 2002 red Attack + blue Defense pillars)
 	_mesh_bar_frame = BoxMesh.new()
-	_mesh_bar_frame.size = Vector3(0.24, 1.66, 0.12)
+	_mesh_bar_frame.size = Vector3(0.17, 1.56, 0.10)
 
 	_mesh_bar_bg = BoxMesh.new()
-	_mesh_bar_bg.size = Vector3(0.17, 1.56, 0.14)
+	_mesh_bar_bg.size = Vector3(0.125, 1.48, 0.115)
 
 	_mesh_bar_fill = BoxMesh.new()
-	_mesh_bar_fill.size = Vector3(0.14, 1.50, 0.16)
+	_mesh_bar_fill.size = Vector3(0.105, 1.42, 0.13)
 
 	# Shared materials
 	_mat_shadow_shared = StandardMaterial3D.new()
@@ -304,20 +306,23 @@ static func _ensure_shared_resources() -> void:
 	_mat_shadow_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	_mat_skin_shared = StandardMaterial3D.new()
-	_mat_skin_shared.albedo_color = Color(0.95, 0.77, 0.63, 1.0)
-	_mat_skin_shared.roughness = 0.70
+	_mat_skin_shared.albedo_color = Color(0.86, 0.70, 0.57, 1.0)
+	_mat_skin_shared.roughness = 0.88
+	_mat_skin_shared.metallic = 0.0
+	_mat_skin_shared.metallic_specular = 0.08
+	_mat_skin_shared.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 
 	_mat_white_shared = StandardMaterial3D.new()
-	_mat_white_shared.albedo_color = Color(0.97, 0.98, 1.0, 1.0)
-	_mat_white_shared.roughness = 0.62
+	_mat_white_shared.albedo_color = Color(0.95, 0.96, 0.98, 1.0)
+	_mat_white_shared.roughness = 0.68
 
 	_mat_boot_shared = StandardMaterial3D.new()
 	_mat_boot_shared.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
 	_mat_boot_shared.roughness = 0.42
 
 	_mat_glove_shared = StandardMaterial3D.new()
-	_mat_glove_shared.albedo_color = Color(0.98, 0.96, 0.86, 1.0)
-	_mat_glove_shared.roughness = 0.55
+	_mat_glove_shared.albedo_color = Color(0.96, 0.94, 0.85, 1.0)
+	_mat_glove_shared.roughness = 0.62
 
 	_mat_spark_shared = StandardMaterial3D.new()
 	_mat_spark_shared.albedo_color = Color(1.0, 0.92, 0.28, 1.0)
@@ -343,7 +348,7 @@ static func _ensure_shared_resources() -> void:
 	_mat_bar_frame_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	_mat_bar_bg_shared = StandardMaterial3D.new()
-	_mat_bar_bg_shared.albedo_color = Color(0.05, 0.12, 0.30, 0.92)
+	_mat_bar_bg_shared.albedo_color = Color(0.05, 0.10, 0.24, 0.92)
 	_mat_bar_bg_shared.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat_bar_bg_shared.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
@@ -361,45 +366,58 @@ func _ensure_built() -> void:
 	# Per-actor customizable materials
 	_mat_jersey = StandardMaterial3D.new()
 	_mat_jersey.albedo_color = Color(0.10, 0.38, 0.86, 1.0)
-	_mat_jersey.roughness = 0.62
+	_mat_jersey.roughness = 0.68
 
 	_mat_stripe = StandardMaterial3D.new()
-	_mat_stripe.albedo_color = Color(0.98, 0.99, 1.0, 1.0)
-	_mat_stripe.roughness = 0.50
+	_mat_stripe.albedo_color = Color(0.96, 0.97, 0.99, 1.0)
+	_mat_stripe.roughness = 0.58
 
 	_mat_shorts = StandardMaterial3D.new()
-	_mat_shorts.albedo_color = Color(0.96, 0.97, 0.99, 1.0)
-	_mat_shorts.roughness = 0.70
+	_mat_shorts.albedo_color = Color(0.95, 0.96, 0.98, 1.0)
+	_mat_shorts.roughness = 0.72
 
 	_mat_boot = StandardMaterial3D.new()
 	_mat_boot.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
-	_mat_boot.roughness = 0.34
-	_mat_boot.metallic = 0.18
+	_mat_boot.roughness = 0.36
+	_mat_boot.metallic = 0.16
 
 	_mat_hair = StandardMaterial3D.new()
-	_mat_hair.albedo_color = HAIR_PALETTE[0].lightened(0.14)
-	_mat_hair.roughness = 0.56
-	_mat_hair.metallic = 0.06
+	_mat_hair.albedo_color = HAIR_PALETTE[0].lightened(0.08)
+	_mat_hair.roughness = 0.78
+	_mat_hair.metallic = 0.0
+	_mat_hair.metallic_specular = 0.16
+	_mat_hair.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	var h_tex: Texture2D = RTWHeadBuilder.get_hair_strand_texture()
 	if h_tex != null:
 		_mat_hair.albedo_texture = h_tex
 
 	_mat_face = StandardMaterial3D.new()
-	_mat_face.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	_mat_face.roughness = 0.66
+	_mat_face.albedo_color = Color(0.88, 0.85, 0.82, 1.0)
+	_mat_face.roughness = 0.90
+	_mat_face.metallic = 0.0
+	_mat_face.metallic_specular = 0.08
+	_mat_face.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	var def_face_tex: Texture2D = RTWHeadBuilder.get_face_texture("face_jp_young")
 	if def_face_tex != null:
 		_mat_face.albedo_texture = def_face_tex
 	else:
-		_mat_face.albedo_color = RTWHeadBuilder.get_base_skin_color("face_jp_young")
+		_mat_face.albedo_color = RTWHeadBuilder.get_base_skin_color("face_jp_young").darkened(0.08)
 
 	_mat_skin = StandardMaterial3D.new()
-	_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color("face_jp_young")
-	_mat_skin.roughness = 0.66
+	_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color("face_jp_young").darkened(0.08)
+	_mat_skin.roughness = 0.88
+	_mat_skin.metallic = 0.0
+	_mat_skin.metallic_specular = 0.08
+	_mat_skin.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 
+	# Classic Sakatsuku 2002 Dual Pillars: Red-Orange Attack + Royal-Blue Defense
 	_mat_bar_fill = StandardMaterial3D.new()
-	_mat_bar_fill.albedo_color = Color(0.18, 0.72, 1.0, 1.0)
+	_mat_bar_fill.albedo_color = Color(0.98, 0.30, 0.18, 1.0)
 	_mat_bar_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	_mat_bar_def_fill = StandardMaterial3D.new()
+	_mat_bar_def_fill.albedo_color = Color(0.18, 0.62, 1.0, 1.0)
+	_mat_bar_def_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	# Realistic grounded turf shadow oval disc (Y = 0.02)
 	_shadow_disc = MeshInstance3D.new()
@@ -407,12 +425,13 @@ func _ensure_built() -> void:
 	_shadow_disc.mesh = _mesh_shadow
 	_shadow_disc.material_override = _mat_shadow_shared
 	_shadow_disc.position = Vector3(0.0, 0.02, 0.0)
-	_shadow_disc.scale = Vector3(1.12, 1.0, 0.88)
+	_shadow_disc.scale = Vector3(0.98, 1.0, 0.78)
 	add_child(_shadow_disc)
 
-	# Articulated Body Root (~1.82m athletic footballer silhouette)
+	# Articulated Body Root (sleek 0.90 athletic broadcast proportions for spacious pitch!)
 	_body_root = Node3D.new()
 	_body_root.name = "BodyRoot"
+	_body_root.scale = Vector3(0.90, 0.92, 0.90)
 	add_child(_body_root)
 
 	# --- LEGS (hip pivot y = 0.72 -> boots rest cleanly on y = 0.0) ---
@@ -653,32 +672,53 @@ func _ensure_built() -> void:
 	_card_badge_mi.visible = false
 	add_child(_card_badge_mi)
 
-	# --- VERTICAL 3D FORMATION STAT BAR (White Frame + Blue Track + Glowing Fill) ---
+	# --- VERTICAL 3D FORMATION DUAL STAT PILLARS (經典 2002 攻紅 / 守藍兩條柱體!) ---
 	_stat_bar_root = Node3D.new()
 	_stat_bar_root.name = "StatBar3D"
-	# Positioned beside player's right side when viewed from behind our goal (+Z side when facing +X)
-	_stat_bar_root.position = Vector3(-0.62, 0.08, 0.0)
+	# Positioned cleanly beside player's right side in 3D formation view
+	_stat_bar_root.position = Vector3(-0.68, 0.08, 0.0)
 	_stat_bar_root.visible = false
 	add_child(_stat_bar_root)
 
-	var frame_mi: MeshInstance3D = MeshInstance3D.new()
-	frame_mi.mesh = _mesh_bar_frame
-	frame_mi.material_override = _mat_bar_frame_shared
-	frame_mi.position = Vector3(0.0, 0.83, 0.0)
-	_stat_bar_root.add_child(frame_mi)
+	# Left Pillar: ATTACK (紅橙攻力柱)
+	var atk_frame: MeshInstance3D = MeshInstance3D.new()
+	atk_frame.mesh = _mesh_bar_frame
+	atk_frame.material_override = _mat_bar_frame_shared
+	atk_frame.position = Vector3(-0.115, 0.78, 0.0)
+	_stat_bar_root.add_child(atk_frame)
 
-	var bg_mi: MeshInstance3D = MeshInstance3D.new()
-	bg_mi.mesh = _mesh_bar_bg
-	bg_mi.material_override = _mat_bar_bg_shared
-	bg_mi.position = Vector3(0.0, 0.83, 0.0)
-	_stat_bar_root.add_child(bg_mi)
+	var atk_bg: MeshInstance3D = MeshInstance3D.new()
+	atk_bg.mesh = _mesh_bar_bg
+	atk_bg.material_override = _mat_bar_bg_shared
+	atk_bg.position = Vector3(-0.115, 0.78, 0.0)
+	_stat_bar_root.add_child(atk_bg)
 
 	_stat_bar_fill = MeshInstance3D.new()
-	_stat_bar_fill.name = "BarFill"
+	_stat_bar_fill.name = "BarFillAtk"
 	_stat_bar_fill.mesh = _mesh_bar_fill
 	_stat_bar_fill.material_override = _mat_bar_fill
-	_stat_bar_fill.position = Vector3(0.0, 0.83, 0.0)
+	_stat_bar_fill.position = Vector3(-0.115, 0.78, 0.0)
 	_stat_bar_root.add_child(_stat_bar_fill)
+
+	# Right Pillar: DEFENSE (皇家藍防力柱)
+	var def_frame: MeshInstance3D = MeshInstance3D.new()
+	def_frame.mesh = _mesh_bar_frame
+	def_frame.material_override = _mat_bar_frame_shared
+	def_frame.position = Vector3(0.115, 0.78, 0.0)
+	_stat_bar_root.add_child(def_frame)
+
+	var def_bg: MeshInstance3D = MeshInstance3D.new()
+	def_bg.mesh = _mesh_bar_bg
+	def_bg.material_override = _mat_bar_bg_shared
+	def_bg.position = Vector3(0.115, 0.78, 0.0)
+	_stat_bar_root.add_child(def_bg)
+
+	_stat_bar_def_fill = MeshInstance3D.new()
+	_stat_bar_def_fill.name = "BarFillDef"
+	_stat_bar_def_fill.mesh = _mesh_bar_fill
+	_stat_bar_def_fill.material_override = _mat_bar_def_fill
+	_stat_bar_def_fill.position = Vector3(0.115, 0.78, 0.0)
+	_stat_bar_root.add_child(_stat_bar_def_fill)
 
 
 func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
@@ -951,15 +991,15 @@ func configure(
 		var f_tex: Texture2D = RTWHeadBuilder.get_face_texture(fkey)
 		if f_tex != null:
 			_mat_face.albedo_texture = f_tex
-			_mat_face.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+			_mat_face.albedo_color = Color(0.88, 0.85, 0.82, 1.0)
 		if _mat_skin != null:
 			if f_tex != null:
 				_mat_skin.albedo_texture = f_tex
 				_mat_skin.uv1_scale = Vector3(0.001, 0.001, 0.001)
 				_mat_skin.uv1_offset = Vector3(0.02, 0.02, 0.0)
-				_mat_skin.albedo_color = Color(0.97, 0.97, 0.97, 1.0)
+				_mat_skin.albedo_color = Color(0.86, 0.83, 0.80, 1.0)
 			else:
-				_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color(fkey)
+				_mat_skin.albedo_color = RTWHeadBuilder.get_base_skin_color(fkey).darkened(0.08)
 
 	set_label_text(p_name, show_label and not p_name.is_empty())
 
@@ -1038,29 +1078,40 @@ func set_formation_role_tint(role: String) -> void:
 		_mat_stripe.albedo_color = c.lightened(0.28)
 
 
-func show_stat_bar(ratio: float) -> void:
+func show_dual_stat_bars(atk_ratio: float, def_ratio: float) -> void:
 	_ensure_built()
 	if _stat_bar_root == null or _stat_bar_fill == null:
 		return
-	if ratio < 0.0:
+	if atk_ratio < 0.0 and def_ratio < 0.0:
 		_stat_bar_root.visible = false
 		return
-	var r: float = clampf(ratio, 0.08, 1.0)
+	var ar: float = clampf(atk_ratio, 0.08, 1.0)
+	var dr: float = clampf(def_ratio, 0.08, 1.0)
 	_stat_bar_root.visible = true
-	_stat_bar_root.scale = Vector3(1.18, 1.24, 1.18)
-	var bar_full_h: float = 1.50
-	_stat_bar_fill.scale = Vector3(1.0, r, 1.0)
-	_stat_bar_fill.position = Vector3(0.0, 0.08 + bar_full_h * r * 0.5, 0.0)
-	if r >= 0.78:
-		_mat_bar_fill.albedo_color = Color(0.42, 0.96, 1.0, 1.0)
-	elif r >= 0.55:
-		_mat_bar_fill.albedo_color = Color(0.22, 0.76, 1.0, 1.0)
+	_stat_bar_root.scale = Vector3(1.16, 1.22, 1.16)
+	var bar_full_h: float = 1.42
+	_stat_bar_fill.scale = Vector3(1.0, ar, 1.0)
+	_stat_bar_fill.position = Vector3(-0.115, 0.07 + bar_full_h * ar * 0.5, 0.0)
+	_mat_bar_fill.albedo_color = Color(1.0, 0.34, 0.16, 1.0) if ar >= 0.72 else Color(0.94, 0.26, 0.18, 1.0)
+	if _stat_bar_def_fill != null:
+		_stat_bar_def_fill.scale = Vector3(1.0, dr, 1.0)
+		_stat_bar_def_fill.position = Vector3(0.115, 0.07 + bar_full_h * dr * 0.5, 0.0)
+		_mat_bar_def_fill.albedo_color = Color(0.24, 0.78, 1.0, 1.0) if dr >= 0.72 else Color(0.16, 0.56, 0.96, 1.0)
+
+
+func show_stat_bar(ratio: float) -> void:
+	if ratio < 0.0:
+		show_dual_stat_bars(-1.0, -1.0)
 	else:
-		_mat_bar_fill.albedo_color = Color(0.30, 0.58, 0.96, 1.0)
+		show_dual_stat_bars(ratio, ratio)
 
 
 func hide_stat_bar() -> void:
-	show_stat_bar(-1.0)
+	show_dual_stat_bars(-1.0, -1.0)
+
+
+func get_dribble_phase() -> float:
+	return _run_phase
 
 
 func animate_move(delta: float, speed_norm: float, is_dribbling: bool = false, is_gk_ready: bool = false) -> void:
@@ -1183,6 +1234,15 @@ func animate_move(delta: float, speed_norm: float, is_dribbling: bool = false, i
 func trigger_kick() -> void:
 	_ensure_built()
 	_kick_timer = _kick_duration
+
+
+func trigger_trap() -> void:
+	_ensure_built()
+	if _dive_timer > 0.0 or _celebrate_timer > 0.0 or _action_timer > 0.0:
+		return
+	_action_type = "trap"
+	_action_duration = 0.34
+	_action_timer = _action_duration
 
 
 func trigger_header() -> void:
@@ -1466,6 +1526,20 @@ func _process(delta: float) -> void:
 				_l_elbow.rotation.x = -0.65 * slide_env
 			if _r_elbow != null:
 				_r_elbow.rotation.x = -0.55 * slide_env
+		elif _action_type == "trap":
+			# 停波卸力反應（收腹屈膝＋腳背輕卸來球，接波更自然流暢！）
+			_body_root.position.y = -0.10 * arc
+			_body_root.rotation = Vector3(-0.14 * arc, 0.12 * arc, -0.06 * arc)
+			if _upper_body != null:
+				_upper_body.rotation = Vector3(-0.16 * arc, -0.14 * arc, 0.0)
+			_r_leg.rotation.x = -0.62 * arc
+			if _r_knee != null:
+				_r_knee.rotation.x = 0.85 * arc
+			_l_leg.rotation.x = 0.14 * arc
+			if _l_knee != null:
+				_l_knee.rotation.x = 0.36 * arc
+			_l_arm.rotation = Vector3(-0.22 * arc, 0.0, 0.42 * arc)
+			_r_arm.rotation = Vector3(-0.22 * arc, 0.0, -0.42 * arc)
 		if _action_timer <= 0.0:
 			_action_type = ""
 		return

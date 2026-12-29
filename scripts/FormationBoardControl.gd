@@ -375,8 +375,8 @@ func _draw() -> void:
 		if font == null:
 			continue
 
-		# OVR number inside disc
-		var ovr_text: String = str(_get_player_ovr(p_dict)) if not p_dict.is_empty() else slot_role
+		# Classic Sakatsuku S / A-E grade inside disc (mysterious non-numeric rating!)
+		var ovr_text: String = GameState.stat_to_grade(_get_player_ovr(p_dict)) if not p_dict.is_empty() else slot_role
 		var ovr_sz: Vector2 = font.get_string_size(ovr_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ovr_font_size)
 		var ovr_pos: Vector2 = Vector2(center.x - ovr_sz.x * 0.5, center.y + float(ovr_font_size) * 0.36)
 		draw_string(font, ovr_pos + Vector2(1.0, 1.0), ovr_text, HORIZONTAL_ALIGNMENT_LEFT, -1, ovr_font_size, Color(0.0, 0.0, 0.0, 0.75))

@@ -586,9 +586,10 @@ var _awaiting_halftime_talk: bool = false
 var _awaiting_penalties: bool = false
 var _halftime_atk_bonus: float = 0.0
 var _halftime_def_bonus: float = 0.0
-# v8.0 Real 3D MultiMesh Crowd, Office Stadium Tier Preview & Home/Weather Modifiers
+# v8.0/v8.1 Real 3D MultiMesh Crowd (+ Waving Scarves), Deformable Goal Net & Match Physics
 var _crowd_torso_mm: MultiMeshInstance3D = null
 var _crowd_head_mm: MultiMeshInstance3D = null
+var _crowd_scarf_mm: MultiMeshInstance3D = null
 var _crowd_seats: Array[Dictionary] = []
 var _crowd_roar_timer: float = 0.0
 var _crowd_anim_tick: float = 0.0
@@ -601,6 +602,17 @@ var _ball_shot_is_long: bool = false
 var _last_stadium_lv: int = 0
 var _coach_match_atk_bonus: float = 0.0
 var _coach_match_sta_mult: float = 1.0
+var _ball_in_goal_side: int = 0 # -1 = left goal, +1 = right goal, 0 = on pitch
+var _net_hit_left: Vector2 = Vector2(1.1, 0.0) # (y, z) impact coordinate on left back net
+var _net_hit_right: Vector2 = Vector2(1.1, 0.0) # (y, z) impact coordinate on right back net
+var _net_left_top: MeshInstance3D = null
+var _net_right_top: MeshInstance3D = null
+var _net_left_side_a: MeshInstance3D = null
+var _net_left_side_b: MeshInstance3D = null
+var _net_right_side_a: MeshInstance3D = null
+var _net_right_side_b: MeshInstance3D = null
+var _tex_goal_net: Texture2D = null
+var _tex_stand_tiers: Texture2D = null
 
 
 func _ready() -> void:
@@ -659,6 +671,60 @@ func _load_textures() -> void:
 	_tex_ad_boards = _load_tex_safe("res://assets/textures/ad_boards.jpg")
 	_tex_stadium_skyline = _load_tex_safe("res://assets/textures/stadium_skyline_bg.jpg")
 	_tex_training_campus = _load_tex_safe("res://assets/textures/training_campus_bg.jpg")
+	_tex_goal_net = _make_goal_net_texture()
+	_tex_stand_tiers = _make_tiered_seating_texture()
+
+
+func _make_goal_net_texture() -> Texture2D:
+	# Crisp white diagonal-diamond football goal net cord pattern (100% visible cords on grass/crowd!)
+	var sz: int = 64
+	var img: Image = Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1.0, 1.0, 1.0, 0.04))
+	for y: int in range(sz):
+		for x: int in range(sz):
+			var d1: int = (x + y) % 16
+			var d2: int = (x - y + 64) % 16
+			var on_cord: bool = (d1 <= 1 or d1 >= 15) or (d2 <= 1 or d2 >= 15)
+			var on_knot: bool = (d1 == 0 and d2 == 0)
+			if on_knot:
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, 0.96))
+			elif on_cord:
+				img.set_pixel(x, y, Color(0.95, 0.97, 1.0, 0.86))
+	return ImageTexture.create_from_image(img)
+
+
+func _make_tiered_seating_texture() -> Texture2D:
+	# Clean tiered stadium concrete steps + blue/slate stadium seat strips (no messy flat crowd photo!)
+	var w: int = 128
+	var h: int = 128
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var step_h: int = 16
+	for y: int in range(h):
+		var ly: int = y % step_h
+		var row_idx: int = y / step_h
+		for x: int in range(w):
+			var lx: int = x % 8
+			var is_aisle: bool = (x >= 56 and x <= 68)
+			var c: Color
+			if is_aisle:
+				# Concrete stairs with subtle yellow edge line
+				c = Color(0.68, 0.71, 0.76, 1.0) if (ly < 11) else Color(0.42, 0.46, 0.52, 1.0)
+				if x == 56 or x == 68:
+					c = Color(0.92, 0.84, 0.28, 1.0)
+			elif ly < 4:
+				# Concrete step riser shadow
+				c = Color(0.30, 0.35, 0.44, 1.0)
+			elif ly < 11:
+				# Molded stadium seat backs (subtle club blue/slate variation per seat)
+				var seat_col: Color = Color(0.18, 0.34, 0.62, 1.0) if ((row_idx % 2) == 0) else Color(0.22, 0.38, 0.66, 1.0)
+				if lx == 0 or lx == 7:
+					seat_col = seat_col.darkened(0.26)
+				c = seat_col
+			else:
+				# Concrete walkway tread
+				c = Color(0.56, 0.60, 0.66, 1.0)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
 
 
 func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> StandardMaterial3D:
@@ -672,12 +738,12 @@ func _make_std_mat(col: Color, rough: float = 0.78, unshaded: bool = false) -> S
 
 func _make_crowd_ramp_mat(uv_scale: Vector3) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.roughness = 0.85
-	if _tex_crowd != null:
-		m.albedo_texture = _tex_crowd
-		m.uv1_scale = uv_scale
+	m.roughness = 0.86
+	if _tex_stand_tiers != null:
+		m.albedo_texture = _tex_stand_tiers
+		m.uv1_scale = Vector3(maxf(uv_scale.x * 1.4, 2.0), maxf(uv_scale.y * 1.2, 1.0), 1.0)
 	else:
-		m.albedo_color = Color(0.32, 0.44, 0.64, 1.0)
+		m.albedo_color = Color(0.26, 0.36, 0.54, 1.0)
 	return m
 
 
@@ -701,9 +767,10 @@ func _init_shared_materials() -> void:
 	_mat_shadow_disc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	_mat_pitch_tex = StandardMaterial3D.new()
-	_mat_pitch_tex.roughness = 0.88
+	_mat_pitch_tex.roughness = 0.86
 	if _tex_pitch != null:
 		_mat_pitch_tex.albedo_texture = _tex_pitch
+		_mat_pitch_tex.albedo_color = Color(0.94, 0.98, 0.94, 1.0)
 	else:
 		_mat_pitch_tex.albedo_color = Color(0.14, 0.52, 0.22, 1.0)
 
@@ -848,19 +915,19 @@ func _build_office_interior() -> void:
 	bg_plane.position = Vector3(0.0, 1.38, -3.4)
 	_office_root.add_child(bg_plane)
 
-	# 2. Warm Studio Key Light, Golden Window Rim & Soft Sky Fill illuminating the 3D Secretary
+	# 2. Balanced Studio Key Light, Warm Window Rim & Soft Sky Fill (prevents blown-out bright faces!)
 	var sec_key: OmniLight3D = OmniLight3D.new()
 	sec_key.position = Vector3(-0.9, 2.60, 2.50)
-	sec_key.light_color = Color(1.0, 0.96, 0.90, 1.0)
-	sec_key.light_energy = 1.62
+	sec_key.light_color = Color(1.0, 0.95, 0.89, 1.0)
+	sec_key.light_energy = 0.82
 	sec_key.omni_range = 12.0
 	_office_key_light = sec_key
 	_office_root.add_child(sec_key)
 
 	var sec_rim: OmniLight3D = OmniLight3D.new()
 	sec_rim.position = Vector3(1.9, 2.35, 0.85)
-	sec_rim.light_color = Color(1.0, 0.90, 0.72, 1.0)
-	sec_rim.light_energy = 0.88
+	sec_rim.light_color = Color(1.0, 0.90, 0.74, 1.0)
+	sec_rim.light_energy = 0.38
 	sec_rim.omni_range = 10.0
 	_office_rim_light = sec_rim
 	_office_root.add_child(sec_rim)
@@ -868,11 +935,11 @@ func _build_office_interior() -> void:
 	var sec_fill: OmniLight3D = OmniLight3D.new()
 	sec_fill.position = Vector3(-2.1, 1.65, 1.8)
 	sec_fill.light_color = Color(0.84, 0.92, 1.0, 1.0)
-	sec_fill.light_energy = 0.52
+	sec_fill.light_energy = 0.26
 	sec_fill.omni_range = 10.0
 	_office_root.add_child(sec_fill)
 
-	# 3. Executive 3D Secretary Desk + President's Desk + 3D Championship Trophy Display Case!
+	# 3. Executive 3D Secretary Desk + Sleek Low Trophy Credenza + Grounded Stadium Scale Model!
 	_build_office_secretary_desk()
 	_build_office_trophy_cabinet()
 	_build_office_stadium_model()
@@ -882,20 +949,26 @@ func _build_office_interior() -> void:
 
 
 func _build_office_stadium_model() -> void:
-	# 社長室窗前 3D 主場球場縮影模型 — 隨球場擴建 Lv0(地方小看台)→Lv1(四塔擴建)→Lv2(雙層大看台)→Lv3(頂棚夜間巨蛋) 實時外觀大升級！
+	# 社長室窗邊實木展示台 3D 主場球場縮影模型 — 落地穩固不浮空、唔遮擋陽光窗景，隨球場擴建 Lv0..Lv3 同步升級！
 	var base: Node3D = Node3D.new()
 	base.name = "OfficeStadiumVista3D"
-	base.position = Vector3(0.76, 1.06, -1.68)
-	base.rotation_degrees = Vector3(8.0, -24.0, 0.0)
+	base.position = Vector3(1.18, 0.76, -1.25)
+	base.rotation_degrees = Vector3(0.0, -28.0, 0.0)
+	base.scale = Vector3(0.76, 0.76, 0.76)
 	_office_root.add_child(base)
 
-	var plinth_mat: StandardMaterial3D = _make_std_mat(Color(0.28, 0.16, 0.10, 1.0), 0.32)
-	var grass_mat: StandardMaterial3D = _make_std_mat(Color(0.18, 0.58, 0.24, 1.0), 0.85)
+	var plinth_mat: StandardMaterial3D = _make_std_mat(Color(0.32, 0.18, 0.10, 1.0), 0.34)
+	var leg_mat: StandardMaterial3D = _make_std_mat(Color(0.24, 0.13, 0.08, 1.0), 0.42)
+	var grass_mat: StandardMaterial3D = _make_std_mat(Color(0.18, 0.56, 0.24, 1.0), 0.85)
 	var concrete_m: StandardMaterial3D = _make_std_mat(Color(0.84, 0.87, 0.92, 1.0), 0.55)
 	var dome_m: StandardMaterial3D = _make_std_mat(Color(0.96, 0.98, 1.0, 1.0), 0.26)
 	var glow_m: StandardMaterial3D = _make_std_mat(Color(1.0, 0.95, 0.65, 1.0), 0.1, true)
 
-	_add_box(base, Vector3(1.18, 0.08, 0.86), Vector3(0.0, -0.04, 0.0), plinth_mat)
+	# Grounded mahogany architectural display pedestal with 4 legs reaching floor y=0
+	_add_box(base, Vector3(1.22, 0.08, 0.90), Vector3(0.0, -0.04, 0.0), plinth_mat)
+	for lx: float in [-0.52, 0.52]:
+		for lz: float in [-0.36, 0.36]:
+			_add_box(base, Vector3(0.07, 0.96, 0.07), Vector3(lx, -0.52, lz), leg_mat)
 	_add_box(base, Vector3(0.92, 0.03, 0.62), Vector3(0.0, 0.015, 0.0), grass_mat)
 
 	_office_stadium_tiers.clear()
@@ -953,28 +1026,23 @@ func _build_office_stadium_model() -> void:
 
 
 func _build_office_trophy_cabinet() -> void:
-	# 社長室右側紅木 3D 獎盃展示櫃 — 贏到嘅冠軍獎盃會實物一座座陳列上架！
+	# 社長室右側低身紅木榮譽陳列矮櫃 — 優雅乾淨、徹底移除遮窗大藍盒，冠軍獎盃整齊排喺紅木枱面！
 	var cab: Node3D = Node3D.new()
 	cab.name = "OfficeTrophyCabinet3D"
-	cab.position = Vector3(1.92, 0.04, -0.82)
-	cab.rotation_degrees = Vector3(0.0, -32.0, 0.0)
+	cab.position = Vector3(2.02, 0.02, -0.32)
+	cab.rotation_degrees = Vector3(0.0, -38.0, 0.0)
 	_office_root.add_child(cab)
 
-	var wood_dark: StandardMaterial3D = _make_std_mat(Color(0.32, 0.17, 0.10, 1.0), 0.34)
+	var wood_dark: StandardMaterial3D = _make_std_mat(Color(0.32, 0.17, 0.10, 1.0), 0.36)
 	var wood_shelf: StandardMaterial3D = _make_std_mat(Color(0.46, 0.26, 0.14, 1.0), 0.28)
-	var velvet_mat: StandardMaterial3D = _make_std_mat(Color(0.10, 0.18, 0.36, 1.0), 0.75)
-	var brass_trim: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.32, 1.0), 0.20)
-	brass_trim.metallic = 0.80
+	var brass_trim: StandardMaterial3D = _make_std_mat(Color(0.92, 0.76, 0.30, 1.0), 0.22)
+	brass_trim.metallic = 0.78
 
-	# Pedestal & upper display showcase frame
-	_add_box(cab, Vector3(1.42, 0.82, 0.44), Vector3(0.0, 0.41, 0.0), wood_dark)
-	_add_box(cab, Vector3(1.46, 0.06, 0.48), Vector3(0.0, 0.85, 0.0), wood_shelf)
-	_add_box(cab, Vector3(1.36, 1.24, 0.04), Vector3(0.0, 1.48, -0.20), velvet_mat)
-	_add_box(cab, Vector3(0.06, 1.28, 0.42), Vector3(-0.68, 1.48, 0.0), wood_dark)
-	_add_box(cab, Vector3(0.06, 1.28, 0.42), Vector3(0.68, 1.48, 0.0), wood_dark)
-	_add_box(cab, Vector3(1.48, 0.08, 0.48), Vector3(0.0, 2.14, 0.0), wood_dark)
-	_add_box(cab, Vector3(1.34, 0.04, 0.38), Vector3(0.0, 1.46, 0.0), wood_shelf)
-	_add_box(cab, Vector3(0.56, 0.08, 0.03), Vector3(0.0, 2.14, 0.245), brass_trim)
+	# Low executive mahogany credenza (height 0.76m — keeps entire office window open!)
+	_add_box(cab, Vector3(1.36, 0.72, 0.42), Vector3(0.0, 0.36, 0.0), wood_dark)
+	_add_box(cab, Vector3(1.42, 0.05, 0.48), Vector3(0.0, 0.745, 0.0), wood_shelf)
+	_add_box(cab, Vector3(0.44, 0.04, 0.02), Vector3(-0.32, 0.56, 0.215), brass_trim)
+	_add_box(cab, Vector3(0.44, 0.04, 0.02), Vector3(0.32, 0.56, 0.215), brass_trim)
 
 	_office_trophy_root = Node3D.new()
 	_office_trophy_root.name = "TrophiesHolder"
@@ -989,33 +1057,30 @@ func _sync_office_trophies(trophy_count: int) -> void:
 	for ch: Node in _office_trophy_root.get_children():
 		ch.queue_free()
 
-	var gold_m: StandardMaterial3D = _make_std_mat(Color(1.0, 0.84, 0.24, 1.0), 0.16)
-	gold_m.metallic = 0.88
-	var silver_m: StandardMaterial3D = _make_std_mat(Color(0.88, 0.92, 0.98, 1.0), 0.16)
-	silver_m.metallic = 0.88
-	var base_m: StandardMaterial3D = _make_std_mat(Color(0.14, 0.08, 0.06, 1.0), 0.35)
+	var gold_m: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.22, 1.0), 0.20)
+	gold_m.metallic = 0.84
+	var silver_m: StandardMaterial3D = _make_std_mat(Color(0.86, 0.90, 0.96, 1.0), 0.20)
+	silver_m.metallic = 0.84
+	var base_m: StandardMaterial3D = _make_std_mat(Color(0.14, 0.08, 0.06, 1.0), 0.38)
 
-	# Always display club founding plaque on lower shelf; spawn gleaming 3D cups for each real trophy won!
-	var show_n: int = mini(trophy_count, 8)
+	# Display club founding emblem or gleaming 3D championship trophies cleanly atop the mahogany credenza
+	var show_n: int = mini(trophy_count, 6)
 	if show_n == 0:
-		# Subtle golden club founding emblem waiting for first championship
-		_add_box(_office_trophy_root, Vector3(0.24, 0.06, 0.16), Vector3(0.0, 0.91, 0.02), base_m)
-		_add_cyl(_office_trophy_root, 0.075, 0.075, 0.024, Vector3(0.0, 1.03, 0.02), gold_m, 14, Vector3(90.0, 0.0, 0.0))
+		_add_box(_office_trophy_root, Vector3(0.24, 0.05, 0.16), Vector3(0.0, 0.795, 0.0), base_m)
+		_add_cyl(_office_trophy_root, 0.072, 0.072, 0.022, Vector3(0.0, 0.90, 0.0), gold_m, 14, Vector3(90.0, 0.0, 0.0))
 		return
 
 	for i: int in range(show_n):
-		var row: int = i / 4
-		var col: int = i % 4
-		var tx: float = -0.42 + float(col) * 0.28
-		var ty: float = 0.88 if row == 0 else 1.48
+		var tx: float = -0.52 + float(i) * (1.04 / float(maxi(1, show_n - 1))) if show_n > 1 else 0.0
+		var tz: float = -0.04 if (i % 2 == 0) else 0.06
 		var cup_mat: StandardMaterial3D = gold_m if (i % 2 == 0) else silver_m
 		var cup: Node3D = Node3D.new()
-		cup.position = Vector3(tx, ty, 0.02)
+		cup.position = Vector3(tx, 0.77, tz)
 		_office_trophy_root.add_child(cup)
-		_add_box(cup, Vector3(0.14, 0.07, 0.14), Vector3(0.0, 0.035, 0.0), base_m)
-		_add_cyl(cup, 0.024, 0.044, 0.12, Vector3(0.0, 0.13, 0.0), cup_mat, 10)
-		_add_cyl(cup, 0.085, 0.042, 0.18, Vector3(0.0, 0.27, 0.0), cup_mat, 12)
-		_add_box(cup, Vector3(0.22, 0.025, 0.025), Vector3(0.0, 0.30, 0.0), cup_mat)
+		_add_box(cup, Vector3(0.13, 0.06, 0.13), Vector3(0.0, 0.03, 0.0), base_m)
+		_add_cyl(cup, 0.022, 0.040, 0.11, Vector3(0.0, 0.115, 0.0), cup_mat, 10)
+		_add_cyl(cup, 0.078, 0.038, 0.16, Vector3(0.0, 0.245, 0.0), cup_mat, 12)
+		_add_box(cup, Vector3(0.20, 0.022, 0.022), Vector3(0.0, 0.27, 0.0), cup_mat)
 
 
 func _apply_office_season_lighting(month_num: int) -> void:
@@ -1538,12 +1603,15 @@ func _build_live_3d_crowd(parent: Node3D) -> void:
 
 	var total_n: int = _crowd_seats.size()
 
-	# Torso MultiMesh (jersey/jacket silhouette with vertex instance colors)
-	var torso_mesh: BoxMesh = BoxMesh.new()
-	torso_mesh.size = Vector3(0.42, 0.52, 0.24)
+	# Torso MultiMesh (rounded shoulder/jersey capsule silhouette with vertex instance colors)
+	var torso_mesh: CapsuleMesh = CapsuleMesh.new()
+	torso_mesh.radius = 0.175
+	torso_mesh.height = 0.56
+	torso_mesh.radial_segments = 8
+	torso_mesh.rings = 4
 	var torso_mat: StandardMaterial3D = StandardMaterial3D.new()
 	torso_mat.vertex_color_use_as_albedo = true
-	torso_mat.roughness = 0.78
+	torso_mat.roughness = 0.80
 	torso_mesh.material = torso_mat
 
 	var mm_torso: MultiMesh = MultiMesh.new()
@@ -1559,13 +1627,13 @@ func _build_live_3d_crowd(parent: Node3D) -> void:
 
 	# Head MultiMesh (human head spheres with varied skin/hair tones)
 	var head_mesh: SphereMesh = SphereMesh.new()
-	head_mesh.radius = 0.145
-	head_mesh.height = 0.29
-	head_mesh.radial_segments = 6
+	head_mesh.radius = 0.14
+	head_mesh.height = 0.28
+	head_mesh.radial_segments = 7
 	head_mesh.rings = 4
 	var head_mat: StandardMaterial3D = StandardMaterial3D.new()
 	head_mat.vertex_color_use_as_albedo = true
-	head_mat.roughness = 0.72
+	head_mat.roughness = 0.78
 	head_mesh.material = head_mat
 
 	var mm_head: MultiMesh = MultiMesh.new()
@@ -1578,6 +1646,25 @@ func _build_live_3d_crowd(parent: Node3D) -> void:
 	_crowd_head_mm.name = "LiveCrowdHeads3D"
 	_crowd_head_mm.multimesh = mm_head
 	parent.add_child(_crowd_head_mm)
+
+	# Waving Club Scarves / Raised Cheering Arms MultiMesh (bursts high overhead during goals & cheers!)
+	var scarf_mesh: BoxMesh = BoxMesh.new()
+	scarf_mesh.size = Vector3(0.58, 0.10, 0.05)
+	var scarf_mat: StandardMaterial3D = StandardMaterial3D.new()
+	scarf_mat.vertex_color_use_as_albedo = true
+	scarf_mat.roughness = 0.72
+	scarf_mesh.material = scarf_mat
+
+	var mm_scarf: MultiMesh = MultiMesh.new()
+	mm_scarf.transform_format = MultiMesh.TRANSFORM_3D
+	mm_scarf.use_colors = true
+	mm_scarf.mesh = scarf_mesh
+	mm_scarf.instance_count = total_n
+
+	_crowd_scarf_mm = MultiMeshInstance3D.new()
+	_crowd_scarf_mm.name = "LiveCrowdScarves3D"
+	_crowd_scarf_mm.multimesh = mm_scarf
+	parent.add_child(_crowd_scarf_mm)
 
 	# Stadium Camera Flashes in stands during goals & Hikari moments!
 	var flash_quad: BoxMesh = BoxMesh.new()
@@ -1608,6 +1695,7 @@ func _sync_live_crowd(fill_ratio: float, stad_lv: int, home_col: Color, away_col
 		return
 	var mm_t: MultiMesh = _crowd_torso_mm.multimesh
 	var mm_h: MultiMesh = _crowd_head_mm.multimesh
+	var mm_s: MultiMesh = _crowd_scarf_mm.multimesh if _crowd_scarf_mm != null else null
 	var clamped_fill: float = clampf(fill_ratio, 0.28, 1.0)
 	var civ_palette: Array[Color] = [
 		Color(0.92, 0.93, 0.96, 1.0),
@@ -1618,11 +1706,11 @@ func _sync_live_crowd(fill_ratio: float, stad_lv: int, home_col: Color, away_col
 		Color(0.55, 0.62, 0.74, 1.0),
 	]
 	var head_palette: Array[Color] = [
-		Color(0.95, 0.79, 0.66, 1.0),
-		Color(0.88, 0.70, 0.56, 1.0),
-		Color(0.22, 0.16, 0.13, 1.0),
+		Color(0.88, 0.73, 0.60, 1.0),
+		Color(0.82, 0.66, 0.53, 1.0),
+		Color(0.20, 0.15, 0.12, 1.0),
 		Color(0.12, 0.11, 0.12, 1.0),
-		Color(0.68, 0.48, 0.34, 1.0),
+		Color(0.66, 0.46, 0.33, 1.0),
 	]
 	for i: int in range(_crowd_seats.size()):
 		var sd: Dictionary = _crowd_seats[i]
@@ -1634,6 +1722,8 @@ func _sync_live_crowd(fill_ratio: float, stad_lv: int, home_col: Color, away_col
 			var hide_xf: Transform3D = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), Vector3(0.0, -50.0, 0.0))
 			mm_t.set_instance_transform(i, hide_xf)
 			mm_h.set_instance_transform(i, hide_xf)
+			if mm_s != null:
+				mm_s.set_instance_transform(i, hide_xf)
 			continue
 		var is_away: bool = bool(sd["away"])
 		var torso_c: Color
@@ -1641,14 +1731,17 @@ func _sync_live_crowd(fill_ratio: float, stad_lv: int, home_col: Color, away_col
 		if is_away:
 			torso_c = away_col.lightened(0.08) if r_pick < 0.72 else civ_palette[i % civ_palette.size()]
 		else:
-			if r_pick < 0.56:
+			if r_pick < 0.58:
 				torso_c = home_col.lightened(fmod(s_val * 3.7, 0.18))
-			elif r_pick < 0.74:
-				torso_c = Color(0.97, 0.98, 1.0, 1.0)
+			elif r_pick < 0.76:
+				torso_c = Color(0.95, 0.96, 0.99, 1.0)
 			else:
 				torso_c = civ_palette[i % civ_palette.size()]
 		mm_t.set_instance_color(i, torso_c)
 		mm_h.set_instance_color(i, head_palette[i % head_palette.size()])
+		if mm_s != null:
+			var scarf_c: Color = away_col.lightened(0.22) if is_away else (home_col.lightened(0.26) if (i % 3 != 0) else Color(1.0, 0.86, 0.20, 1.0))
+			mm_s.set_instance_color(i, scarf_c)
 	_update_live_crowd(0.016, true)
 
 
@@ -1669,9 +1762,11 @@ func _update_live_crowd(dt: float, force: bool = false) -> void:
 	_crowd_anim_tick = 0.0
 	var mm_t: MultiMesh = _crowd_torso_mm.multimesh
 	var mm_h: MultiMesh = _crowd_head_mm.multimesh
+	var mm_s: MultiMesh = _crowd_scarf_mm.multimesh if _crowd_scarf_mm != null else null
 	var roaring: bool = _crowd_roar_timer > 0.0
-	var roar_amp: float = 0.34 if roaring else 0.08
+	var roar_amp: float = 0.36 if roaring else 0.08
 	var freq: float = 11.5 if roaring else 3.2
+	var hide_scarf_xf: Transform3D = Transform3D(Basis.from_scale(Vector3(0.001, 0.001, 0.001)), Vector3(0.0, -50.0, 0.0))
 	for i: int in range(_crowd_seats.size()):
 		var sd: Dictionary = _crowd_seats[i]
 		if not bool(sd["active"]):
@@ -1684,8 +1779,17 @@ func _update_live_crowd(dt: float, force: bool = false) -> void:
 		var jump_y: float = wave * roar_amp
 		var sway_z: float = sin(_world_time * (freq * 0.5) + ph) * (0.14 if roaring else 0.04)
 		var b_rot: Basis = Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, sway_z)
-		mm_t.set_instance_transform(i, Transform3D(b_rot, Vector3(bp.x, bp.y + 0.26 + jump_y, bp.z)))
-		mm_h.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(bp.x, bp.y + 0.66 + jump_y * 1.08, bp.z)))
+		mm_t.set_instance_transform(i, Transform3D(b_rot, Vector3(bp.x, bp.y + 0.27 + jump_y, bp.z)))
+		mm_h.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(bp.x, bp.y + 0.67 + jump_y * 1.08, bp.z)))
+		if mm_s != null:
+			# Ultras & cheering fans hold club scarves overhead (35% ambient, 80% during goal roar!)
+			var show_scarf: bool = ((i % 3 == 0) and wave > 0.35) or (roaring and (i % 5 != 0))
+			if show_scarf:
+				var sc_tilt: float = sin(_world_time * (freq * 1.1) + ph * 1.3) * 0.26
+				var sc_rot: Basis = Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, sc_tilt)
+				mm_s.set_instance_transform(i, Transform3D(sc_rot, Vector3(bp.x, bp.y + 0.90 + jump_y * 1.25, bp.z)))
+			else:
+				mm_s.set_instance_transform(i, hide_scarf_xf)
 
 
 func _build_stadium_jumbotron(parent: Node3D) -> void:
@@ -1873,46 +1977,135 @@ func _make_fireworks_emitter(e_name: String, pos: Vector3) -> CPUParticles3D:
 	return p
 
 
+func _build_deformable_net_mesh(outward_sign: float, half_w: float, goal_h: float, ripple: float, hit_pt: Vector2) -> ArrayMesh:
+	# Subdivided 10x6 cloth back-net grid: radially bulges outward at the exact impact (y, z) point!
+	var cols: int = 10
+	var rows: int = 6
+	var h_net: float = goal_h * 0.96
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var verts: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	for r: int in range(rows + 1):
+		var fy: float = float(r) / float(rows)
+		var y_v: float = fy * h_net
+		for c: int in range(cols + 1):
+			var fz: float = float(c) / float(cols)
+			var z_v: float = lerpf(-half_w, half_w, fz)
+			var bulge: float = 0.0
+			if ripple > 0.001:
+				# Edge pins at frame posts/crossbar/ground stay anchored; interior billows dramatically!
+				var edge_pin: float = sin(fz * PI) * sin(clampf(fy, 0.05, 0.98) * PI)
+				var dy: float = y_v - hit_pt.x
+				var dz: float = z_v - hit_pt.y
+				var dist2: float = dy * dy + dz * dz
+				var gauss: float = exp(-dist2 / 2.2)
+				var wave: float = sin(ripple * 24.0 - sqrt(dist2) * 2.4) * 0.34 + 0.72
+				bulge = outward_sign * ripple * edge_pin * (0.28 + 1.05 * gauss) * wave
+			verts.append(Vector3(bulge, y_v, z_v))
+			uvs.append(Vector2(fz * 6.0, fy * 3.0))
+
+	var stride: int = cols + 1
+	for r2: int in range(rows):
+		for c2: int in range(cols):
+			var i0: int = r2 * stride + c2
+			var i1: int = i0 + 1
+			var i2: int = i0 + stride
+			var i3: int = i2 + 1
+			st.set_uv(uvs[i0])
+			st.add_vertex(verts[i0])
+			st.set_uv(uvs[i1])
+			st.add_vertex(verts[i1])
+			st.set_uv(uvs[i3])
+			st.add_vertex(verts[i3])
+
+			st.set_uv(uvs[i0])
+			st.add_vertex(verts[i0])
+			st.set_uv(uvs[i3])
+			st.add_vertex(verts[i3])
+			st.set_uv(uvs[i2])
+			st.add_vertex(verts[i2])
+
+	st.generate_normals()
+	return st.commit()
+
+
 func _build_goal(parent: Node3D, g_pos: Vector3, outward_sign: float, half_w: float, goal_h: float, depth: float) -> void:
 	var g_root: Node3D = Node3D.new()
 	g_root.position = g_pos
 	parent.add_child(g_root)
 
 	var net_mat: StandardMaterial3D = StandardMaterial3D.new()
-	net_mat.albedo_color = Color(0.95, 0.98, 1.0, 0.36)
+	net_mat.albedo_color = Color(0.98, 0.99, 1.0, 0.92)
+	if _tex_goal_net != null:
+		net_mat.albedo_texture = _tex_goal_net
+	else:
+		net_mat.albedo_color = Color(0.95, 0.98, 1.0, 0.42)
 	net_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	net_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	net_mat.roughness = 0.85
+	net_mat.roughness = 0.72
+	net_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
-	var post_r: float = 0.08
+	var side_net_mat: StandardMaterial3D = net_mat.duplicate() as StandardMaterial3D
+	side_net_mat.uv1_scale = Vector3(2.4, 2.8, 1.0)
+	var top_net_mat: StandardMaterial3D = net_mat.duplicate() as StandardMaterial3D
+	top_net_mat.uv1_scale = Vector3(2.2, 6.0, 1.0)
+
+	var post_r: float = 0.085
 	var back_x: float = outward_sign * depth
 
 	for z_sign in [-1.0, 1.0]:
 		_add_cyl(g_root, post_r, post_r, goal_h, Vector3(0.0, goal_h * 0.5, z_sign * half_w), _mat_white, 8)
-		_add_cyl(g_root, 0.055, 0.055, goal_h * 0.92, Vector3(back_x, goal_h * 0.46, z_sign * half_w), _mat_white, 6)
-		_add_box(g_root, Vector3(depth, 0.09, 0.09), Vector3(back_x * 0.5, goal_h - 0.05, z_sign * half_w), _mat_white)
+		_add_cyl(g_root, 0.055, 0.055, goal_h * 0.94, Vector3(back_x, goal_h * 0.47, z_sign * half_w), _mat_white, 6)
+		_add_box(g_root, Vector3(depth, 0.09, 0.09), Vector3(back_x * 0.5, goal_h - 0.04, z_sign * half_w), _mat_white)
 		_add_box(g_root, Vector3(depth, 0.07, 0.07), Vector3(back_x * 0.5, 0.04, z_sign * half_w), _mat_white)
 
 	_add_cyl(g_root, post_r, post_r, half_w * 2.0 + post_r * 2.0, Vector3(0.0, goal_h, 0.0), _mat_white, 8, Vector3(90.0, 0.0, 0.0))
-	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, goal_h * 0.92, 0.0), _mat_white)
+	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, goal_h * 0.94, 0.0), _mat_white)
 	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, 0.04, 0.0), _mat_white)
 
-	# Back net mesh saved for damped spring ripple animation on goal impact!
+	# Subdivided deformable back net (cloth wave ripples right where the ball hits!)
 	var back_net_mi: MeshInstance3D = MeshInstance3D.new()
-	var bnm: BoxMesh = BoxMesh.new()
-	bnm.size = Vector3(0.04, goal_h * 0.92, half_w * 2.0)
-	back_net_mi.mesh = bnm
+	back_net_mi.name = "GoalBackNet_%s" % ("L" if outward_sign < 0.0 else "R")
+	back_net_mi.mesh = _build_deformable_net_mesh(outward_sign, half_w, goal_h, 0.0, Vector2(1.1, 0.0))
 	back_net_mi.material_override = net_mat
-	back_net_mi.position = Vector3(back_x, goal_h * 0.46, 0.0)
+	back_net_mi.position = Vector3(back_x, 0.0, 0.0)
 	g_root.add_child(back_net_mi)
+
+	# Roof & Side net panels with crisp white diamond cord pattern
+	var top_q: PlaneMesh = PlaneMesh.new()
+	top_q.size = Vector2(depth, half_w * 2.0)
+	var top_mi: MeshInstance3D = MeshInstance3D.new()
+	top_mi.mesh = top_q
+	top_mi.material_override = top_net_mat
+	top_mi.position = Vector3(back_x * 0.5, goal_h * 0.96, 0.0)
+	g_root.add_child(top_mi)
+
+	var side_q: QuadMesh = QuadMesh.new()
+	side_q.size = Vector2(depth, goal_h * 0.95)
+	var side_a_mi: MeshInstance3D = MeshInstance3D.new()
+	side_a_mi.mesh = side_q
+	side_a_mi.material_override = side_net_mat
+	side_a_mi.position = Vector3(back_x * 0.5, goal_h * 0.475, -half_w)
+	g_root.add_child(side_a_mi)
+
+	var side_b_mi: MeshInstance3D = MeshInstance3D.new()
+	side_b_mi.mesh = side_q
+	side_b_mi.material_override = side_net_mat
+	side_b_mi.position = Vector3(back_x * 0.5, goal_h * 0.475, half_w)
+	g_root.add_child(side_b_mi)
+
 	if outward_sign < 0.0:
 		_net_left_back = back_net_mi
+		_net_left_top = top_mi
+		_net_left_side_a = side_a_mi
+		_net_left_side_b = side_b_mi
 	else:
 		_net_right_back = back_net_mi
-
-	_add_box(g_root, Vector3(depth, 0.03, half_w * 2.0), Vector3(back_x * 0.5, goal_h * 0.95, 0.0), net_mat)
-	_add_box(g_root, Vector3(depth, goal_h * 0.92, 0.03), Vector3(back_x * 0.5, goal_h * 0.46, -half_w), net_mat)
-	_add_box(g_root, Vector3(depth, goal_h * 0.92, 0.03), Vector3(back_x * 0.5, goal_h * 0.46, half_w), net_mat)
+		_net_right_top = top_mi
+		_net_right_side_a = side_a_mi
+		_net_right_side_b = side_b_mi
 
 
 func _build_stadium_ad_boards(parent: Node3D) -> void:
@@ -2648,13 +2841,16 @@ func _rebuild_formation_display(state: GameState) -> void:
 		var pos_str: String = String(p_dict.get("pos", role_str))
 		var p_name: String = String(p_dict.get("name", role_str))
 		var ovr_val: int = int(roundf(_player_ovr(p_dict)))
-		var tag_str: String = "[%s] %s 戰%d" % [pos_str, p_name, ovr_val]
+		var grd_str: String = GameState.stat_to_grade(ovr_val)
+		var tag_str: String = "[%s] %s %s級" % [pos_str, p_name, grd_str]
+		var atk_r: float = clampf(float(GameState.calc_atk_rating(p_dict)) / 99.0, 0.12, 1.0)
+		var def_r: float = clampf(float(GameState.calc_def_rating(p_dict)) / 99.0, 0.12, 1.0)
 
 		var is_gk: bool = (i == 0)
 		actor.configure(gk_col if is_gk else home_col, shorts_col, is_gk, p_name, true, false)
 		actor.set_formation_role_tint(role_str)
 		actor.set_label_text(tag_str, true)
-		actor.show_stat_bar(clampf(float(ovr_val) / 99.0, 0.14, 1.0))
+		actor.show_dual_stat_bars(atk_r, def_r)
 		actor.set_selected(i == _selected_formation_slot)
 
 	# Rebuild glowing 3D CylinderMesh Chemistry Beams hovering 0.25m above grass
@@ -2989,17 +3185,18 @@ func _player_ovr(p: Dictionary) -> float:
 func _build_opponent_squad(power: float) -> Array:
 	var slots: Array = FORMATIONS_FALLBACK["4-4-2"] as Array
 	var squad: Array = []
+	var eff_pwr: float = clampf(power + 4.5, 42.0, 95.0)
 	for i in range(11):
 		var sd: Dictionary = slots[i] as Dictionary
 		var role: String = String(sd.get("role", "MF"))
 		var s_name: String = OPP_SURNAMES[_rng.randi_range(0, OPP_SURNAMES.size() - 1)]
 		var g_name: String = OPP_GIVENS[_rng.randi_range(0, OPP_GIVENS.size() - 1)]
-		var atk: float = clampf(power + (6.0 if role == "FW" else (-18.0 if role == "GK" else -2.0)) + _rng.randf_range(-5.0, 5.0), 22.0, 96.0)
-		var def_v: float = clampf(power + (6.0 if (role == "DF" or role == "GK") else (-14.0 if role == "FW" else 0.0)) + _rng.randf_range(-5.0, 5.0), 22.0, 96.0)
-		var sta: float = clampf(power + _rng.randf_range(-4.0, 6.0), 35.0, 95.0)
-		var tec: float = clampf(power + (3.0 if role == "MF" else 0.0) + _rng.randf_range(-5.0, 5.0), 28.0, 96.0)
-		var spd: float = clampf(power + _rng.randf_range(-5.0, 6.0), 30.0, 96.0)
-		var tac: float = clampf(power + _rng.randf_range(-5.0, 5.0), 30.0, 95.0)
+		var atk: float = clampf(eff_pwr + (9.0 if role == "FW" else (3.0 if role == "MF" else (-14.0 if role == "GK" else -2.0))) + _rng.randf_range(-3.0, 5.0), 28.0, 97.0)
+		var def_v: float = clampf(eff_pwr + (10.0 if role == "GK" else (8.0 if role == "DF" else (-10.0 if role == "FW" else 2.0))) + _rng.randf_range(-3.0, 5.0), 28.0, 97.0)
+		var sta: float = clampf(eff_pwr + 3.0 + _rng.randf_range(-3.0, 6.0), 42.0, 96.0)
+		var tec: float = clampf(eff_pwr + (6.0 if role == "MF" else 2.0) + _rng.randf_range(-3.0, 5.0), 34.0, 97.0)
+		var spd: float = clampf(eff_pwr + (4.0 if role == "FW" else 1.5) + _rng.randf_range(-3.0, 6.0), 36.0, 97.0)
+		var tac: float = clampf(eff_pwr + (6.0 if role == "GK" else 3.0) + _rng.randf_range(-3.0, 5.0), 36.0, 96.0)
 		squad.append({
 			"id": "opp_%d" % i,
 			"name": s_name + g_name,
@@ -3657,24 +3854,44 @@ func _update_vfx_and_atmosphere(dt: float) -> void:
 	if _ad_board_mat_e != null:
 		_ad_board_mat_e.uv1_offset.x = fmod(_world_time * 0.045, 1.0)
 
-	# 2. Damped physical Goal Net Ripple upon scoring!
+	# 2. Real Deformable Cloth Goal Net Ripple (vertex radial bulge at exact ball impact point!)
 	if _net_ripple_left > 0.0 and _net_left_back != null:
-		_net_ripple_left = maxf(0.0, _net_ripple_left - dt * 0.85)
-		var wave_l: float = sin(_net_ripple_left * 22.0) * _net_ripple_left
-		_net_left_back.position.x = -GOAL_DEPTH - absf(wave_l) * 0.65
-		_net_left_back.scale = Vector3(1.0 + absf(wave_l) * 8.0, 1.0 + wave_l * 0.08, 1.0 + absf(wave_l) * 0.06)
-	elif _net_left_back != null:
-		_net_left_back.position.x = -GOAL_DEPTH
-		_net_left_back.scale = Vector3.ONE
+		_net_ripple_left = maxf(0.0, _net_ripple_left - dt * 0.72)
+		_net_left_back.mesh = _build_deformable_net_mesh(-1.0, GOAL_HALF_W, GOAL_H, _net_ripple_left, _net_hit_left)
+		var sh_l: float = sin(_net_ripple_left * 24.0) * _net_ripple_left * 0.08
+		if _net_left_top != null:
+			_net_left_top.position.y = GOAL_H * 0.96 + absf(sh_l) * 1.4
+		if _net_left_side_a != null:
+			_net_left_side_a.position.z = -GOAL_HALF_W - sh_l
+		if _net_left_side_b != null:
+			_net_left_side_b.position.z = GOAL_HALF_W + sh_l
+		if _net_ripple_left <= 0.0:
+			_net_left_back.mesh = _build_deformable_net_mesh(-1.0, GOAL_HALF_W, GOAL_H, 0.0, Vector2(1.1, 0.0))
+			if _net_left_top != null:
+				_net_left_top.position.y = GOAL_H * 0.96
+			if _net_left_side_a != null:
+				_net_left_side_a.position.z = -GOAL_HALF_W
+			if _net_left_side_b != null:
+				_net_left_side_b.position.z = GOAL_HALF_W
 
 	if _net_ripple_right > 0.0 and _net_right_back != null:
-		_net_ripple_right = maxf(0.0, _net_ripple_right - dt * 0.85)
-		var wave_r: float = sin(_net_ripple_right * 22.0) * _net_ripple_right
-		_net_right_back.position.x = GOAL_DEPTH + absf(wave_r) * 0.65
-		_net_right_back.scale = Vector3(1.0 + absf(wave_r) * 8.0, 1.0 + wave_r * 0.08, 1.0 + absf(wave_r) * 0.06)
-	elif _net_right_back != null:
-		_net_right_back.position.x = GOAL_DEPTH
-		_net_right_back.scale = Vector3.ONE
+		_net_ripple_right = maxf(0.0, _net_ripple_right - dt * 0.72)
+		_net_right_back.mesh = _build_deformable_net_mesh(1.0, GOAL_HALF_W, GOAL_H, _net_ripple_right, _net_hit_right)
+		var sh_r: float = sin(_net_ripple_right * 24.0) * _net_ripple_right * 0.08
+		if _net_right_top != null:
+			_net_right_top.position.y = GOAL_H * 0.96 + absf(sh_r) * 1.4
+		if _net_right_side_a != null:
+			_net_right_side_a.position.z = -GOAL_HALF_W - sh_r
+		if _net_right_side_b != null:
+			_net_right_side_b.position.z = GOAL_HALF_W + sh_r
+		if _net_ripple_right <= 0.0:
+			_net_right_back.mesh = _build_deformable_net_mesh(1.0, GOAL_HALF_W, GOAL_H, 0.0, Vector2(1.1, 0.0))
+			if _net_right_top != null:
+				_net_right_top.position.y = GOAL_H * 0.96
+			if _net_right_side_a != null:
+				_net_right_side_a.position.z = -GOAL_HALF_W
+			if _net_right_side_b != null:
+				_net_right_side_b.position.z = GOAL_HALF_W
 
 	# 3. High-speed Ball Air/Fire Shot Trail during shots, volleys, and special skills!
 	if _running and not _ball_trail_nodes.is_empty():
@@ -3927,6 +4144,7 @@ func _reset_kickoff(kickoff_team: int) -> void:
 
 	_ball_pos = Vector3(0.0, 0.26, 0.0)
 	_ball_vel = Vector3.ZERO
+	_ball_in_goal_side = 0
 	_ball_last_team = kickoff_team
 	_ball_assist_idx = -1
 	_ball_is_shot = false
@@ -4496,6 +4714,7 @@ func _start_next_highlight() -> void:
 	var hl: Dictionary = _build_highlight_event()
 	_hl_cur = hl
 	_hl_mode = "highlight"
+	_ball_in_goal_side = 0
 	_hl_ball_curve_z = 0.0
 	_hl_rebound_pending = false
 	_hl_shot_block_checked = false
@@ -4892,6 +5111,7 @@ func _step_active_highlight(dt: float) -> void:
 					_hl_pass_flying = false
 					_ball_owner_idx = t_idx
 					_ball_last_toucher_idx = t_idx
+					((_agents[t_idx] as Dictionary)["actor"] as Player3DActor).trigger_trap()
 					_emit_carrier_if_changed(true)
 					_hl_buildup_idx += 1
 					if _hl_buildup_idx < _hl_buildup_steps.size():
@@ -5422,17 +5642,78 @@ func _update_highlight_ball_flight(dt: float) -> void:
 
 
 func _step_highlight_ambient_motion(dt: float) -> void:
-	if _ball_owner_idx < 0 and _ball_vel.length() > 0.4:
+	if _ball_owner_idx < 0 and (_ball_pos.y > 0.255 or _ball_vel.length() > 0.05):
 		_ball_pos += _ball_vel * dt
-		if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
-			_ball_vel.y -= 13.5 * dt
-			if _ball_pos.y <= 0.26:
-				_ball_pos.y = 0.26
-				_ball_vel.y = absf(_ball_vel.y) * 0.32
-				if _ball_vel.y < 0.5:
+		# Always apply gravity whenever ball is above grass — NEVER freezes floating in mid-air!
+		if _ball_pos.y > 0.25 or _ball_vel.y > 0.0:
+			_ball_vel.y -= 15.2 * dt
+			if _ball_pos.y <= 0.25:
+				_ball_pos.y = 0.25
+				if _ball_vel.y < -1.2:
+					_ball_vel.y = absf(_ball_vel.y) * 0.34
+				else:
 					_ball_vel.y = 0.0
-		_ball_vel.x *= maxf(0.0, 1.0 - dt * 1.8)
-		_ball_vel.z *= maxf(0.0, 1.0 - dt * 1.8)
+
+		# Real Goal-Cage Interior Physics: slams into white diamond net, ripples outward, falls to turf & rolls!
+		if _ball_in_goal_side != 0:
+			var g_sign: float = float(_ball_in_goal_side)
+			var back_limit: float = GOAL_X + GOAL_DEPTH - 0.26
+			var front_limit: float = GOAL_X + 0.16
+			var roof_limit: float = GOAL_H - 0.24
+			var side_limit: float = GOAL_HALF_W - 0.26
+
+			# Back net impact!
+			if g_sign > 0.0 and _ball_pos.x >= back_limit:
+				_ball_pos.x = back_limit
+				if _ball_vel.x > 0.4:
+					_net_hit_right = Vector2(clampf(_ball_pos.y, 0.25, GOAL_H - 0.2), clampf(_ball_pos.z, -GOAL_HALF_W + 0.2, GOAL_HALF_W - 0.2))
+					_net_ripple_right = maxf(_net_ripple_right, 1.0)
+					_ball_vel.x = -_ball_vel.x * 0.20
+					_ball_vel.z *= 0.45
+					_ball_vel.y = minf(_ball_vel.y * 0.25, -0.8)
+				else:
+					_ball_vel.x = 0.0
+			elif g_sign < 0.0 and _ball_pos.x <= -back_limit:
+				_ball_pos.x = -back_limit
+				if _ball_vel.x < -0.4:
+					_net_hit_left = Vector2(clampf(_ball_pos.y, 0.25, GOAL_H - 0.2), clampf(_ball_pos.z, -GOAL_HALF_W + 0.2, GOAL_HALF_W - 0.2))
+					_net_ripple_left = maxf(_net_ripple_left, 1.0)
+					_ball_vel.x = -_ball_vel.x * 0.20
+					_ball_vel.z *= 0.45
+					_ball_vel.y = minf(_ball_vel.y * 0.25, -0.8)
+				else:
+					_ball_vel.x = 0.0
+
+			# Keep scored ball resting inside the goal cage (never rolls back onto pitch)
+			if g_sign > 0.0 and _ball_pos.x < front_limit:
+				_ball_pos.x = front_limit
+				if _ball_vel.x < 0.0:
+					_ball_vel.x = 0.0
+			elif g_sign < 0.0 and _ball_pos.x > -front_limit:
+				_ball_pos.x = -front_limit
+				if _ball_vel.x > 0.0:
+					_ball_vel.x = 0.0
+
+			# Side-netting cushion & roof-net cushion
+			if absf(_ball_pos.z) > side_limit:
+				_ball_pos.z = signf(_ball_pos.z) * side_limit
+				_ball_vel.z = -_ball_vel.z * 0.28
+				if g_sign > 0.0:
+					_net_ripple_right = maxf(_net_ripple_right, 0.72)
+				else:
+					_net_ripple_left = maxf(_net_ripple_left, 0.72)
+			if _ball_pos.y > roof_limit:
+				_ball_pos.y = roof_limit
+				_ball_vel.y = -absf(_ball_vel.y) * 0.25 - 0.6
+
+			# Stronger grass friction once ball drops onto turf inside goal
+			var drag: float = 2.8 if _ball_pos.y <= 0.28 else 0.75
+			_ball_vel.x *= maxf(0.0, 1.0 - dt * drag)
+			_ball_vel.z *= maxf(0.0, 1.0 - dt * drag)
+		else:
+			var g_drag: float = 2.2 if _ball_pos.y <= 0.28 else 0.9
+			_ball_vel.x *= maxf(0.0, 1.0 - dt * g_drag)
+			_ball_vel.z *= maxf(0.0, 1.0 - dt * g_drag)
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
 		var vel: Vector3 = a["vel"] as Vector3
@@ -5445,18 +5726,24 @@ func _move_agent_toward(agent_idx: int, target: Vector3, spd: float, dt: float) 
 		return
 	var a: Dictionary = _agents[agent_idx] as Dictionary
 	var pos: Vector3 = a["pos"] as Vector3
+	var prev_vel: Vector3 = a["vel"] as Vector3
 	var diff: Vector3 = target - pos
 	diff.y = 0.0
 	var dist: float = diff.length()
-	if dist > 0.12:
-		var vel: Vector3 = (diff / dist) * minf(spd, dist / maxf(dt, 0.016))
-		pos += vel * dt
-		pos.x = clampf(pos.x, -GOAL_X + 0.5, GOAL_X - 0.5)
-		pos.z = clampf(pos.z, -PLAY_Z_LIMIT, PLAY_Z_LIMIT)
-		a["pos"] = pos
-		a["vel"] = vel
-	else:
-		a["vel"] = Vector3.ZERO
+	var desired_vel: Vector3 = Vector3.ZERO
+	if dist > 0.10:
+		# Smooth ease-down approaching target + athletic acceleration inertia (zero robotic instant snaps!)
+		var ease_spd: float = minf(spd, dist * 5.2)
+		desired_vel = (diff / dist) * minf(ease_spd, dist / maxf(dt, 0.016))
+	var accel_rate: float = 11.5 if desired_vel.length_squared() > prev_vel.length_squared() else 9.0
+	var vel: Vector3 = prev_vel.lerp(desired_vel, clampf(dt * accel_rate, 0.0, 1.0))
+	if dist <= 0.10 and vel.length() < 0.22:
+		vel = Vector3.ZERO
+	pos += vel * dt
+	pos.x = clampf(pos.x, -GOAL_X + 0.5, GOAL_X - 0.5)
+	pos.z = clampf(pos.z, -PLAY_Z_LIMIT, PLAY_Z_LIMIT)
+	a["pos"] = pos
+	a["vel"] = vel
 
 
 func _attach_ball_to_owner() -> void:
@@ -5464,8 +5751,25 @@ func _attach_ball_to_owner() -> void:
 		return
 	var oa: Dictionary = _agents[_ball_owner_idx] as Dictionary
 	var opos: Vector3 = oa["pos"] as Vector3
-	var dir_x: float = 1.0 if int(oa["team"]) == 0 else -1.0
-	_ball_pos = Vector3(opos.x + dir_x * 0.52, 0.26, opos.z)
+	var ovel: Vector3 = oa["vel"] as Vector3
+	var ospd: float = Vector2(ovel.x, ovel.z).length()
+	var fwd: Vector3 = Vector3(1.0 if int(oa["team"]) == 0 else -1.0, 0.0, 0.0)
+	if ospd > 0.4:
+		fwd = Vector3(ovel.x, 0.0, ovel.z).normalized()
+	var right_v: Vector3 = Vector3(-fwd.z, 0.0, fwd.x)
+	var actor: Player3DActor = oa.get("actor") as Player3DActor
+	var ph: float = actor.get_dribble_phase() if actor != null else _world_time * 8.0
+	# Rhythmic foot-dribble touch: ball nudges forward on each foot tap (0.44m..0.82m) + gentle lateral sway!
+	var touch_dist: float = 0.48 + (0.28 * absf(sin(ph * 0.5)) * clampf(ospd / 6.0, 0.0, 1.0))
+	var lat_sway: float = sin(ph * 0.5) * 0.11 * clampf(ospd / 5.5, 0.0, 1.0)
+	var hop_y: float = 0.25 + (0.045 * maxf(0.0, sin(ph)) * clampf(ospd / 6.5, 0.0, 1.0))
+	_ball_pos = Vector3(
+		opos.x + fwd.x * touch_dist + right_v.x * lat_sway,
+		hop_y,
+		opos.z + fwd.z * touch_dist + right_v.z * lat_sway
+	)
+	if ospd > 0.3:
+		_ball_vel = ovel * 1.05
 
 
 func _enter_highlight_aftermath(duration: float) -> void:
@@ -5635,9 +5939,22 @@ func _record_goal_for_team(scoring_team: int, fast_skip: bool) -> void:
 		sfx_requested.emit("crowd_roar")
 		_goal_zoom_timer = 1.65
 		_goal_focus_pos = celeb_pos
+		# Drive the scored football cleanly into the goal cage so it hits the back net, bulges & drops to the turf!
+		_ball_owner_idx = -1
+		var g_dir: float = 1.0 if scoring_team == 0 else -1.0
+		_ball_in_goal_side = 1 if scoring_team == 0 else -1
+		_ball_pos.x = g_dir * (GOAL_X + 0.35)
+		_ball_pos.y = clampf(_ball_pos.y, 0.32, GOAL_H - 0.35)
+		_ball_pos.z = clampf(_ball_pos.z, -GOAL_HALF_W + 0.35, GOAL_HALF_W - 0.35)
+		_ball_vel.x = g_dir * maxf(absf(_ball_vel.x), 12.5)
+		_ball_vel.y = clampf(_ball_vel.y, -2.0, 2.2)
+		_ball_vel.z = clampf(_ball_vel.z, -3.2, 3.2)
+		var hit_v: Vector2 = Vector2(clampf(_ball_pos.y, 0.30, GOAL_H - 0.25), clampf(_ball_pos.z, -GOAL_HALF_W + 0.25, GOAL_HALF_W - 0.25))
 		if scoring_team == 0:
+			_net_hit_right = hit_v
 			_net_ripple_right = 1.0
 		else:
+			_net_hit_left = hit_v
 			_net_ripple_left = 1.0
 		if _fireworks_east != null and _fireworks_west != null and _fireworks_east.is_inside_tree():
 			if scoring_team == 0:
@@ -5652,7 +5969,7 @@ func _record_goal_for_team(scoring_team: int, fast_skip: bool) -> void:
 		var pat: Dictionary = _hl_cur.get("pat", {}) as Dictionary
 		var goal_flavor: String = (String(pat.get("goal_txt", "%s 破網得分！！")) % scorer_name) if not pat.is_empty() else ("%s 破網得分！！" % scorer_name)
 		commentary_posted.emit("進球", "GOAL！！%d' %s — %s（%d - %d）" % [min_int, team_label, goal_flavor, _my_goals, _opp_goals])
-		_enter_highlight_aftermath(1.65)
+		_enter_highlight_aftermath(1.85)
 
 
 func _trigger_hikari(agent_idx: int, title: String, subtitle: String) -> void:

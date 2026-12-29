@@ -178,12 +178,12 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 	if _pitch_hair_mesh != null:
 		return _pitch_hair_mesh
 
-	# 全包覆貼頭自然髮型網格：貼緊頭骨輪廓（唔似厚重頭盔），完整覆蓋後腦、兩側鬢角與柔順微斜瀏海
+	# v8.1 柔順貼服高細分 3D 髮冠網格：髮際邊緣自然向內收薄貼合頭皮，附細膩髮絲起伏（告別硬塊頭盔感！）
 	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.331
-	sm.height = 0.662
-	sm.radial_segments = 18
-	sm.rings = 14
+	sm.radius = 0.326
+	sm.height = 0.652
+	sm.radial_segments = 32
+	sm.rings = 22
 
 	var arrays: Array = sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -196,7 +196,6 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 	var out_uv: PackedVector2Array = PackedVector2Array()
 	var out_i: PackedInt32Array = PackedInt32Array()
 
-	# 每個頂點判斷是否屬於「頭髮覆蓋區」：後腦包覆到下緣 (y > -0.48)，兩側包至耳上，前額自然微斜瀏海線 (y > 0.28)
 	var keep: PackedByteArray = PackedByteArray()
 	keep.resize(verts.size())
 	var sculpted: PackedVector3Array = PackedVector3Array()
@@ -205,20 +204,20 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 	for i: int in range(verts.size()):
 		var v: Vector3 = verts[i]
 		var n: Vector3 = v.normalized()
-		# 動態髮際線高度：後腦低 (-0.48)、兩側中 (-0.06)、前額自然微斜瀏海 (+0.29 + 柔順髮絲波浪)
-		var front_t: float = clampf((n.z + 0.15) / 1.15, 0.0, 1.0)
-		var bang_wave: float = sin(n.x * 11.0 + 0.5) * 0.042 * front_t
-		var min_y: float = lerpf(-0.48, 0.29, front_t * front_t) + bang_wave
+		var front_t: float = clampf((n.z + 0.14) / 1.14, 0.0, 1.0)
+		var azim: float = atan2(n.x, n.z)
+		var bang_wave: float = (sin(n.x * 13.0 + 0.6) * 0.036 + sin(n.x * 23.0) * 0.014) * front_t
+		var min_y: float = lerpf(-0.46, 0.27, front_t * front_t) + bang_wave
 
-		# 緊貼 RTW 雕刻頭型外層（薄身自然，絕不厚重浮腫）
-		var sx: float = 0.945
-		var sy: float = 1.075
-		var sz: float = 0.96
-		if n.y > 0.38:
-			sy *= 1.02
-		if n.z < -0.1:
-			sz *= 1.015
-		var p: Vector3 = Vector3(v.x * sx, v.y * sy + 0.008, v.z * sz - 0.006)
+		# 越接近髮際邊緣越自然貼緊頭骨收薄，唔會突出一塊硬邊！
+		var edge_dist: float = clampf((n.y - min_y) / 0.16, 0.0, 1.0)
+		var strand_ripple: float = sin(azim * 16.0 + n.y * 4.0) * 0.006 * edge_dist
+		var sx: float = lerpf(0.915, 0.942, edge_dist) + strand_ripple
+		var sy: float = lerpf(1.035, 1.068, edge_dist)
+		var sz: float = lerpf(0.925, 0.955, edge_dist) + strand_ripple
+		if n.y > 0.42:
+			sy *= 1.018
+		var p: Vector3 = Vector3(v.x * sx, v.y * sy + 0.006, v.z * sz - 0.006)
 		sculpted[i] = p
 		keep[i] = 1 if n.y >= min_y else 0
 
@@ -255,36 +254,45 @@ static func get_pitch_hair_mesh() -> ArrayMesh:
 
 static func _ensure_shared_hair_meshes() -> void:
 	if _lock_mesh == null:
+		# 纖細柔順髮束（減少厚實臘腸硬塊感！）
 		_lock_mesh = CapsuleMesh.new()
-		_lock_mesh.radius = 0.068
-		_lock_mesh.height = 0.24
-		_lock_mesh.radial_segments = 12
-		_lock_mesh.rings = 6
+		_lock_mesh.radius = 0.048
+		_lock_mesh.height = 0.22
+		_lock_mesh.radial_segments = 16
+		_lock_mesh.rings = 8
 	if _cap_mesh == null:
 		_cap_mesh = SphereMesh.new()
-		_cap_mesh.radius = 0.326
-		_cap_mesh.height = 0.652
-		_cap_mesh.radial_segments = 20
-		_cap_mesh.rings = 14
+		_cap_mesh.radius = 0.320
+		_cap_mesh.height = 0.640
+		_cap_mesh.radial_segments = 28
+		_cap_mesh.rings = 18
 	if _ear_mesh == null:
 		_ear_mesh = SphereMesh.new()
-		_ear_mesh.radius = 0.064
-		_ear_mesh.height = 0.128
-		_ear_mesh.radial_segments = 12
-		_ear_mesh.rings = 8
+		_ear_mesh.radius = 0.062
+		_ear_mesh.height = 0.124
+		_ear_mesh.radial_segments = 14
+		_ear_mesh.rings = 10
 
 
 static func make_face_material(face_key: String, skin_tint: Color = Color.WHITE) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	var tex: Texture2D = get_face_texture(face_key)
+	# 柔和暖膚色控光（防止強光下臉部過爆慘白，保留立體五官與腮紅層次！）
+	var calm_tint: Color = Color(
+		clampf(skin_tint.r * 0.88, 0.0, 1.0),
+		clampf(skin_tint.g * 0.85, 0.0, 1.0),
+		clampf(skin_tint.b * 0.82, 0.0, 1.0),
+		1.0
+	)
 	if tex != null:
 		m.albedo_texture = tex
-		m.albedo_color = skin_tint
+		m.albedo_color = calm_tint
 	else:
-		m.albedo_color = get_base_skin_color(face_key) * skin_tint
-	m.roughness = 0.80
+		m.albedo_color = get_base_skin_color(face_key) * calm_tint
+	m.roughness = 0.90
 	m.metallic = 0.0
-	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	m.metallic_specular = 0.08
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	return m
 
 
@@ -293,9 +301,9 @@ static func make_skin_material(face_key: String, skin_tint: Color = Color.WHITE,
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	var tex: Texture2D = get_face_texture(face_key)
 	var col_mul: Color = Color(
-		clampf(skin_tint.r * shade_mul, 0.0, 1.2),
-		clampf(skin_tint.g * shade_mul, 0.0, 1.2),
-		clampf(skin_tint.b * shade_mul, 0.0, 1.2),
+		clampf(skin_tint.r * shade_mul * 0.88, 0.0, 1.0),
+		clampf(skin_tint.g * shade_mul * 0.85, 0.0, 1.0),
+		clampf(skin_tint.b * shade_mul * 0.82, 0.0, 1.0),
 		1.0
 	)
 	if tex != null:
@@ -305,9 +313,10 @@ static func make_skin_material(face_key: String, skin_tint: Color = Color.WHITE,
 		m.albedo_color = col_mul
 	else:
 		m.albedo_color = get_base_skin_color(face_key) * col_mul
-	m.roughness = 0.80
+	m.roughness = 0.90
 	m.metallic = 0.0
-	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	m.metallic_specular = 0.08
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	return m
 
 
@@ -316,11 +325,13 @@ static func make_hair_material(hair_col: Color) -> StandardMaterial3D:
 	var htex: Texture2D = get_hair_strand_texture()
 	if htex != null:
 		m.albedo_texture = htex
-		m.albedo_color = hair_col.lightened(0.10)
+		m.albedo_color = hair_col.lightened(0.04)
 	else:
 		m.albedo_color = hair_col
-	m.roughness = 0.56
-	m.metallic = 0.02
+	m.roughness = 0.78
+	m.metallic = 0.0
+	m.metallic_specular = 0.16
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	return m
 
 
