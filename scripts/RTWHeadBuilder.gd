@@ -6,14 +6,14 @@ extends RefCounted
 const FACE_TEX_DIR: String = "res://assets/textures/faces/"
 
 const FACE_SKIN_COLORS: Dictionary = {
-	"face_secretary": Color(0.957, 0.808, 0.733),
-	"face_jp_young": Color(0.937, 0.773, 0.647),
-	"face_jp_fierce": Color(0.871, 0.694, 0.561),
-	"face_euro_young": Color(0.969, 0.800, 0.675),
-	"face_euro_veteran": Color(0.878, 0.643, 0.498),
-	"face_latin_star": Color(0.827, 0.600, 0.455),
-	"face_african_star": Color(0.600, 0.396, 0.302),
-	"face_coach": Color(0.890, 0.675, 0.529),
+	"face_secretary": Color(0.973, 0.851, 0.776),
+	"face_jp_young": Color(0.949, 0.800, 0.682),
+	"face_jp_fierce": Color(0.910, 0.745, 0.620),
+	"face_euro_young": Color(0.976, 0.839, 0.737),
+	"face_euro_veteran": Color(0.925, 0.753, 0.627),
+	"face_latin_star": Color(0.839, 0.635, 0.494),
+	"face_african_star": Color(0.580, 0.384, 0.282),
+	"face_coach": Color(0.910, 0.737, 0.612),
 }
 
 const HAIR_PALETTE: Array[Color] = [
@@ -114,11 +114,11 @@ static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
 		if n.z > 0.25:
 			var nose_dx: float = n.x / 0.16
 			var nose_dy: float = (n.y + 0.13) / 0.22
-			var nose_bump: float = exp(-(nose_dx * nose_dx + nose_dy * nose_dy)) * 0.022
+			var nose_bump: float = exp(-(nose_dx * nose_dx + nose_dy * nose_dy)) * 0.011
 			p.z += nose_bump
 			var cheek_dx: float = (absf(n.x) - 0.36) / 0.26
 			var cheek_dy: float = (n.y + 0.14) / 0.28
-			p.z += exp(-(cheek_dx * cheek_dx + cheek_dy * cheek_dy)) * 0.011
+			p.z += exp(-(cheek_dx * cheek_dx + cheek_dy * cheek_dy)) * 0.008
 
 		new_verts[i] = p
 
@@ -282,7 +282,7 @@ static func make_face_material(face_key: String, skin_tint: Color = Color.WHITE)
 		m.albedo_color = skin_tint
 	else:
 		m.albedo_color = get_base_skin_color(face_key) * skin_tint
-	m.roughness = 0.66
+	m.roughness = 0.80
 	m.metallic = 0.0
 	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	return m
@@ -305,7 +305,7 @@ static func make_skin_material(face_key: String, skin_tint: Color = Color.WHITE,
 		m.albedo_color = col_mul
 	else:
 		m.albedo_color = get_base_skin_color(face_key) * col_mul
-	m.roughness = 0.66
+	m.roughness = 0.80
 	m.metallic = 0.0
 	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
 	return m
