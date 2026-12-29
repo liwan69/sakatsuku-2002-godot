@@ -1430,7 +1430,7 @@ func _refresh_office_screen() -> void:
 			nm_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			nm_l.clip_text = true
 			hb.add_child(nm_l)
-			var ovr_v: int = state.get_player_ovr(sp)
+			var ovr_v: int = GameState.calc_overall(sp)
 			var fat_v: int = int(sp.get("fatigue", 0))
 			var arr_txt: String = "▲%d" % ovr_v if fat_v < 45 else "▼%d" % ovr_v
 			var arr_col: Color = Color(0.12, 0.46, 0.86, 1.0) if fat_v < 45 else Color(0.84, 0.22, 0.18, 1.0)
