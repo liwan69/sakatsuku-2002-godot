@@ -424,16 +424,26 @@ const TRAINING_INTENSITIES_DEF: Dictionary = {
 	"hard": {"name": "魔鬼地獄", "growth_mult": 1.55, "fatigue_delta": 6, "cond_delta": -2, "desc": "成長大幅+55%並有機會+2突破，但疲勞高！"},
 }
 
+const MAX_WEEKLY_AP: int = 2
+const CLUB_OPS_DEF: Array = [
+	{"id": "extra_drill", "name": "球場專項加操", "tag": "DRILL", "cost": 0, "desc": "親自督導加操！即時提升 3~5 名球員六角能力並觸發個別特訓突破", "col": "#24649c"},
+	{"id": "team_meeting", "name": "更衣室戰術會", "tag": "MEETING", "cost": 0, "desc": "召開內部戰術與士氣會議！全正選連攜 +3、全隊狀態明顯上升", "col": "#4f3a88"},
+	{"id": "fan_youth_day", "name": "球迷青訓開放日", "tag": "CLUB", "cost": 0, "desc": "舉辦本地見面會與青訓指導！球迷增長、周邊分紅、U23新星即時成長", "col": "#1d745c"},
+	{"id": "medical_spa", "name": "醫療理療恢復", "tag": "RECOVERY", "cost": 0, "desc": "安排運動科學水療復健！全隊疲勞大幅下降、狀態回復並加速傷兵康復", "col": "#9a5a26"},
+]
+
 # 球會核心狀態欄位
 var club_name: String = "九龍FC"
 var hometown: String = "九龍・旺角"
 var region_id: String = "kowloon"
 var player_flag_style: String = "stripes"
-var kit_color: Color = Color("#0055cc")
+var kit_color: Color = Color("#1d4e89")
 var division: String = "J2"
 var year: int = 1
 var month: int = 1
+var week: int = 1
 var half: int = 0
+var weekly_ap: int = MAX_WEEKLY_AP
 var funds: int = 40000
 var fans: int = 6000
 var ticket_price: int = 2200
@@ -507,12 +517,14 @@ func init_new_game(
 	if Color.html_is_valid(p_kit_hex):
 		kit_color = Color.html(p_kit_hex)
 	else:
-		kit_color = Color("#0055cc")
+		kit_color = Color("#1d4e89")
 
 	division = "J2"
 	year = 1
 	month = 1
+	week = 1
 	half = 0
+	weekly_ap = MAX_WEEKLY_AP
 	funds = int(reg["start_funds"])
 	fans = int(reg["start_fans"])
 	ticket_price = 2200
@@ -791,8 +803,107 @@ func get_stadium_capacity() -> int:
 
 
 func get_date_text() -> String:
-	var half_str: String = "前半" if half == 0 else "後半"
-	return "第 %d 年 %d 月 %s" % [year, month, half_str]
+	return "第 %d 年 %d 月 第%d週" % [year, month, week]
+
+
+func run_club_operation(op_id: String) -> Dictionary:
+	if weekly_ap <= 0:
+		return {"ok": false, "msg": "本週球會指令次數已用完！請按「▶ 前進一週」進入下週。"}
+	weekly_ap -= 1
+	var gym_lv: int = int(facilities.get("gym", 0))
+	var med_lv: int = int(facilities.get("medical", 0))
+	var club_lv: int = int(facilities.get("clubhouse", 0))
+	var youth_lv: int = int(facilities.get("youth", 0))
+	var reg: Dictionary = get_region_def()
+	var ax_names: Array[String] = ["進攻", "防守", "體能", "技術", "速度", "戰術"]
+
+	if op_id == "extra_drill":
+		var boosted_names: Array[String] = []
+		var axes: Array[int] = get_training_boost_axes()
+		if axes.is_empty():
+			axes = [0, 1, 2, 3, 4, 5]
+		var target_cnt: int = mini(squad.size(), 4 + gym_lv)
+		var shuffled: Array[Dictionary] = squad.duplicate()
+		shuffled.shuffle()
+		var picks: Array[Dictionary] = []
+		# 確保個別特訓球員優先受惠！
+		if training_focus_player_id > 0:
+			var fp: Dictionary = get_player_by_id(training_focus_player_id)
+			if not fp.is_empty() and int(fp.get("study_left", 0)) == 0 and int(fp.get("injured_left", 0)) == 0:
+				picks.append(fp)
+		for cand: Dictionary in shuffled:
+			if picks.size() >= target_cnt:
+				break
+			if int(cand.get("study_left", 0)) > 0 or int(cand.get("injured_left", 0)) > 0:
+				continue
+			if not picks.has(cand):
+				picks.append(cand)
+		for p: Dictionary in picks:
+			var is_f: bool = (int(p["id"]) == training_focus_player_id)
+			var ax: int = training_focus_axis if is_f else axes[randi() % axes.size()]
+			var st: Array = p["stats"] as Array
+			var cp: Array = p["cap"] as Array
+			var add_v: int = 2 if (is_f and randf() < 0.45) else 1
+			if int(st[ax]) < int(cp[ax]):
+				st[ax] = mini(int(cp[ax]), int(st[ax]) + add_v)
+				boosted_names.append("%s(%s+%d)" % [String(p["name"]), ax_names[ax], add_v])
+			p["fatigue"] = clampi(int(p["fatigue"]) + 4, 0, 100)
+		var m1: String = "★ 球場專項加操完成！突破：%s" % (", ".join(boosted_names) if not boosted_names.is_empty() else "全隊狀態維持良好")
+		secretary_msg = m1
+		return {"ok": true, "msg": m1}
+
+	elif op_id == "team_meeting":
+		var lim: int = mini(11, squad.size())
+		var chem_add: int = 3 + club_lv
+		for i: int in range(lim):
+			var pi: Dictionary = squad[i]
+			pi["cond"] = clampi(int(pi["cond"]) + randi_range(5, 9), 0, 100)
+			var ci: Dictionary = pi["chem"] as Dictionary
+			for j: int in range(i + 1, lim):
+				var pj: Dictionary = squad[j]
+				var cj: Dictionary = pj["chem"] as Dictionary
+				var ki: String = str(int(pi["id"]))
+				var kj: String = str(int(pj["id"]))
+				var nv: int = clampi(int(ci.get(kj, 44)) + chem_add, 0, 100)
+				ci[kj] = nv
+				cj[ki] = nv
+		var m2: String = "★ 更衣室戰術會議圓滿！先發全體連攜 +%d、全隊狀態明顯提升！(平均連攜 %.1f)" % [chem_add, get_avg_starter_chem()]
+		secretary_msg = m2
+		return {"ok": true, "msg": m2}
+
+	elif op_id == "fan_youth_day":
+		var fan_gain: int = int(round(float(randi_range(140, 260) + club_lv * 60) * float(reg.get("fan_mult", 1.0))))
+		fans += fan_gain
+		var bonus_rev: int = int(round(float(fans) * 0.055 * float(reg.get("ticket_mult", 1.0))))
+		funds += bonus_rev
+		_record_ledger("球迷青訓開放日活動收益", bonus_rev)
+		var y_cnt: int = 0
+		for p: Dictionary in squad:
+			if int(p["age"]) <= 23 and int(p.get("study_left", 0)) == 0:
+				var st: Array = p["stats"] as Array
+				var cp: Array = p["cap"] as Array
+				var ax: int = randi() % 6
+				if int(st[ax]) < int(cp[ax]):
+					st[ax] = mini(int(cp[ax]), int(st[ax]) + (1 + (1 if youth_lv >= 2 and randf() < 0.35 else 0)))
+					y_cnt += 1
+		var m3: String = "★ 球迷青訓開放日大成功！支持者 +%d人、收益 +%s、%d 名U23新星能力成長！" % [fan_gain, format_yen(bonus_rev), y_cnt]
+		secretary_msg = m3
+		return {"ok": true, "msg": m3}
+
+	else:
+		# medical_spa
+		var drop: int = 14 + med_lv * 5
+		var healed: int = 0
+		for p: Dictionary in squad:
+			p["fatigue"] = maxi(0, int(p["fatigue"]) - drop)
+			p["cond"] = clampi(int(p["cond"]) + randi_range(4, 8), 0, 100)
+			if int(p.get("injured_left", 0)) > 0:
+				p["injured_left"] = maxi(0, int(p["injured_left"]) - 1)
+				if int(p["injured_left"]) == 0:
+					healed += 1
+		var m4: String = "★ 醫療物理恢復完成！全隊疲勞 -%d、狀態回復▲%s" % [drop, ("（%d名傷兵提早康復！）" % healed) if healed > 0 else ""]
+		secretary_msg = m4
+		return {"ok": true, "msg": m4}
 
 
 func get_player_by_id(pid: int) -> Dictionary:
@@ -991,19 +1102,21 @@ func get_player_rank() -> int:
 
 func get_current_fixture() -> Dictionary:
 	for f: Dictionary in fixtures:
-		if not bool(f["played"]) and int(f["month"]) == month and int(f["half"]) == half:
+		var fw: int = int(f.get("week", 2 if int(f.get("half", 0)) == 0 else 4))
+		if not bool(f["played"]) and int(f["month"]) == month and fw == week:
 			return f
 	return {}
 
 
 func get_next_fixture() -> Dictionary:
-	var cur_tick: int = month * 2 + half
+	var cur_tick: int = month * 4 + week
 	var best: Dictionary = {}
 	var best_tick: int = 9999
 	for f: Dictionary in fixtures:
 		if bool(f["played"]):
 			continue
-		var f_tick: int = int(f["month"]) * 2 + int(f["half"])
+		var fw: int = int(f.get("week", 2 if int(f.get("half", 0)) == 0 else 4))
+		var f_tick: int = int(f["month"]) * 4 + fw
 		if f_tick >= cur_tick and f_tick < best_tick:
 			best_tick = f_tick
 			best = f
@@ -1880,13 +1993,16 @@ func advance_half_month() -> Dictionary:
 				ci[kj] = nv
 				cj[ki] = nv
 
-	# 推進日期
+	# 推進日期 (每個月 4 週：第1/3週專注球會內部運作與特訓，第2/4週迎來焦點大戰！)
 	var year_ended: bool = false
 	var year_summary: Dictionary = {}
 
-	if half == 0:
-		half = 1
+	weekly_ap = MAX_WEEKLY_AP
+	if week < 4:
+		week += 1
+		half = 0 if week <= 2 else 1
 	else:
+		week = 1
 		half = 0
 		month += 1
 		# 每月精品店周邊收益 (亦受地區經濟加成)
@@ -2019,7 +2135,9 @@ func _process_year_end() -> Dictionary:
 
 	year += 1
 	month = 1
+	week = 1
 	half = 0
+	weekly_ap = MAX_WEEKLY_AP
 	camp_done_month = 0
 	_build_season_schedule()
 	refresh_scout_list(false)
@@ -2078,11 +2196,11 @@ func _build_season_schedule() -> void:
 		league_table.append(row)
 		rivals.append(row)
 
-	# 18 輪聯賽時間點 (1 月與 7 月前半空出給集訓營，9 月後半為 J聯賽盃決賽)
+	# 18 輪聯賽時間點 (設於每月第2週與第4週，令第1週/第3週有充裕空間經營練習與球會內部！)
 	var league_slots: Array = [
-		[2, 1], [3, 0], [3, 1], [4, 0], [4, 1], [5, 0],
-		[5, 1], [6, 0], [6, 1], [7, 1], [8, 0], [8, 1],
-		[9, 0], [10, 0], [10, 1], [11, 0], [11, 1], [12, 0],
+		[2, 4], [3, 2], [3, 4], [4, 2], [4, 4], [5, 2],
+		[5, 4], [6, 2], [6, 4], [7, 4], [8, 2], [8, 4],
+		[9, 2], [10, 2], [10, 4], [11, 2], [11, 4], [12, 2],
 	]
 
 	var shuffled: Array[Dictionary] = rivals.duplicate()
@@ -2091,12 +2209,15 @@ func _build_season_schedule() -> void:
 
 	for i: int in range(league_slots.size()):
 		var slot: Array = league_slots[i] as Array
+		var m_s: int = int(slot[0])
+		var w_s: int = int(slot[1])
 		var opp: Dictionary = shuffled[i % shuffled.size()]
 		var is_home_match: bool = (i % 2 == 0)
 		fixtures.append({
 			"id": _next_fixture_id,
-			"month": int(slot[0]),
-			"half": int(slot[1]),
+			"month": m_s,
+			"week": w_s,
+			"half": 0 if w_s <= 2 else 1,
 			"opp_id": String(opp["id"]),
 			"opp_name": String(opp["name"]),
 			"opp_power": int(opp["power"]),
@@ -2109,11 +2230,12 @@ func _build_season_schedule() -> void:
 		})
 		_next_fixture_id += 1
 
-	# 9 月後半：J聯賽盃決賽 (迎戰 J1 強豪)
+	# 9 月第4週：J聯賽盃決賽 (迎戰 J1 強豪)
 	var cup_boss: Dictionary = J1_CLUBS[randi() % 5] as Dictionary
 	fixtures.append({
 		"id": _next_fixture_id,
 		"month": 9,
+		"week": 4,
 		"half": 1,
 		"opp_id": String(cup_boss["id"]),
 		"opp_name": String(cup_boss["name"]),
@@ -2128,7 +2250,9 @@ func _build_season_schedule() -> void:
 	_next_fixture_id += 1
 
 	fixtures.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return (int(a["month"]) * 2 + int(a["half"])) < (int(b["month"]) * 2 + int(b["half"]))
+		var ta: int = int(a["month"]) * 4 + int(a.get("week", 2))
+		var tb: int = int(b["month"]) * 4 + int(b.get("week", 2))
+		return ta < tb
 	)
 
 
@@ -2311,7 +2435,7 @@ func _record_ledger(desc: String, amount: int) -> void:
 
 func save_to_disk() -> bool:
 	var payload: Dictionary = {
-		"version": 2,
+		"version": 3,
 		"club_name": club_name,
 		"hometown": hometown,
 		"region_id": region_id,
@@ -2320,7 +2444,9 @@ func save_to_disk() -> bool:
 		"division": division,
 		"year": year,
 		"month": month,
+		"week": week,
 		"half": half,
+		"weekly_ap": weekly_ap,
 		"funds": funds,
 		"fans": fans,
 		"ticket_price": ticket_price,
@@ -2372,12 +2498,14 @@ func load_from_disk() -> bool:
 	hometown = String(data.get("hometown", "九龍・旺角"))
 	region_id = String(data.get("region_id", "kowloon"))
 	player_flag_style = String(data.get("player_flag_style", "stripes"))
-	var hex_str: String = String(data.get("kit_color", "#0055cc"))
-	kit_color = Color.html(hex_str) if Color.html_is_valid(hex_str) else Color("#0055cc")
+	var hex_str: String = String(data.get("kit_color", "#1d4e89"))
+	kit_color = Color.html(hex_str) if Color.html_is_valid(hex_str) else Color("#1d4e89")
 	division = String(data.get("division", "J2"))
 	year = int(data.get("year", 1))
 	month = int(data.get("month", 1))
 	half = int(data.get("half", 0))
+	week = clampi(int(data.get("week", 1 if half == 0 else 3)), 1, 4)
+	weekly_ap = clampi(int(data.get("weekly_ap", MAX_WEEKLY_AP)), 0, MAX_WEEKLY_AP)
 	funds = int(data.get("funds", 40000))
 	fans = int(data.get("fans", 6000))
 	ticket_price = int(data.get("ticket_price", 2200))
@@ -2443,10 +2571,12 @@ func load_from_disk() -> bool:
 		for item: Variant in (fx_raw as Array):
 			if item is Dictionary:
 				var fx: Dictionary = item as Dictionary
+				var fx_h: int = int(fx.get("half", 0))
 				fixtures.append({
 					"id": int(fx.get("id", 0)),
 					"month": int(fx.get("month", 1)),
-					"half": int(fx.get("half", 0)),
+					"week": clampi(int(fx.get("week", 2 if fx_h == 0 else 4)), 1, 4),
+					"half": fx_h,
 					"opp_id": String(fx.get("opp_id", "")),
 					"opp_name": String(fx.get("opp_name", "")),
 					"opp_power": int(fx.get("opp_power", 55)),
