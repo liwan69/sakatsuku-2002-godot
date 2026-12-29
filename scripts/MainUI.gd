@@ -289,6 +289,15 @@ var _subs_body: VBoxContainer
 var _sub_pick_starter_slot: int = -1
 var _selected_match_mode: String = "highlights"
 var _last_match_summary: Dictionary = {}
+var _tac_pitch_view: PitchFormationControl = null
+var _match_radar: MatchRadarControl = null
+var _radar_tick: float = 0.0
+var _lbl_m_weather: Label = null
+var _lt_banner: PanelContainer = null
+var _lt_accent: ColorRect = null
+var _lbl_lt_tag: Label = null
+var _lbl_lt_msg: Label = null
+var _lt_timer: float = 0.0
 
 # Negotiation State
 var _neg_player: Dictionary = {}
@@ -326,6 +335,10 @@ func _process(delta: float) -> void:
 		_goal_timer -= delta
 		if _goal_timer <= 0.0 and _goal_banner != null:
 			_goal_banner.visible = false
+	if _lt_timer > 0.0:
+		_lt_timer -= delta
+		if _lt_timer <= 0.0 and _lt_banner != null:
+			_lt_banner.visible = false
 	if _hikari_timer > 0.0:
 		_hikari_timer -= delta
 		if _hikari_vignette != null:
@@ -336,6 +349,11 @@ func _process(delta: float) -> void:
 				_hikari_banner.visible = false
 			if _hikari_vignette != null:
 				_hikari_vignette.visible = false
+	if _in_match and _match_radar != null and world_3d != null:
+		_radar_tick += delta
+		if _radar_tick >= 0.08:
+			_radar_tick = 0.0
+			_match_radar.update_radar(world_3d.get_radar_snapshot())
 	if _screen_mode == "prematch" and _prematch_timer > 0.0:
 		_prematch_timer -= delta
 		if _prematch_timer <= 0.0:
@@ -734,6 +752,31 @@ func _hide_all_layers() -> void:
 
 func _flash_screen_wipe(tint: Color = Color(0.05, 0.18, 0.44, 0.62)) -> void:
 	SegaUIAnim.flash_curtain(_transition_curtain, tint, 0.26)
+	if _root == null or not is_inside_tree():
+		return
+	var vp_w: float = 960.0
+	var vp_h: float = 540.0
+	if get_viewport() != null:
+		var vs: Vector2 = get_viewport().get_visible_rect().size
+		if vs.x >= 100.0 and vs.y >= 100.0:
+			vp_w = vs.x
+			vp_h = vs.y
+	var sweep: ColorRect = ColorRect.new()
+	sweep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sweep.color = Color(1.0, 0.94, 0.68, 0.32)
+	sweep.size = Vector2(96.0, vp_h * 1.6)
+	sweep.rotation = deg_to_rad(18.0)
+	sweep.position = Vector2(-180.0, -vp_h * 0.25)
+	_root.add_child(sweep)
+	var tw: Tween = sweep.create_tween()
+	tw.set_trans(Tween.TRANS_CUBIC)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(sweep, "position:x", vp_w + 180.0, 0.30)
+	tw.parallel().tween_property(sweep, "modulate:a", 0.0, 0.30)
+	tw.finished.connect(func() -> void:
+		if is_instance_valid(sweep):
+			sweep.queue_free()
+	)
 
 
 # ==============================================================================
@@ -1470,9 +1513,9 @@ func _build_tactics_layer() -> void:
 
 	var top_bar: PanelContainer = PanelContainer.new()
 	top_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	top_bar.offset_left = 0
-	top_bar.offset_top = 0
-	top_bar.offset_right = 0
+	top_bar.offset_left = 14
+	top_bar.offset_top = 4
+	top_bar.offset_right = -14
 	top_bar.offset_bottom = 54
 	top_bar.add_theme_stylebox_override("panel", _make_tex_box("tactics_top", COL_BRONZE_BAR, 12, 4))
 	_tactics_layer.add_child(top_bar)
@@ -1763,6 +1806,32 @@ func _refresh_tactics_screen() -> void:
 	_lbl_tac_coach_advice.text = "%s\n（中間 3D 球場已實時顯示位置分色球員、藍色 ZONE 區域與垂直能力棒！）" % String(FORMATION_DESCS.get(state.formation, ""))
 
 	_clear_container(_tac_roster_body)
+	# 互動綠茵草地 2D 排陣圖 (顯示黃金連攜線＋狀態燈＋體力條，點擊即可直接換位！)
+	_tac_pitch_view = PitchFormationControl.new()
+	_tac_pitch_view.custom_minimum_size = Vector2(0, 206)
+	_tac_pitch_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tac_pitch_view.set_data(state, _selected_swap_idx)
+	_tac_pitch_view.slot_clicked.connect(func(slot_i: int) -> void:
+		_play_sfx("click")
+		if _selected_swap_idx == -1:
+			_selected_swap_idx = slot_i
+			if world_3d != null:
+				world_3d.set_formation_highlight(slot_i)
+		elif _selected_swap_idx == slot_i:
+			_selected_swap_idx = -1
+			if world_3d != null:
+				world_3d.set_formation_highlight(-1)
+		else:
+			state.swap_squad(_selected_swap_idx, slot_i)
+			_selected_swap_idx = -1
+			if world_3d != null:
+				world_3d.set_formation_highlight(-1)
+				world_3d.sync_club_visuals(state)
+			_show_toast("綠茵排陣換位完成！")
+		_refresh_tactics_screen()
+	)
+	_tac_roster_body.add_child(_tac_pitch_view)
+
 	for i: int in range(state.squad.size()):
 		if i == 0:
 			_tac_roster_body.add_child(_make_label("【先發 11 人】", 12, COL_GOLD))
@@ -2767,14 +2836,21 @@ func _refresh_facilities_screen() -> void:
 				_refresh_facilities_screen()
 			)
 			tk_hb.add_child(bp)
+		var fin_chart: FinanceChartControl = FinanceChartControl.new()
+		fin_chart.custom_minimum_size = Vector2(0, 128)
+		fin_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fin_chart.set_from_state(state)
+		_fac_right_body.add_child(fin_chart)
+
 		_fac_right_body.add_child(_make_label("【球會收支帳簿 (最新 18 筆)】", 14, COL_DIGITAL_CYAN))
-		var start_i: int = maxi(0, state.ledger.size() - 18)
-		for i: int in range(state.ledger.size() - 1, start_i - 1, -1):
+		var take_cnt: int = mini(18, state.ledger.size())
+		for i: int in range(take_cnt):
 			var it: Dictionary = state.ledger[i]
 			var amt: int = int(it.get("amount", 0))
+			var dt_str: String = String(it.get("date", "第%d年%d月" % [int(it.get("year", state.year)), int(it.get("month", state.month))]))
 			_fac_right_body.add_child(_make_label("%s  %s  %s" % [
-				String(it.get("date", "")), String(it.get("desc", "")),
-				("%+" if amt > 0 else "") + GameState.format_yen(amt)
+				dt_str, String(it.get("desc", "")),
+				("+" if amt > 0 else "") + GameState.format_yen(amt)
 			], 12, Color(0.45, 0.96, 0.56, 1.0) if amt >= 0 else Color(1.0, 0.52, 0.52, 1.0)))
 
 	SegaUIAnim.cascade_children(_fac_right_body, Vector2(24.0, 0.0), 0.035, 0.22)
@@ -3437,12 +3513,12 @@ func _build_match_layer() -> void:
 	g_vb.add_child(_lbl_goal_text)
 	g_vb.add_child(_lbl_goal_sub)
 
-	# 比賽焦點廣播狀態條（置於左上比數牌正下方）
+	# 比賽焦點廣播狀態條（置於左上比數牌正下方，預留 iPhone Safe Area 左邊距）
 	_hl_badge_panel = PanelContainer.new()
 	_hl_badge_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_hl_badge_panel.offset_left = 10
+	_hl_badge_panel.offset_left = 18
 	_hl_badge_panel.offset_top = 66
-	_hl_badge_panel.offset_right = 410
+	_hl_badge_panel.offset_right = 418
 	_hl_badge_panel.offset_bottom = 104
 	_hl_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hl_badge_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.16, 0.30, 0.84), COL_GOLD, 2, 5, 12, 4))
@@ -3450,6 +3526,19 @@ func _build_match_layer() -> void:
 	_lbl_hl_badge = _make_label("▶ 精彩精華・中場推進中…", 13, Color(0.96, 0.98, 1.0, 1.0), HORIZONTAL_ALIGNMENT_LEFT, 2)
 	_lbl_hl_badge.clip_text = true
 	_hl_badge_panel.add_child(_lbl_hl_badge)
+
+	# 天氣／場地時段電視廣播徽章 (晴朗日間 / 黃昏夕陽 / 夜戰射燈 / 暴雨濕地)
+	var w_pill: PanelContainer = PanelContainer.new()
+	w_pill.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	w_pill.offset_left = 18
+	w_pill.offset_top = 108
+	w_pill.offset_right = 172
+	w_pill.offset_bottom = 136
+	w_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w_pill.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.12, 0.24, 0.82), COL_DIGITAL_CYAN, 1, 5, 10, 3))
+	_match_layer.add_child(w_pill)
+	_lbl_m_weather = _make_label("◆ 場地：晴朗日間", 12, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 1)
+	w_pill.add_child(_lbl_m_weather)
 
 	# 必殺絕技特寫條
 	_hikari_banner = PanelContainer.new()
@@ -3470,14 +3559,57 @@ func _build_match_layer() -> void:
 	hk_vb.add_child(_lbl_hikari_title)
 	hk_vb.add_child(_lbl_hikari_sub)
 
-	# 底部雙旁述員多層漸變實況解說條
+	# 電視轉播級即時 2D 小雷達 (22人走位＋控球光圈＋實時皮球，置於解說條正上方中央)
+	_match_radar = MatchRadarControl.new()
+	_match_radar.anchor_left = 0.5
+	_match_radar.anchor_right = 0.5
+	_match_radar.anchor_top = 1.0
+	_match_radar.anchor_bottom = 1.0
+	_match_radar.offset_left = -92
+	_match_radar.offset_right = 92
+	_match_radar.offset_top = -204
+	_match_radar.offset_bottom = -100
+	_match_layer.add_child(_match_radar)
+
+	# 電視台體育直播斜切金屬資訊條 (Lower-Third Broadcast Graphic：入波／紅黃牌／絕招／換人彈出！)
+	_lt_banner = PanelContainer.new()
+	_lt_banner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_lt_banner.offset_left = 18
+	_lt_banner.offset_top = -148
+	_lt_banner.offset_right = 382
+	_lt_banner.offset_bottom = -102
+	_lt_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lt_banner.add_theme_stylebox_override("panel", _make_box(Color(0.05, 0.10, 0.22, 0.92), COL_GOLD, 2, 4, 8, 5))
+	_lt_banner.visible = false
+	_match_layer.add_child(_lt_banner)
+	var lt_hb: HBoxContainer = HBoxContainer.new()
+	lt_hb.add_theme_constant_override("separation", 8)
+	lt_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lt_banner.add_child(lt_hb)
+	_lt_accent = ColorRect.new()
+	_lt_accent.custom_minimum_size = Vector2(6, 32)
+	_lt_accent.color = COL_GOLD
+	_lt_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lt_hb.add_child(_lt_accent)
+	var lt_vb: VBoxContainer = VBoxContainer.new()
+	lt_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lt_vb.add_theme_constant_override("separation", 1)
+	lt_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lt_hb.add_child(lt_vb)
+	_lbl_lt_tag = _make_label("★ LIVE BROADCAST", 11, COL_GOLD, HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_lt_msg = _make_label("", 13, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, 1)
+	_lbl_lt_msg.clip_text = true
+	lt_vb.add_child(_lbl_lt_tag)
+	lt_vb.add_child(_lbl_lt_msg)
+
+	# 底部雙旁述員多層漸變實況解說條 (預留 iPhone Safe Area 左右安全邊距)
 	var bot_bar: PanelContainer = PanelContainer.new()
 	bot_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bot_bar.offset_left = 0
+	bot_bar.offset_left = 14
 	bot_bar.offset_top = -96
-	bot_bar.offset_right = 0
-	bot_bar.offset_bottom = 0
-	var bot_sb: StyleBox = _make_box(COL_MATCH_OLIVE, Color(0.46, 0.78, 0.72, 0.70), 1, 3, 10, 5)
+	bot_bar.offset_right = -14
+	bot_bar.offset_bottom = -2
+	var bot_sb: StyleBox = _make_box(COL_MATCH_OLIVE, Color(0.46, 0.78, 0.72, 0.70), 1, 5, 10, 5)
 	bot_bar.add_theme_stylebox_override("panel", bot_sb)
 	_match_layer.add_child(bot_bar)
 
@@ -3634,9 +3766,21 @@ func _launch_live_match_from_prematch(mode: String = "highlights") -> void:
 		_on_match_carrier_changed(String(captain.get("pos", "FW")), 10, String(captain.get("name", "王牌")), true)
 
 	_update_match_speed_buttons(1)
+	if _lt_banner != null:
+		_lt_banner.visible = false
 	if world_3d != null:
 		world_3d.set_speed(1)
 		world_3d.start_match(state, _current_fixture, mode)
+		var wi: Dictionary = world_3d.get_match_weather()
+		if _lbl_m_weather != null:
+			_lbl_m_weather.text = "◆ 場地：%s" % String(wi.get("label", "晴朗日間"))
+			_lbl_m_weather.add_theme_color_override("font_color", wi.get("accent", COL_GOLD) as Color)
+		if _match_radar != null:
+			_match_radar.update_radar(world_3d.get_radar_snapshot())
+		_show_broadcast_lower_third("★ LIVE 現場直播｜%s" % String(wi.get("label", "晴朗日間")), "%s vs %s" % [
+			state.club_name if is_home else String(_current_fixture.get("opp_name", "對手")),
+			String(_current_fixture.get("opp_name", "對手")) if is_home else state.club_name,
+		], wi.get("accent", COL_GOLD) as Color, 3.6)
 
 
 func _on_match_tactic_cycle() -> void:
@@ -3843,9 +3987,34 @@ func _on_match_hud_updated(carrier_info: Dictionary, marker_info: Dictionary, ca
 		_lbl_m_away_rc.text = str(op_r if is_home else my_r)
 
 
+func _show_broadcast_lower_third(tag_s: String, msg_s: String, accent_c: Color = COL_GOLD, dur: float = 3.2) -> void:
+	if _lt_banner == null or _lbl_lt_tag == null or _lbl_lt_msg == null:
+		return
+	_lbl_lt_tag.text = tag_s
+	_lbl_lt_tag.add_theme_color_override("font_color", accent_c)
+	_lbl_lt_msg.text = msg_s
+	if _lt_accent != null:
+		_lt_accent.color = accent_c
+	_lt_banner.visible = true
+	_lt_timer = dur
+	SegaUIAnim.fade_slide_control(_lt_banner, -24.0, 0.94, 0.22)
+
+
 func _on_match_commentary(tag: String, text_str: String) -> void:
 	_lbl_m_comm_speaker.text = "現場評述【%s】" % (tag if tag != "" else "比賽")
 	_lbl_m_comm_text.text = text_str
+	if tag == "進球":
+		_show_broadcast_lower_third("★ GOAL FLASH — 電視即時重播資訊", text_str, COL_GOLD, 4.0)
+	elif tag == "紅牌":
+		_show_broadcast_lower_third("■ RED CARD — 紅牌直接被逐！", text_str, Color(1.0, 0.30, 0.28, 1.0), 3.8)
+	elif tag == "黃牌":
+		_show_broadcast_lower_third("■ YELLOW CARD — 球證出示黃牌", text_str, Color(1.0, 0.86, 0.18, 1.0), 3.0)
+	elif tag == "傷患":
+		_show_broadcast_lower_third("+ MEDICAL ALERT — 場上突發傷情", text_str, Color(1.0, 0.44, 0.40, 1.0), 3.6)
+	elif tag == "絕招":
+		_show_broadcast_lower_third("★ SPECIAL SKILL — 絕技覺醒發動", text_str, COL_DIGITAL_CYAN, 3.4)
+	elif tag == "神勇撲救" or tag == "鐵壁攔截" or tag == "換人":
+		_show_broadcast_lower_third("◆ MATCH EVENT — %s" % tag, text_str, COL_DIGITAL_CYAN, 2.8)
 
 
 func _on_match_highlight_state_changed(active: bool, pattern_name: String, detail_text: String) -> void:
@@ -4871,6 +5040,13 @@ func _play_monthly_secretary_report(rep: Dictionary, on_done: Callable = Callabl
 		int(rep.get("fans", state.fans)), fd_v, state.get_team_power()
 	], 15, Color.WHITE))
 	kpi_vb.add_child(c3)
+
+	# 視覺化財政收支柱狀圖 ＋ 近 5 場勝負圓徽
+	var m_chart: FinanceChartControl = FinanceChartControl.new()
+	m_chart.custom_minimum_size = Vector2(0, 108)
+	m_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m_chart.set_from_state(state)
+	kpi_vb.add_child(m_chart)
 
 	# 底部確認按鈕
 	var btn_next: Button = Button.new()

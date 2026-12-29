@@ -78,12 +78,19 @@ var _l_glove_mi: MeshInstance3D
 var _r_glove_mi: MeshInstance3D
 var _l_sock_cuff_mi: MeshInstance3D
 var _r_sock_cuff_mi: MeshInstance3D
+var _l_boot_mi: MeshInstance3D
+var _r_boot_mi: MeshInstance3D
+var _captain_band_mi: MeshInstance3D
+var _back_num_label: Label3D
 var _head_mi: MeshInstance3D
 var _hair_mi: MeshInstance3D
+
+static var _kit_tex_cache: Dictionary = {}
 
 var _mat_jersey: StandardMaterial3D
 var _mat_stripe: StandardMaterial3D
 var _mat_shorts: StandardMaterial3D
+var _mat_boot: StandardMaterial3D
 var _mat_face: StandardMaterial3D
 var _mat_skin: StandardMaterial3D
 var _mat_hair: StandardMaterial3D
@@ -110,6 +117,7 @@ var _stat_bar_fill: MeshInstance3D
 var _is_selected: bool = false
 var _select_phase: float = 0.0
 var _run_phase: float = 0.0
+var _idle_phase: float = 0.0
 var _kick_timer: float = 0.0
 var _kick_duration: float = 0.36
 var _dive_timer: float = 0.0
@@ -353,6 +361,11 @@ func _ensure_built() -> void:
 	_mat_shorts.albedo_color = Color(0.96, 0.97, 0.99, 1.0)
 	_mat_shorts.roughness = 0.70
 
+	_mat_boot = StandardMaterial3D.new()
+	_mat_boot.albedo_color = Color(0.10, 0.11, 0.14, 1.0)
+	_mat_boot.roughness = 0.34
+	_mat_boot.metallic = 0.18
+
 	_mat_hair = StandardMaterial3D.new()
 	_mat_hair.albedo_color = HAIR_PALETTE[0].lightened(0.14)
 	_mat_hair.roughness = 0.56
@@ -455,6 +468,22 @@ func _ensure_built() -> void:
 	collar_mi.position = Vector3(0.0, 1.48, 0.0)
 	collar_mi.scale = Vector3(1.0, 0.85, 0.92)
 	_body_root.add_child(collar_mi)
+
+	# --- CRISP BACK JERSEY NUMBER (波衫背號 1..99) ---
+	_back_num_label = Label3D.new()
+	_back_num_label.name = "BackJerseyNum"
+	_back_num_label.position = Vector3(0.0, 1.24, -0.156)
+	_back_num_label.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	_back_num_label.font_size = 44
+	_back_num_label.outline_size = 12
+	_back_num_label.pixel_size = 0.0046
+	_back_num_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_back_num_label.outline_modulate = Color(0.04, 0.06, 0.12, 0.96)
+	if _shared_font != null:
+		_back_num_label.font = _shared_font
+	_back_num_label.text = ""
+	_back_num_label.visible = false
+	_body_root.add_child(_back_num_label)
 
 	# --- ARMS (natural athletic shoulder pivot y = 1.43) ---
 	_l_arm = _build_arm("LeftArm", -0.245, true)
@@ -672,6 +701,25 @@ func _build_arm(arm_name: String, x_offset: float, is_left: bool) -> Node3D:
 	if is_left:
 		_l_sleeve_mi = sleeve_mi
 		_l_glove_mi = glove_mi
+		# 隊長黃金臂章 (Captain Armband)
+		var cb_mesh: CylinderMesh = CylinderMesh.new()
+		cb_mesh.top_radius = 0.068
+		cb_mesh.bottom_radius = 0.068
+		cb_mesh.height = 0.062
+		cb_mesh.radial_segments = 12
+		var cb_mat: StandardMaterial3D = StandardMaterial3D.new()
+		cb_mat.albedo_color = Color(1.0, 0.84, 0.14, 1.0)
+		cb_mat.emission_enabled = true
+		cb_mat.emission = Color(1.0, 0.78, 0.10, 1.0)
+		cb_mat.emission_energy_multiplier = 0.35
+		cb_mat.roughness = 0.25
+		_captain_band_mi = MeshInstance3D.new()
+		_captain_band_mi.name = "CaptainArmband"
+		_captain_band_mi.mesh = cb_mesh
+		_captain_band_mi.material_override = cb_mat
+		_captain_band_mi.position = Vector3(0.0, -0.17, 0.0)
+		_captain_band_mi.visible = false
+		arm_pivot.add_child(_captain_band_mi)
 	else:
 		_r_sleeve_mi = sleeve_mi
 		_r_glove_mi = glove_mi
@@ -717,13 +765,58 @@ func _build_leg(leg_name: String, x_offset: float) -> Node3D:
 
 	var boot_mi: MeshInstance3D = MeshInstance3D.new()
 	boot_mi.mesh = _mesh_boot
-	boot_mi.material_override = _mat_boot_shared
+	boot_mi.material_override = _mat_boot
 	boot_mi.position = Vector3(0.0, -0.665, 0.05)
 	boot_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	boot_mi.scale = Vector3(1.12, 1.0, 0.85)
 	leg_pivot.add_child(boot_mi)
+	if x_offset < 0.0:
+		_l_boot_mi = boot_mi
+	else:
+		_r_boot_mi = boot_mi
 
 	return leg_pivot
+
+
+static func _get_kit_pattern_tex(pattern: String, primary: Color, accent: Color) -> Texture2D:
+	var key: String = "%s_%s_%s" % [pattern, primary.to_html(false), accent.to_html(false)]
+	if _kit_tex_cache.has(key):
+		return _kit_tex_cache[key] as Texture2D
+	var w: int = 64
+	var h: int = 64
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y: int in range(h):
+		var vy: float = float(y) / float(h)
+		for x: int in range(w):
+			var vx: float = float(x) / float(w)
+			var c: Color = primary
+			if pattern == "stripes":
+				if (int(x / 8) % 2) == 1:
+					c = accent
+			elif pattern == "hoops":
+				if (int(y / 10) % 2) == 1:
+					c = accent
+			elif pattern == "sash":
+				var diag: float = absf((vx * 2.0 - 1.0) + (vy - 0.5))
+				if diag < 0.22:
+					c = accent
+			elif pattern == "halves":
+				if vx >= 0.5:
+					c = accent
+			elif pattern == "gk":
+				var chev: int = int((x + y) / 10) % 2
+				c = primary.lightened(0.14) if chev == 0 else primary.darkened(0.12)
+			else:
+				# Subtle breathable jersey vertical sheen + side panel shading
+				var edge_shade: float = 0.08 if (vx < 0.14 or vx > 0.86) else 0.0
+				c = primary.darkened(edge_shade)
+			# Subtle top neckline & bottom hem accent trim
+			if y <= 2 or y >= h - 3:
+				c = accent.lerp(c, 0.35)
+			img.set_pixel(x, y, c)
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_kit_tex_cache[key] = tex
+	return tex
 
 
 func configure(
@@ -732,23 +825,31 @@ func configure(
 	is_gk: bool = false,
 	p_name: String = "",
 	show_label: bool = false,
-	vertical_stripes: bool = false
+	vertical_stripes: bool = false,
+	jersey_num: int = 0,
+	is_captain: bool = false,
+	kit_pattern: String = ""
 ) -> void:
 	_ensure_built()
 
-	_mat_jersey.albedo_color = jersey_col
 	_mat_shorts.albedo_color = shorts_col
 
 	var lum: float = jersey_col.r * 0.299 + jersey_col.g * 0.587 + jersey_col.b * 0.114
+	var accent_c: Color = Color(0.10, 0.18, 0.36, 1.0) if lum > 0.72 else Color(0.98, 0.99, 1.0, 1.0)
 	if is_gk:
-		_mat_stripe.albedo_color = Color(0.10, 0.14, 0.22, 1.0) if lum > 0.55 else Color(1.0, 0.95, 0.45, 1.0)
-	else:
-		_mat_stripe.albedo_color = Color(0.10, 0.18, 0.36, 1.0) if lum > 0.72 else Color(0.98, 0.99, 1.0, 1.0)
+		accent_c = Color(0.10, 0.14, 0.22, 1.0) if lum > 0.55 else Color(1.0, 0.95, 0.45, 1.0)
+	_mat_stripe.albedo_color = accent_c
 
-	# Toggle two-tone vertical stripe jersey vs classic J-League chest band
-	var use_vert: bool = vertical_stripes and not is_gk
+	# Rich patterned jersey texture (直間 / 橫間 / 斜帶 / 雙色 / 門將斜紋)
+	var pat_id: String = "gk" if is_gk else (kit_pattern if kit_pattern != "" else ("stripes" if vertical_stripes else "solid"))
+	var kit_tex: Texture2D = _get_kit_pattern_tex(pat_id, jersey_col, accent_c)
+	_mat_jersey.albedo_texture = kit_tex
+	_mat_jersey.albedo_color = Color.WHITE
+
+	# Toggle two-tone vertical stripe overlays cleanly when using classic solid mode
+	var use_vert: bool = (pat_id == "stripes") and not is_gk
 	if _stripe_horiz_mi != null:
-		_stripe_horiz_mi.visible = not use_vert
+		_stripe_horiz_mi.visible = (pat_id == "solid") and not is_gk
 	if _stripe_vert_l_mi != null:
 		_stripe_vert_l_mi.visible = use_vert
 	if _stripe_vert_r_mi != null:
@@ -758,9 +859,31 @@ func configure(
 		_l_glove_mi.visible = is_gk
 	if _r_glove_mi != null:
 		_r_glove_mi.visible = is_gk
+	if _captain_band_mi != null:
+		_captain_band_mi.visible = is_captain and not is_gk
 
-	# Deterministic varied hair color & SEGA Sakatsuku RTW sculpted face from player name
+	# Back jersey number (波衫背號)
+	if _back_num_label != null:
+		if jersey_num > 0:
+			_back_num_label.text = str(jersey_num)
+			_back_num_label.modulate = Color(0.08, 0.10, 0.16, 1.0) if lum > 0.74 else Color(1.0, 0.98, 0.92, 1.0)
+			_back_num_label.outline_modulate = Color(0.98, 0.98, 1.0, 0.95) if lum > 0.74 else Color(0.04, 0.06, 0.12, 0.98)
+			_back_num_label.visible = true
+		else:
+			_back_num_label.visible = false
+
+	# Deterministic varied hair color, pro football boots & SEGA Sakatsuku RTW sculpted face
 	var h_val: int = absi(p_name.hash()) if not p_name.is_empty() else (get_instance_id() % 97)
+	var boot_palette: Array[Color] = [
+		Color(0.09, 0.10, 0.13, 1.0), # Classic carbon black
+		Color(0.92, 0.94, 0.98, 1.0), # Pearl white
+		Color(0.88, 0.16, 0.18, 1.0), # Crimson striker
+		Color(0.12, 0.68, 0.96, 1.0), # Electric cyan
+		Color(0.96, 0.76, 0.14, 1.0), # Golden star
+	]
+	if _mat_boot != null:
+		_mat_boot.albedo_color = boot_palette[(h_val / 2) % boot_palette.size()]
+
 	var h_roll: int = h_val % 10
 	var hair_idx: int = 0
 	if h_roll <= 4:
@@ -1148,3 +1271,7 @@ func _process(delta: float) -> void:
 			kick_angle = lerpf(-1.35, 0.0, rp)
 		_r_leg.rotation.x = kick_angle
 		_body_root.rotation.x = lerpf(_body_root.rotation.x, -0.14 * sin(p * PI), 0.35)
+	elif _head_node != null:
+		_idle_phase += dt
+		_head_node.rotation.y = sin(_idle_phase * 1.35 + float(get_instance_id() % 17)) * 0.10
+		_head_node.rotation.x = sin(_idle_phase * 2.1) * 0.035

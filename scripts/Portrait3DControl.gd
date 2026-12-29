@@ -111,18 +111,25 @@ func _process(delta: float) -> void:
 	if _rig_root == null:
 		return
 	_time_acc += delta
+	# Natural subtle blink pulse every ~3.4s (micro-scale eye region / head breath)
+	var blink_mod: float = fmod(_time_acc + _base_yaw * 4.0, 3.6)
+	var blink_fac: float = 1.0
+	if blink_mod > 3.44 and blink_mod < 3.58:
+		blink_fac = 0.965
 	if _celebrate_spin:
-		_rig_root.rotation.y = sin(_time_acc * 1.45) * 0.36
-		_rig_root.position.y = sin(_time_acc * 2.5) * 0.022
+		_rig_root.rotation.y = sin(_time_acc * 1.55) * 0.36
+		_rig_root.position.y = absf(sin(_time_acc * 3.1)) * 0.026
 		if _head_pivot != null:
-			_head_pivot.rotation.x = sin(_time_acc * 2.1) * 0.045
-			_head_pivot.rotation.z = sin(_time_acc * 1.3) * 0.032
+			_head_pivot.rotation.x = -0.04 + sin(_time_acc * 2.6) * 0.055
+			_head_pivot.rotation.z = sin(_time_acc * 1.5) * 0.042
+			_head_pivot.scale = Vector3(1.0, blink_fac, 1.0)
 	elif _animate:
-		_rig_root.rotation.y = _base_yaw + sin(_time_acc * 1.05) * 0.11
-		_rig_root.position.y = sin(_time_acc * 1.85) * 0.009
+		_rig_root.rotation.y = _base_yaw + sin(_time_acc * 1.05) * 0.12
+		_rig_root.position.y = sin(_time_acc * 1.85) * 0.010
 		if _head_pivot != null:
-			_head_pivot.rotation.x = sin(_time_acc * 1.45 + 0.5) * 0.030
-			_head_pivot.rotation.z = sin(_time_acc * 0.90) * 0.020
+			_head_pivot.rotation.x = sin(_time_acc * 1.45 + 0.5) * 0.036
+			_head_pivot.rotation.z = sin(_time_acc * 0.90) * 0.024
+			_head_pivot.scale = Vector3(1.0, blink_fac, 1.0)
 
 
 func _clear_rig() -> void:

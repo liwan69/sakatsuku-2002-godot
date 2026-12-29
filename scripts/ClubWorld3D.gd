@@ -559,6 +559,28 @@ var _full_play_foul_cd: float = 0.0
 var _cam_lead_x: float = 0.0
 var _cam_lead_z: float = 0.0
 
+# v6.2 Graphics, Weather, Stadium Atmosphere & Office Trophy Showcase
+var _sun_light: DirectionalLight3D = null
+var _sky_fill_light: DirectionalLight3D = null
+var _sky_mat: ProceduralSkyMaterial = null
+var _office_key_light: OmniLight3D = null
+var _office_rim_light: OmniLight3D = null
+var _office_trophy_root: Node3D = null
+var _last_trophy_count: int = -1
+var _net_left_back: MeshInstance3D = null
+var _net_right_back: MeshInstance3D = null
+var _net_ripple_left: float = 0.0
+var _net_ripple_right: float = 0.0
+var _ad_board_mat_n: StandardMaterial3D = null
+var _ad_board_mat_e: StandardMaterial3D = null
+var _floodlight_beams: Array[MeshInstance3D] = []
+var _stadium_jumbotron_label: Label3D = null
+var _rain_particles: CPUParticles3D = null
+var _turf_burst: CPUParticles3D = null
+var _ball_trail_nodes: Array[MeshInstance3D] = []
+var _ball_trail_pos: Array[Vector3] = []
+var _match_weather: String = "sunny"
+
 
 func _ready() -> void:
 	_rng.randomize()
@@ -732,6 +754,7 @@ func _build_environment_and_sun() -> void:
 	sky_mat.ground_bottom_color = Color(0.14, 0.30, 0.16, 1.0)
 	sky_mat.ground_horizon_color = Color(0.56, 0.76, 0.86, 1.0)
 	sky_mat.sun_angle_max = 18.0
+	_sky_mat = sky_mat
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -762,6 +785,7 @@ func _build_environment_and_sun() -> void:
 	sun.light_energy = 1.32
 	sun.shadow_enabled = false
 	sun.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+	_sun_light = sun
 	add_child(sun)
 
 	# Soft cool sky bounce fill so shadow sides of 3D players & jerseys stay luminous and crisp
@@ -771,12 +795,14 @@ func _build_environment_and_sun() -> void:
 	sky_fill.light_energy = 0.34
 	sky_fill.shadow_enabled = false
 	sky_fill.rotation_degrees = Vector3(-24.0, -142.0, 0.0)
+	_sky_fill_light = sky_fill
 	add_child(sky_fill)
 
 
 # ==============================================================================
 # 0. AUTHENTIC 3D PRESIDENT'S OFFICE ("office" at Vector3(0, 0, 120))
 #    Dreamcast/PC 2002 Pre-Rendered HD Room Backdrop + Live Articulated 3D Secretary
+#    + Dual Desks + Live 3D Championship Trophy Shelf + Seasonal Window Lighting!
 # ==============================================================================
 func _build_office_interior() -> void:
 	_office_root = Node3D.new()
@@ -807,6 +833,7 @@ func _build_office_interior() -> void:
 	sec_key.light_color = Color(1.0, 0.96, 0.90, 1.0)
 	sec_key.light_energy = 1.62
 	sec_key.omni_range = 12.0
+	_office_key_light = sec_key
 	_office_root.add_child(sec_key)
 
 	var sec_rim: OmniLight3D = OmniLight3D.new()
@@ -814,6 +841,7 @@ func _build_office_interior() -> void:
 	sec_rim.light_color = Color(1.0, 0.90, 0.72, 1.0)
 	sec_rim.light_energy = 0.88
 	sec_rim.omni_range = 10.0
+	_office_rim_light = sec_rim
 	_office_root.add_child(sec_rim)
 
 	var sec_fill: OmniLight3D = OmniLight3D.new()
@@ -823,11 +851,99 @@ func _build_office_interior() -> void:
 	sec_fill.omni_range = 10.0
 	_office_root.add_child(sec_fill)
 
-	# 3. Executive 3D Secretary Desk with PC monitor, club folders, coffee mug & brass nameplate!
+	# 3. Executive 3D Secretary Desk + President's Desk + 3D Championship Trophy Display Case!
 	_build_office_secretary_desk()
+	_build_office_trophy_cabinet()
 
 	# 4. Live Articulated 3D Secretary who walks out from the left open oak doorway behind her desk!
 	_build_office_secretary()
+
+
+func _build_office_trophy_cabinet() -> void:
+	# 社長室右側紅木 3D 獎盃展示櫃 — 贏到嘅冠軍獎盃會實物一座座陳列上架！
+	var cab: Node3D = Node3D.new()
+	cab.name = "OfficeTrophyCabinet3D"
+	cab.position = Vector3(1.92, 0.04, -0.82)
+	cab.rotation_degrees = Vector3(0.0, -32.0, 0.0)
+	_office_root.add_child(cab)
+
+	var wood_dark: StandardMaterial3D = _make_std_mat(Color(0.32, 0.17, 0.10, 1.0), 0.34)
+	var wood_shelf: StandardMaterial3D = _make_std_mat(Color(0.46, 0.26, 0.14, 1.0), 0.28)
+	var velvet_mat: StandardMaterial3D = _make_std_mat(Color(0.10, 0.18, 0.36, 1.0), 0.75)
+	var brass_trim: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.32, 1.0), 0.20)
+	brass_trim.metallic = 0.80
+
+	# Pedestal & upper display showcase frame
+	_add_box(cab, Vector3(1.42, 0.82, 0.44), Vector3(0.0, 0.41, 0.0), wood_dark)
+	_add_box(cab, Vector3(1.46, 0.06, 0.48), Vector3(0.0, 0.85, 0.0), wood_shelf)
+	_add_box(cab, Vector3(1.36, 1.24, 0.04), Vector3(0.0, 1.48, -0.20), velvet_mat)
+	_add_box(cab, Vector3(0.06, 1.28, 0.42), Vector3(-0.68, 1.48, 0.0), wood_dark)
+	_add_box(cab, Vector3(0.06, 1.28, 0.42), Vector3(0.68, 1.48, 0.0), wood_dark)
+	_add_box(cab, Vector3(1.48, 0.08, 0.48), Vector3(0.0, 2.14, 0.0), wood_dark)
+	_add_box(cab, Vector3(1.34, 0.04, 0.38), Vector3(0.0, 1.46, 0.0), wood_shelf)
+	_add_box(cab, Vector3(0.56, 0.08, 0.03), Vector3(0.0, 2.14, 0.245), brass_trim)
+
+	_office_trophy_root = Node3D.new()
+	_office_trophy_root.name = "TrophiesHolder"
+	cab.add_child(_office_trophy_root)
+	_sync_office_trophies(0)
+
+
+func _sync_office_trophies(trophy_count: int) -> void:
+	if _office_trophy_root == null or trophy_count == _last_trophy_count:
+		return
+	_last_trophy_count = trophy_count
+	for ch: Node in _office_trophy_root.get_children():
+		ch.queue_free()
+
+	var gold_m: StandardMaterial3D = _make_std_mat(Color(1.0, 0.84, 0.24, 1.0), 0.16)
+	gold_m.metallic = 0.88
+	var silver_m: StandardMaterial3D = _make_std_mat(Color(0.88, 0.92, 0.98, 1.0), 0.16)
+	silver_m.metallic = 0.88
+	var base_m: StandardMaterial3D = _make_std_mat(Color(0.14, 0.08, 0.06, 1.0), 0.35)
+
+	# Always display club founding plaque on lower shelf; spawn gleaming 3D cups for each real trophy won!
+	var show_n: int = mini(trophy_count, 8)
+	if show_n == 0:
+		# Subtle golden club founding emblem waiting for first championship
+		_add_box(_office_trophy_root, Vector3(0.24, 0.06, 0.16), Vector3(0.0, 0.91, 0.02), base_m)
+		_add_cyl(_office_trophy_root, 0.075, 0.075, 0.024, Vector3(0.0, 1.03, 0.02), gold_m, 14, Vector3(90.0, 0.0, 0.0))
+		return
+
+	for i: int in range(show_n):
+		var row: int = i / 4
+		var col: int = i % 4
+		var tx: float = -0.42 + float(col) * 0.28
+		var ty: float = 0.88 if row == 0 else 1.48
+		var cup_mat: StandardMaterial3D = gold_m if (i % 2 == 0) else silver_m
+		var cup: Node3D = Node3D.new()
+		cup.position = Vector3(tx, ty, 0.02)
+		_office_trophy_root.add_child(cup)
+		_add_box(cup, Vector3(0.14, 0.07, 0.14), Vector3(0.0, 0.035, 0.0), base_m)
+		_add_cyl(cup, 0.024, 0.044, 0.12, Vector3(0.0, 0.13, 0.0), cup_mat, 10)
+		_add_cyl(cup, 0.085, 0.042, 0.18, Vector3(0.0, 0.27, 0.0), cup_mat, 12)
+		_add_box(cup, Vector3(0.22, 0.025, 0.025), Vector3(0.0, 0.30, 0.0), cup_mat)
+
+
+func _apply_office_season_lighting(month_num: int) -> void:
+	if _office_key_light == null or _office_rim_light == null:
+		return
+	if month_num >= 3 and month_num <= 5:
+		# 春季櫻花暖陽 (Spring Warm)
+		_office_key_light.light_color = Color(1.0, 0.96, 0.92, 1.0)
+		_office_rim_light.light_color = Color(1.0, 0.88, 0.84, 1.0)
+	elif month_num >= 6 and month_num <= 8:
+		# 盛夏清爽日光 (Summer Bright)
+		_office_key_light.light_color = Color(0.98, 0.99, 1.0, 1.0)
+		_office_rim_light.light_color = Color(1.0, 0.94, 0.72, 1.0)
+	elif month_num >= 9 and month_num <= 11:
+		# 秋季黃昏金光 (Autumn Golden Sunset)
+		_office_key_light.light_color = Color(1.0, 0.90, 0.78, 1.0)
+		_office_rim_light.light_color = Color(1.0, 0.72, 0.44, 1.0)
+	else:
+		# 冬季清冽藍調 (Winter Crisp)
+		_office_key_light.light_color = Color(0.90, 0.95, 1.0, 1.0)
+		_office_rim_light.light_color = Color(0.76, 0.88, 1.0, 1.0)
 
 
 func _build_office_secretary_desk() -> void:
@@ -1226,6 +1342,113 @@ func _build_stadium_complex() -> void:
 	_stadium_root.add_child(_fireworks_west)
 	_stadium_root.add_child(_fireworks_east)
 
+	# Giant Illuminated Stadium Jumbotron Scoreboard mounted above North Stand
+	_build_stadium_jumbotron(_stadium_root)
+
+	# 3D Match Weather Rain Streaks & Slide-Tackle Turf Spray + Ball Shot Trail
+	_build_match_vfx_nodes(_stadium_root)
+
+
+func _build_stadium_jumbotron(parent: Node3D) -> void:
+	var jb: Node3D = Node3D.new()
+	jb.name = "StadiumJumbotron"
+	jb.position = Vector3(0.0, 12.6, -21.2)
+	parent.add_child(jb)
+	var frame_m: StandardMaterial3D = _make_std_mat(Color(0.10, 0.14, 0.22, 1.0), 0.35)
+	var led_bg: StandardMaterial3D = _make_std_mat(Color(0.04, 0.09, 0.18, 1.0), 0.15, true)
+	_add_box(jb, Vector3(13.8, 3.6, 0.65), Vector3.ZERO, frame_m)
+	_add_box(jb, Vector3(12.8, 2.8, 0.12), Vector3(0.0, 0.0, 0.34), led_bg)
+	_add_box(jb, Vector3(13.4, 0.14, 0.16), Vector3(0.0, 1.65, 0.35), _mat_gold_unshaded)
+	_add_box(jb, Vector3(13.4, 0.14, 0.16), Vector3(0.0, -1.65, 0.35), _mat_gold_unshaded)
+	# Twin steel truss supports
+	_add_cyl(jb, 0.28, 0.36, 12.6, Vector3(-5.2, -6.3, -0.2), _mat_steel, 8)
+	_add_cyl(jb, 0.28, 0.36, 12.6, Vector3(5.2, -6.3, -0.2), _mat_steel, 8)
+	_stadium_jumbotron_label = Label3D.new()
+	_stadium_jumbotron_label.name = "JumbotronText"
+	_stadium_jumbotron_label.position = Vector3(0.0, 0.0, 0.46)
+	_stadium_jumbotron_label.font_size = 56
+	_stadium_jumbotron_label.outline_size = 10
+	_stadium_jumbotron_label.pixel_size = 0.022
+	_stadium_jumbotron_label.modulate = Color(1.0, 0.92, 0.38, 1.0)
+	_stadium_jumbotron_label.outline_modulate = Color(0.02, 0.06, 0.14, 0.95)
+	if ResourceLoader.exists("res://assets/fonts/hk_arcade_bold.otf"):
+		var f_res: Resource = ResourceLoader.load("res://assets/fonts/hk_arcade_bold.otf")
+		if f_res is Font:
+			_stadium_jumbotron_label.font = f_res as Font
+	_stadium_jumbotron_label.text = "SAKATSUKU 2002 STADIUM"
+	jb.add_child(_stadium_jumbotron_label)
+
+
+func _build_match_vfx_nodes(parent: Node3D) -> void:
+	# 1. Falling 3D Rain Streaks (activated in rain weather matches)
+	_rain_particles = CPUParticles3D.new()
+	_rain_particles.name = "MatchRain3D"
+	_rain_particles.position = Vector3(0.0, 14.0, 0.0)
+	_rain_particles.emitting = false
+	_rain_particles.amount = 110
+	_rain_particles.lifetime = 0.85
+	_rain_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_rain_particles.emission_box_extents = Vector3(20.0, 0.5, 14.0)
+	_rain_particles.direction = Vector3(-0.18, -1.0, 0.06)
+	_rain_particles.spread = 4.0
+	_rain_particles.initial_velocity_min = 18.0
+	_rain_particles.initial_velocity_max = 24.0
+	_rain_particles.gravity = Vector3.ZERO
+	var r_mesh: BoxMesh = BoxMesh.new()
+	r_mesh.size = Vector3(0.03, 0.72, 0.03)
+	var r_mat: StandardMaterial3D = StandardMaterial3D.new()
+	r_mat.albedo_color = Color(0.76, 0.88, 1.0, 0.42)
+	r_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	r_mesh.material = r_mat
+	_rain_particles.mesh = r_mesh
+	parent.add_child(_rain_particles)
+
+	# 2. Slide-Tackle & Power-Shot Grass/Dirt Turf Spray
+	_turf_burst = CPUParticles3D.new()
+	_turf_burst.name = "TurfSpray3D"
+	_turf_burst.emitting = false
+	_turf_burst.one_shot = true
+	_turf_burst.explosiveness = 0.90
+	_turf_burst.amount = 16
+	_turf_burst.lifetime = 0.52
+	_turf_burst.direction = Vector3(0.0, 1.0, 0.0)
+	_turf_burst.spread = 68.0
+	_turf_burst.initial_velocity_min = 2.6
+	_turf_burst.initial_velocity_max = 5.4
+	_turf_burst.gravity = Vector3(0.0, -11.0, 0.0)
+	var t_mesh: BoxMesh = BoxMesh.new()
+	t_mesh.size = Vector3(0.11, 0.06, 0.14)
+	var t_mat: StandardMaterial3D = _make_std_mat(Color(0.24, 0.54, 0.18, 1.0), 0.9)
+	t_mesh.material = t_mat
+	_turf_burst.mesh = t_mesh
+	parent.add_child(_turf_burst)
+
+	# 3. Ball High-Speed Air / Fire Shot Trail (6 translucent glowing trail orbs)
+	_ball_trail_nodes.clear()
+	_ball_trail_pos.clear()
+	var tr_sphere: SphereMesh = SphereMesh.new()
+	tr_sphere.radius = 0.19
+	tr_sphere.height = 0.38
+	tr_sphere.radial_segments = 8
+	tr_sphere.rings = 4
+	for i: int in range(6):
+		var tm: StandardMaterial3D = StandardMaterial3D.new()
+		var alpha_v: float = clampf(0.54 - float(i) * 0.08, 0.08, 0.60)
+		tm.albedo_color = Color(1.0, 0.86, 0.28, alpha_v)
+		tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var t_mi: MeshInstance3D = MeshInstance3D.new()
+		t_mi.name = "BallTrail_%d" % i
+		t_mi.mesh = tr_sphere
+		t_mi.material_override = tm
+		var sc: float = maxf(0.28, 0.92 - float(i) * 0.12)
+		t_mi.scale = Vector3(sc, sc, sc)
+		t_mi.visible = false
+		parent.add_child(t_mi)
+		_ball_trail_nodes.append(t_mi)
+		_ball_trail_pos.append(Vector3(0.0, 0.25, 0.0))
+
 
 func _build_supporter_banners(parent: Node3D) -> void:
 	# Clean concrete lower retaining parapet + silver safety handrail separating pitch from stands!
@@ -1241,8 +1464,21 @@ func _build_supporter_banners(parent: Node3D) -> void:
 
 
 func _build_floodlight_towers(parent: Node3D) -> void:
+	_floodlight_beams.clear()
 	var frame_mat: StandardMaterial3D = _make_std_mat(Color(0.16, 0.22, 0.32, 1.0), 0.50)
 	var lamp_mat: StandardMaterial3D = _make_std_mat(Color(1.0, 0.97, 0.84, 1.0), 0.1, true)
+	var beam_mat: StandardMaterial3D = StandardMaterial3D.new()
+	beam_mat.albedo_color = Color(1.0, 0.96, 0.78, 0.09)
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var beam_mesh: CylinderMesh = CylinderMesh.new()
+	beam_mesh.top_radius = 1.6
+	beam_mesh.bottom_radius = 6.2
+	beam_mesh.height = 24.0
+	beam_mesh.radial_segments = 12
+
 	var corners: Array[Vector3] = [
 		Vector3(-24.2, 0.0, -18.2),
 		Vector3(24.2, 0.0, -18.2),
@@ -1264,6 +1500,15 @@ func _build_floodlight_towers(parent: Node3D) -> void:
 		for r in range(2):
 			for c in range(4):
 				_add_box(head, Vector3(0.72, 0.62, 0.14), Vector3(-1.26 + float(c) * 0.84, -0.44 + float(r) * 0.88, 0.20), lamp_mat)
+		# Volumetric night/dusk floodlight cone
+		var b_mi: MeshInstance3D = MeshInstance3D.new()
+		b_mi.mesh = beam_mesh
+		b_mi.material_override = beam_mat
+		b_mi.position = Vector3(0.0, 0.0, 12.2)
+		b_mi.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		b_mi.visible = false
+		head.add_child(b_mi)
+		_floodlight_beams.append(b_mi)
 
 
 func _make_fireworks_emitter(e_name: String, pos: Vector3) -> CPUParticles3D:
@@ -1295,7 +1540,7 @@ func _build_goal(parent: Node3D, g_pos: Vector3, outward_sign: float, half_w: fl
 	parent.add_child(g_root)
 
 	var net_mat: StandardMaterial3D = StandardMaterial3D.new()
-	net_mat.albedo_color = Color(0.95, 0.98, 1.0, 0.34)
+	net_mat.albedo_color = Color(0.95, 0.98, 1.0, 0.36)
 	net_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	net_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	net_mat.roughness = 0.85
@@ -1313,30 +1558,50 @@ func _build_goal(parent: Node3D, g_pos: Vector3, outward_sign: float, half_w: fl
 	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, goal_h * 0.92, 0.0), _mat_white)
 	_add_box(g_root, Vector3(0.08, 0.08, half_w * 2.0), Vector3(back_x, 0.04, 0.0), _mat_white)
 
-	_add_box(g_root, Vector3(0.03, goal_h * 0.92, half_w * 2.0), Vector3(back_x, goal_h * 0.46, 0.0), net_mat)
+	# Back net mesh saved for damped spring ripple animation on goal impact!
+	var back_net_mi: MeshInstance3D = MeshInstance3D.new()
+	var bnm: BoxMesh = BoxMesh.new()
+	bnm.size = Vector3(0.04, goal_h * 0.92, half_w * 2.0)
+	back_net_mi.mesh = bnm
+	back_net_mi.material_override = net_mat
+	back_net_mi.position = Vector3(back_x, goal_h * 0.46, 0.0)
+	g_root.add_child(back_net_mi)
+	if outward_sign < 0.0:
+		_net_left_back = back_net_mi
+	else:
+		_net_right_back = back_net_mi
+
 	_add_box(g_root, Vector3(depth, 0.03, half_w * 2.0), Vector3(back_x * 0.5, goal_h * 0.95, 0.0), net_mat)
 	_add_box(g_root, Vector3(depth, goal_h * 0.92, 0.03), Vector3(back_x * 0.5, goal_h * 0.46, -half_w), net_mat)
 	_add_box(g_root, Vector3(depth, goal_h * 0.92, 0.03), Vector3(back_x * 0.5, goal_h * 0.46, half_w), net_mat)
 
 
 func _build_stadium_ad_boards(parent: Node3D) -> void:
-	# Authentic J-League 2002 sponsor advertising boards (SEGA / J.LEAGUE / SAKATSUKU / DREAMCAST)
+	# Authentic J-League 2002 animated LED sponsor advertising boards (SEGA / J.LEAGUE / SAKATSUKU / DREAMCAST)
 	var back_mat: StandardMaterial3D = _make_std_mat(Color(0.16, 0.20, 0.26, 1.0), 0.72)
 	var mat_n: StandardMaterial3D = StandardMaterial3D.new()
-	mat_n.roughness = 0.50
+	mat_n.roughness = 0.42
 	if _tex_ad_boards != null:
 		mat_n.albedo_texture = _tex_ad_boards
 		mat_n.uv1_scale = Vector3(3.0, 1.0, 1.0)
+		mat_n.emission_enabled = true
+		mat_n.emission_texture = _tex_ad_boards
+		mat_n.emission_energy_multiplier = 0.22
 	else:
 		mat_n.albedo_color = Color(0.08, 0.34, 0.76, 1.0)
+	_ad_board_mat_n = mat_n
 
 	var mat_e: StandardMaterial3D = StandardMaterial3D.new()
-	mat_e.roughness = 0.50
+	mat_e.roughness = 0.42
 	if _tex_ad_boards != null:
 		mat_e.albedo_texture = _tex_ad_boards
 		mat_e.uv1_scale = Vector3(2.0, 1.0, 1.0)
+		mat_e.emission_enabled = true
+		mat_e.emission_texture = _tex_ad_boards
+		mat_e.emission_energy_multiplier = 0.22
 	else:
 		mat_e.albedo_color = Color(0.08, 0.34, 0.76, 1.0)
+	_ad_board_mat_e = mat_e
 
 	# North touchline sponsor wall (36.4m wide, 0.92m tall, cleanly facing South +Z)
 	_add_box(parent, Vector3(36.4, 0.92, 0.16), Vector3(0.0, 0.46, -11.98), back_mat)
@@ -2255,6 +2520,7 @@ func sync_club_visuals(state: GameState) -> void:
 	_away_kit_color = away_c
 	_mat_away_flag.albedo_color = _away_kit_color
 
+	var club_pat: String = String(state.player_flag_style) if not String(state.player_flag_style).is_empty() else "stripes"
 	for i in range(_train_actors.size()):
 		var act: Player3DActor = _train_actors[i]
 		var is_gk: bool = (i == 0)
@@ -2262,11 +2528,16 @@ func sync_club_visuals(state: GameState) -> void:
 		if i < state.squad.size():
 			p_name = String((state.squad[i] as Dictionary).get("name", p_name))
 		var j_col: Color = Color(0.95, 0.78, 0.12, 1.0) if is_gk else _club_kit_color
-		act.configure(j_col, Color(0.96, 0.97, 0.99, 1.0), is_gk, p_name, false)
+		act.configure(j_col, Color(0.96, 0.97, 0.99, 1.0), is_gk, p_name, false, club_pat == "stripes", i + 1, i == 1, club_pat)
 
 	var fac_var: Variant = state.get("facilities")
 	if fac_var is Dictionary:
 		_apply_facility_tiers(fac_var as Dictionary)
+
+	_sync_office_trophies(state.trophies.size())
+	_apply_office_season_lighting(state.month)
+	if _stadium_jumbotron_label != null and not _running:
+		_stadium_jumbotron_label.text = "%s  STADIUM" % _club_name
 
 	_rebuild_formation_display(state)
 
@@ -2541,6 +2812,19 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 	var home_shorts: Color = Color(0.96, 0.97, 0.99, 1.0)
 	var away_shorts: Color = Color(0.12, 0.16, 0.26, 1.0)
 
+	# Pick club captain (highest OVR outfield starter) for golden Captain Armband!
+	var cap_slot: int = 1
+	var cap_ovr: int = -1
+	for ci: int in range(1, 11):
+		var ov_c: int = GameState.calc_overall(_live_starters[ci] as Dictionary)
+		if ov_c > cap_ovr:
+			cap_ovr = ov_c
+			cap_slot = ci
+
+	var home_pat: String = String(state.player_flag_style) if not String(state.player_flag_style).is_empty() else "stripes"
+	var away_pats: Array[String] = ["stripes", "hoops", "sash", "halves", "solid"]
+	var away_pat: String = away_pats[absi(_opp_name.hash()) % away_pats.size()]
+
 	for i in range(11):
 		var a_home: Dictionary = _agents[i] as Dictionary
 		var h_slot: Dictionary = home_slots[i] as Dictionary
@@ -2554,7 +2838,8 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 		a_home["sent_off"] = false
 		var h_actor: Player3DActor = a_home["actor"] as Player3DActor
 		h_actor.visible = true
-		h_actor.configure(home_gk_col if i == 0 else home_col, home_shorts, i == 0, String(hp.get("name", "")), false, false)
+		var h_num: int = int(hp.get("num", i + 1))
+		h_actor.configure(home_gk_col if i == 0 else home_col, home_shorts, i == 0, String(hp.get("name", "")), false, home_pat == "stripes", h_num, i == cap_slot, home_pat)
 		h_actor.hide_stat_bar()
 
 		var a_away: Dictionary = _agents[11 + i] as Dictionary
@@ -2568,8 +2853,29 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 		a_away["sent_off"] = false
 		var o_actor: Player3DActor = a_away["actor"] as Player3DActor
 		o_actor.visible = true
-		o_actor.configure(away_gk_col if i == 0 else away_col, away_shorts, i == 0, String(op.get("name", "")), false, true)
+		o_actor.configure(away_gk_col if i == 0 else away_col, away_shorts, i == 0, String(op.get("name", "")), false, away_pat == "stripes", i + 1, i == 5, away_pat)
 		o_actor.hide_stat_bar()
+
+	# Roll dynamic match weather & stadium time-of-day lighting (Cup Finals favor dramatic Night Floodlights!)
+	var w_roll: float = _rng.randf()
+	if bool(fix.get("is_cup", false)):
+		_match_weather = "night" if w_roll < 0.72 else "rain"
+	elif w_roll < 0.42:
+		_match_weather = "sunny"
+	elif w_roll < 0.64:
+		_match_weather = "dusk"
+	elif w_roll < 0.84:
+		_match_weather = "night"
+	else:
+		_match_weather = "rain"
+	_apply_match_weather(_match_weather)
+	_net_ripple_left = 0.0
+	_net_ripple_right = 0.0
+	for bi: int in range(_ball_trail_nodes.size()):
+		_ball_trail_nodes[bi].visible = false
+		_ball_trail_pos[bi] = Vector3(0.0, 0.25, 0.0)
+	if _stadium_jumbotron_label != null:
+		_stadium_jumbotron_label.text = "%s  0 - 0  %s" % [_club_name, _opp_name]
 
 	_reset_kickoff(0)
 	_build_highlight_schedule()
@@ -2601,15 +2907,108 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 
 	clock_changed.emit(0, "上半場")
 	score_changed.emit(0, 0, [], [])
+	var w_info: Dictionary = get_match_weather()
 	var mode_hint: String = "全場直擊・實時比賽進行中" if _match_view_mode == "full" else "精彩精華・中場推進中…"
 	highlight_state_changed.emit(false, "", mode_hint)
 	sfx_requested.emit("whistle")
-	commentary_posted.emit("實況", "球證鳴笛！%s 迎戰 %s 正式開波！（%s）" % [
-		_club_name, _opp_name, "全場直擊" if _match_view_mode == "full" else "精彩精華"
+	commentary_posted.emit("實況", "球證鳴笛！%s 迎戰 %s 正式開波！（%s｜%s）" % [
+		_club_name, _opp_name, String(w_info["label"]), "全場直擊" if _match_view_mode == "full" else "精彩精華"
 	])
 
 	if _match_view_mode == "instant":
 		skip_to_fulltime()
+
+
+func get_match_weather() -> Dictionary:
+	match _match_weather:
+		"night":
+			return {"id": "night", "label": "夜戰射燈", "accent": Color(0.45, 0.80, 1.0, 1.0)}
+		"dusk":
+			return {"id": "dusk", "label": "黃昏夕陽", "accent": Color(1.0, 0.72, 0.34, 1.0)}
+		"rain":
+			return {"id": "rain", "label": "暴雨濕地", "accent": Color(0.42, 0.90, 0.98, 1.0)}
+		_:
+			return {"id": "sunny", "label": "晴朗日間", "accent": Color(1.0, 0.88, 0.32, 1.0)}
+
+
+func _apply_match_weather(w_id: String) -> void:
+	var beams_on: bool = (w_id == "night" or w_id == "dusk" or w_id == "rain")
+	for bm: MeshInstance3D in _floodlight_beams:
+		if is_instance_valid(bm):
+			bm.visible = beams_on
+	if _rain_particles != null:
+		_rain_particles.emitting = (w_id == "rain")
+	if _mat_pitch_tex != null:
+		_mat_pitch_tex.roughness = 0.24 if w_id == "rain" else 0.78
+	if _sun_light == null or _sky_mat == null or _world_env == null:
+		return
+	match w_id:
+		"night":
+			_sky_mat.sky_top_color = Color(0.02, 0.05, 0.14, 1.0)
+			_sky_mat.sky_horizon_color = Color(0.08, 0.14, 0.28, 1.0)
+			_sky_mat.ground_horizon_color = Color(0.06, 0.10, 0.20, 1.0)
+			_sun_light.light_color = Color(0.84, 0.92, 1.0, 1.0)
+			_sun_light.light_energy = 1.18
+			_sun_light.rotation_degrees = Vector3(-56.0, 22.0, 0.0)
+			_world_env.ambient_light_color = Color(0.46, 0.56, 0.78, 1.0)
+			_world_env.ambient_light_energy = 0.68
+		"dusk":
+			_sky_mat.sky_top_color = Color(0.18, 0.22, 0.48, 1.0)
+			_sky_mat.sky_horizon_color = Color(0.96, 0.56, 0.32, 1.0)
+			_sky_mat.ground_horizon_color = Color(0.76, 0.44, 0.28, 1.0)
+			_sun_light.light_color = Color(1.0, 0.76, 0.52, 1.0)
+			_sun_light.light_energy = 1.30
+			_sun_light.rotation_degrees = Vector3(-22.0, 58.0, 0.0)
+			_world_env.ambient_light_color = Color(0.92, 0.76, 0.68, 1.0)
+			_world_env.ambient_light_energy = 0.60
+		"rain":
+			_sky_mat.sky_top_color = Color(0.14, 0.20, 0.28, 1.0)
+			_sky_mat.sky_horizon_color = Color(0.38, 0.46, 0.56, 1.0)
+			_sky_mat.ground_horizon_color = Color(0.24, 0.32, 0.36, 1.0)
+			_sun_light.light_color = Color(0.80, 0.88, 0.96, 1.0)
+			_sun_light.light_energy = 1.08
+			_sun_light.rotation_degrees = Vector3(-48.0, 18.0, 0.0)
+			_world_env.ambient_light_color = Color(0.64, 0.72, 0.82, 1.0)
+			_world_env.ambient_light_energy = 0.66
+		_:
+			_sky_mat.sky_top_color = Color(0.07, 0.36, 0.84, 1.0)
+			_sky_mat.sky_horizon_color = Color(0.76, 0.86, 0.96, 1.0)
+			_sky_mat.ground_horizon_color = Color(0.56, 0.76, 0.86, 1.0)
+			_sun_light.light_color = Color(1.0, 0.94, 0.84, 1.0)
+			_sun_light.light_energy = 1.32
+			_sun_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+			_world_env.ambient_light_color = Color(0.86, 0.90, 0.98, 1.0)
+			_world_env.ambient_light_energy = 0.60
+
+
+func get_radar_snapshot() -> Dictionary:
+	var pts: Array = []
+	var c_idx: int = _ball_owner_idx if (_ball_owner_idx >= 0 and _ball_owner_idx < _agents.size()) else _ball_last_toucher_idx
+	for i: int in range(_agents.size()):
+		var ag: Dictionary = _agents[i] as Dictionary
+		if bool(ag.get("sent_off", false)):
+			continue
+		var p: Vector3 = ag["pos"] as Vector3
+		pts.append({
+			"nx": clampf(p.x / (PITCH_W * 0.5), -1.0, 1.0),
+			"nz": clampf(p.z / (PITCH_D * 0.5), -1.0, 1.0),
+			"team": int(ag.get("team", 0)),
+			"carrier": (i == c_idx),
+		})
+	return {
+		"players": pts,
+		"bx": clampf(_ball_pos.x / (PITCH_W * 0.5), -1.0, 1.0),
+		"bz": clampf(_ball_pos.z / (PITCH_D * 0.5), -1.0, 1.0),
+		"home_col": _club_kit_color,
+		"away_col": _away_kit_color,
+	}
+
+
+func _spawn_turf_burst(pos: Vector3) -> void:
+	if _turf_burst != null and _turf_burst.is_inside_tree():
+		_turf_burst.position = Vector3(pos.x, 0.08, pos.z)
+		_turf_burst.restart()
+		_turf_burst.emitting = true
 
 
 func set_match_view_mode(mode: String) -> void:
@@ -2763,13 +3162,66 @@ func stop_match() -> void:
 	_finished = false
 	_hikari_timer = 0.0
 	_goal_zoom_timer = 0.0
+	_net_ripple_left = 0.0
+	_net_ripple_right = 0.0
 	if _ball_sparks != null:
 		_ball_sparks.emitting = false
 	if _fireworks_west != null:
 		_fireworks_west.emitting = false
 	if _fireworks_east != null:
 		_fireworks_east.emitting = false
+	for tn: MeshInstance3D in _ball_trail_nodes:
+		tn.visible = false
+	_apply_match_weather("sunny")
 	_update_stage_visibility()
+
+
+func _update_vfx_and_atmosphere(dt: float) -> void:
+	# 1. Animated scrolling LED touchline sponsor boards
+	if _ad_board_mat_n != null:
+		_ad_board_mat_n.uv1_offset.x = fmod(_world_time * 0.055, 1.0)
+	if _ad_board_mat_e != null:
+		_ad_board_mat_e.uv1_offset.x = fmod(_world_time * 0.045, 1.0)
+
+	# 2. Damped physical Goal Net Ripple upon scoring!
+	if _net_ripple_left > 0.0 and _net_left_back != null:
+		_net_ripple_left = maxf(0.0, _net_ripple_left - dt * 0.85)
+		var wave_l: float = sin(_net_ripple_left * 22.0) * _net_ripple_left
+		_net_left_back.position.x = -GOAL_DEPTH - absf(wave_l) * 0.65
+		_net_left_back.scale = Vector3(1.0 + absf(wave_l) * 8.0, 1.0 + wave_l * 0.08, 1.0 + absf(wave_l) * 0.06)
+	elif _net_left_back != null:
+		_net_left_back.position.x = -GOAL_DEPTH
+		_net_left_back.scale = Vector3.ONE
+
+	if _net_ripple_right > 0.0 and _net_right_back != null:
+		_net_ripple_right = maxf(0.0, _net_ripple_right - dt * 0.85)
+		var wave_r: float = sin(_net_ripple_right * 22.0) * _net_ripple_right
+		_net_right_back.position.x = GOAL_DEPTH + absf(wave_r) * 0.65
+		_net_right_back.scale = Vector3(1.0 + absf(wave_r) * 8.0, 1.0 + wave_r * 0.08, 1.0 + absf(wave_r) * 0.06)
+	elif _net_right_back != null:
+		_net_right_back.position.x = GOAL_DEPTH
+		_net_right_back.scale = Vector3.ONE
+
+	# 3. High-speed Ball Air/Fire Shot Trail during shots, volleys, and special skills!
+	if _running and not _ball_trail_nodes.is_empty():
+		var spd: float = _ball_vel.length()
+		var show_trail: bool = (_ball_is_shot or _ball_shot_hikari or spd > 13.5) and _ball_owner_idx == -1
+		if show_trail:
+			for i: int in range(_ball_trail_pos.size() - 1, 0, -1):
+				_ball_trail_pos[i] = _ball_trail_pos[i].lerp(_ball_trail_pos[i - 1], clampf(dt * 30.0, 0.0, 1.0))
+			_ball_trail_pos[0] = _ball_pos
+			var t_col: Color = Color(1.0, 0.42, 0.14, 1.0) if _ball_shot_hikari else Color(0.55, 0.90, 1.0, 1.0)
+			for i: int in range(_ball_trail_nodes.size()):
+				var tn: MeshInstance3D = _ball_trail_nodes[i]
+				tn.visible = true
+				tn.position = _ball_trail_pos[i]
+				var tm: StandardMaterial3D = tn.material_override as StandardMaterial3D
+				if tm != null:
+					tm.albedo_color = Color(t_col.r, t_col.g, t_col.b, clampf(0.55 - float(i) * 0.085, 0.06, 0.60))
+		else:
+			for i: int in range(_ball_trail_nodes.size()):
+				_ball_trail_nodes[i].visible = false
+				_ball_trail_pos[i] = _ball_pos
 
 
 # ==============================================================================
@@ -2780,6 +3232,7 @@ func _process(delta: float) -> void:
 		return
 	var dt: float = minf(delta, 0.05)
 	_world_time += dt
+	_update_vfx_and_atmosphere(dt)
 
 	# Live Articulated 3D Secretary: Walk in from left doorway -> Bow -> Sit down at her desk -> Seated Office Routine!
 	if _office_secretary != null and _camera_mode == "office":
@@ -3990,6 +4443,7 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_vel = Vector3(-dir * 12.5, 3.8, float(_hl_cur["flank"]) * 4.5)
 					_kick_spark_timer = 0.42
 					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_slide_tackle()
+					_spawn_turf_burst((_agents[defender_idx] as Dictionary)["pos"] as Vector3)
 					sfx_requested.emit("kick")
 					sfx_requested.emit("crowd_roar")
 					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
@@ -4075,6 +4529,7 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_vel = Vector3.ZERO
 					_emit_carrier_if_changed(true)
 					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_slide_tackle()
+					_spawn_turf_burst((_agents[defender_idx] as Dictionary)["pos"] as Vector3)
 					sfx_requested.emit("kick")
 					sfx_requested.emit("crowd_roar")
 					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
@@ -4119,6 +4574,7 @@ func _step_active_highlight(dt: float) -> void:
 					_ball_vel = Vector3(-dir * 16.5, 6.2, float(_hl_cur["flank"]) * 5.0)
 					_kick_spark_timer = 0.45
 					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_slide_tackle()
+					_spawn_turf_burst((_agents[defender_idx] as Dictionary)["pos"] as Vector3)
 					sfx_requested.emit("kick")
 					sfx_requested.emit("crowd_roar")
 					var def_sk: Dictionary = _find_matching_awakened_skill(def_p, pat_id, true)
@@ -4631,12 +5087,18 @@ func _record_goal_for_team(scoring_team: int, fast_skip: bool) -> void:
 		_opp_scorers_display.append("%s %d'" % [scorer_name, min_int])
 
 	score_changed.emit(_my_goals, _opp_goals, _my_scorers_display.duplicate(), _opp_scorers_display.duplicate())
+	if _stadium_jumbotron_label != null:
+		_stadium_jumbotron_label.text = "%s  %d - %d  %s" % [_club_name, _my_goals, _opp_goals, _opp_name]
 
 	if not fast_skip:
 		sfx_requested.emit("goal")
 		sfx_requested.emit("crowd_roar")
 		_goal_zoom_timer = 1.65
 		_goal_focus_pos = celeb_pos
+		if scoring_team == 0:
+			_net_ripple_right = 1.0
+		else:
+			_net_ripple_left = 1.0
 		if _fireworks_east != null and _fireworks_west != null and _fireworks_east.is_inside_tree():
 			if scoring_team == 0:
 				_fireworks_east.restart()
