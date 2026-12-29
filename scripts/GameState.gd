@@ -318,21 +318,132 @@ const LEGEND_POOL: Array = [
 	{"name": "柏金", "pos": "FW", "nat": "荷蘭", "age": 25, "growth": "晚成", "personality": "冷靜", "style": "冰王子前鋒", "stats": [85, 44, 76, 92, 80, 88], "cap": [96, 56, 86, 99, 88, 96], "salary": 7200, "transfer_fee": 17800, "tier": 3},
 ]
 
+# 6 大成立據點地區 (不同經濟等級、資金、球迷規模、建費、贊助與青訓發展方向！)
+const REGIONS_DEF: Array = [
+	{
+		"id": "kowloon",
+		"name": "九龍・旺角",
+		"style_tag": "香港商業不夜城",
+		"econ_rank": "S",
+		"start_funds": 40000,
+		"start_fans": 6000,
+		"sponsor_mult": 1.20,
+		"ticket_mult": 1.25,
+		"fan_mult": 1.20,
+		"build_mult": 1.10,
+		"growth_bonus": 0.03,
+		"desc": "商業經濟S級！門票+25%、贊助+20%，適合商業速攻稱霸！",
+	},
+	{
+		"id": "tokyo",
+		"name": "東京・澀谷",
+		"style_tag": "大都市財團商業型",
+		"econ_rank": "S",
+		"start_funds": 43000,
+		"start_fans": 6200,
+		"sponsor_mult": 1.32,
+		"ticket_mult": 1.18,
+		"fan_mult": 1.05,
+		"build_mult": 1.15,
+		"growth_bonus": 0.00,
+		"desc": "首都頂級財團雲集！開局資金最高＋贊助+32%，但土地建費+15%。",
+	},
+	{
+		"id": "yokohama",
+		"name": "橫濱・港灣",
+		"style_tag": "海港全面均衡型",
+		"econ_rank": "A",
+		"start_funds": 38000,
+		"start_fans": 5400,
+		"sponsor_mult": 1.15,
+		"ticket_mult": 1.15,
+		"fan_mult": 1.15,
+		"build_mult": 1.00,
+		"growth_bonus": 0.04,
+		"desc": "國際海港大城！贊助、門票、球迷與育成全面均衡無短板。",
+	},
+	{
+		"id": "osaka",
+		"name": "大阪・難波",
+		"style_tag": "狂熱球迷主場型",
+		"econ_rank": "A",
+		"start_funds": 36000,
+		"start_fans": 6800,
+		"sponsor_mult": 1.05,
+		"ticket_mult": 1.10,
+		"fan_mult": 1.45,
+		"build_mult": 1.00,
+		"growth_bonus": 0.02,
+		"desc": "關西狂熱主場！起步球迷最多＋球迷增長+45%，爆滿看台收入勁！",
+	},
+	{
+		"id": "shizuoka",
+		"name": "靜岡・清水",
+		"style_tag": "足球王國青訓型",
+		"econ_rank": "B",
+		"start_funds": 33000,
+		"start_fans": 5000,
+		"sponsor_mult": 0.95,
+		"ticket_mult": 1.00,
+		"fan_mult": 1.10,
+		"build_mult": 0.90,
+		"growth_bonus": 0.14,
+		"desc": "日本足球王國！球員訓練與實戰成長率+14%＋建費-10%，育成聖地！",
+	},
+	{
+		"id": "sapporo",
+		"name": "札幌・北國",
+		"style_tag": "地方工業逆襲型",
+		"econ_rank": "C",
+		"start_funds": 30000,
+		"start_fans": 4200,
+		"sponsor_mult": 0.90,
+		"ticket_mult": 0.95,
+		"fan_mult": 1.15,
+		"build_mult": 0.75,
+		"growth_bonus": 0.08,
+		"desc": "北國草根挑戰！球場施設建費大減25%＋耐力育成+8%，低成本起大巨蛋！",
+	},
+]
+
+# 8 大六角深度訓練方針 (對應六角軸: 0進攻 1防守 2體能 3技術 4速度 5戰術)
+const TRAINING_MENUS_DEF: Array = [
+	{"id": "balanced", "tag": "BALANCED", "name": "均衡綜合", "weights": [20, 20, 16, 18, 12, 14], "boost_axes": [0, 1, 3], "fatigue": 5, "chem": 1, "boost_txt": "全六角平均提升", "col": "#1a56b8"},
+	{"id": "attack", "tag": "SHOOT", "name": "射門突破", "weights": [48, 4, 8, 22, 14, 4], "boost_axes": [0, 3, 4], "fatigue": 6, "chem": 0, "boost_txt": "進攻+++ 技術+ 速度+", "col": "#b42824"},
+	{"id": "defense", "tag": "DEFENSE", "name": "鐵壁聯防", "weights": [4, 48, 14, 6, 4, 24], "boost_axes": [1, 5, 2], "fatigue": 6, "chem": 1, "boost_txt": "防守+++ 戰術++ 體能+", "col": "#186c8c"},
+	{"id": "physical", "tag": "STAMINA", "name": "魔鬼體能", "weights": [6, 12, 48, 4, 26, 4], "boost_axes": [2, 4, 1], "fatigue": 9, "chem": 0, "boost_txt": "體能+++ 速度++ 防守+", "col": "#a85c10"},
+	{"id": "technical", "tag": "SKILL", "name": "森巴控球", "weights": [16, 4, 6, 50, 10, 14], "boost_axes": [3, 0, 5], "fatigue": 5, "chem": 1, "boost_txt": "技術+++ 進攻+ 戰術+", "col": "#6c2aa8"},
+	{"id": "speed", "tag": "SPRINT", "name": "極速反擊", "weights": [22, 4, 20, 8, 44, 2], "boost_axes": [4, 0, 2], "fatigue": 8, "chem": 0, "boost_txt": "速度+++ 進攻++ 體能+", "col": "#c84014"},
+	{"id": "tactics", "tag": "TACTICS", "name": "戰術連攜", "weights": [8, 16, 4, 20, 4, 48], "boost_axes": [5, 3, 1], "fatigue": 4, "chem": 3, "boost_txt": "戰術+++ 連攜大升！", "col": "#0e7468"},
+	{"id": "rest", "tag": "RECOVERY", "name": "完全休養", "weights": [0, 0, 0, 0, 0, 0], "boost_axes": [], "fatigue": -18, "chem": 0, "boost_txt": "消除疲勞・狀態▲▲", "col": "#1c7a3e"},
+]
+
+const TRAINING_INTENSITIES_DEF: Dictionary = {
+	"light": {"name": "輕量調整", "growth_mult": 0.72, "fatigue_delta": -3, "cond_delta": 3, "desc": "低疲勞保狀態，適合密集賽程"},
+	"normal": {"name": "標準強度", "growth_mult": 1.00, "fatigue_delta": 0, "cond_delta": 0, "desc": "成長與體力平衡嘅標準課表"},
+	"hard": {"name": "魔鬼地獄", "growth_mult": 1.55, "fatigue_delta": 6, "cond_delta": -2, "desc": "成長大幅+55%並有機會+2突破，但疲勞高！"},
+}
+
 # 球會核心狀態欄位
 var club_name: String = "九龍FC"
-var hometown: String = "九龍城"
+var hometown: String = "九龍・旺角"
+var region_id: String = "kowloon"
+var player_flag_style: String = "stripes"
 var kit_color: Color = Color("#0055cc")
 var division: String = "J2"
 var year: int = 1
 var month: int = 1
 var half: int = 0
-var funds: int = 35000
-var fans: int = 4500
+var funds: int = 40000
+var fans: int = 6000
 var ticket_price: int = 2200
 var formation: String = "4-4-2"
 var mentality: String = "balanced"
 var press: String = "medium"
 var training_menu: String = "balanced"
+var training_intensity: String = "normal"
+var training_focus_player_id: int = -1
+var training_focus_axis: int = 0
 var camp_done_month: int = 0
 var scout_level: int = 1
 var sponsor: Dictionary = {}
@@ -357,18 +468,42 @@ var _next_player_id: int = 100
 var _next_fixture_id: int = 1
 
 
+func get_region_def(p_rid: String = "") -> Dictionary:
+	var target: String = p_rid if p_rid != "" else region_id
+	for r: Variant in REGIONS_DEF:
+		var rd: Dictionary = r as Dictionary
+		if String(rd["id"]) == target:
+			return rd
+	return REGIONS_DEF[0] as Dictionary
+
+
+func get_training_menu_def(p_menu: String = "") -> Dictionary:
+	var target: String = p_menu if p_menu != "" else training_menu
+	for m: Variant in TRAINING_MENUS_DEF:
+		var md: Dictionary = m as Dictionary
+		if String(md["id"]) == target:
+			return md
+	return TRAINING_MENUS_DEF[0] as Dictionary
+
+
 func init_new_game(
 	p_club_name: String,
 	p_hometown: String,
 	p_kit_hex: String,
 	p_edit_name: String,
 	p_edit_pos: String,
-	p_edit_growth: String
+	p_edit_growth: String,
+	p_region_id: String = "kowloon",
+	p_flag_style: String = "stripes"
 ) -> void:
+	region_id = p_region_id if p_region_id != "" else "kowloon"
+	var reg: Dictionary = get_region_def(region_id)
+	player_flag_style = p_flag_style if p_flag_style != "" else "stripes"
+
 	var clean_name: String = p_club_name.strip_edges()
 	club_name = clean_name if clean_name != "" else "九龍FC"
 	var clean_town: String = p_hometown.strip_edges()
-	hometown = clean_town if clean_town != "" else "九龍城"
+	hometown = clean_town if clean_town != "" else String(reg["name"])
 	if Color.html_is_valid(p_kit_hex):
 		kit_color = Color.html(p_kit_hex)
 	else:
@@ -378,13 +513,16 @@ func init_new_game(
 	year = 1
 	month = 1
 	half = 0
-	funds = 35000
-	fans = 4500
+	funds = int(reg["start_funds"])
+	fans = int(reg["start_fans"])
 	ticket_price = 2200
 	formation = "4-4-2"
 	mentality = "balanced"
 	press = "medium"
 	training_menu = "balanced"
+	training_intensity = "normal"
+	training_focus_player_id = -1
+	training_focus_axis = 0
 	camp_done_month = 0
 	scout_level = 1
 	sponsor = (SPONSORS_DEF[0] as Dictionary).duplicate(true)
@@ -416,6 +554,8 @@ func init_new_game(
 		var edit_player: Dictionary = _make_edit_player(clean_edit, valid_pos, valid_growth)
 		edit_id = int(edit_player["id"])
 		squad.append(edit_player)
+		training_focus_player_id = edit_id
+		training_focus_axis = 0 if valid_pos == "FW" else (1 if (valid_pos == "DF" or valid_pos == "GK") else 3)
 
 	_init_all_chemistry()
 	auto_pick_best_xi()
@@ -431,8 +571,10 @@ func init_new_game(
 
 	_build_season_schedule()
 	refresh_scout_list(false)
-	_record_ledger("球會創立資本金", 35000)
-	secretary_msg = "歡迎出任 %s 球會代表！1 月是冬訓集訓營的黃金時機，請先檢視陣容並準備進軍 J2 聯賽！" % club_name
+	_record_ledger("球會創立資本金 (%s・經濟%s)" % [String(reg["name"]), String(reg["econ_rank"])], funds)
+	secretary_msg = "歡迎喺【%s (%s)】成立 %s！1 月係冬訓黃金期，快啲到練習場安排六角特訓同個別強化！" % [
+		String(reg["name"]), String(reg["style_tag"]), club_name
+	]
 
 
 func _build_starter_squad() -> void:
@@ -681,6 +823,121 @@ func get_team_power() -> int:
 	var chem_bonus: float = (get_avg_starter_chem() - 50.0) * 0.14
 	var facility_bonus: float = float(int(facilities.get("clubhouse", 0))) * 0.6
 	return clampi(int(round(avg_pwr + chem_bonus + facility_bonus)), 1, 99)
+
+
+func get_team_hex_stats() -> Array[int]:
+	# 計算先發 11 人嘅球會總實力六角形：[0進攻, 1防守, 2體能, 3技術, 4速度, 5戰術]
+	var count: int = mini(11, squad.size())
+	if count == 0:
+		return [45, 45, 45, 45, 45, 45]
+	var sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var w_sums: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	for i: int in range(count):
+		var p: Dictionary = squad[i]
+		var st: Array = p.get("stats", [50, 50, 50, 50, 50, 50]) as Array
+		var pos: String = String(p.get("pos", "MF"))
+		var cond_k: float = 0.92 + float(int(p.get("cond", 70))) * 0.0016 - float(int(p.get("fatigue", 10))) * 0.0012
+		# 按位置加權計算隊伍六角形 (前鋒重進攻、後衛門將重防守、中場重技術戰術)
+		var pw: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+		if pos == "FW":
+			pw = [2.2, 0.3, 1.0, 1.3, 1.4, 0.9]
+		elif pos == "MF":
+			pw = [1.2, 1.0, 1.2, 1.8, 1.1, 1.6]
+		elif pos == "DF":
+			pw = [0.4, 2.0, 1.1, 0.8, 1.0, 1.2]
+		elif pos == "GK":
+			pw = [0.1, 2.4, 0.8, 0.4, 0.6, 1.4]
+		for k: int in range(6):
+			var v: float = float(st[k]) if k < st.size() else 50.0
+			sums[k] += v * cond_k * pw[k]
+			w_sums[k] += pw[k]
+	var out: Array[int] = []
+	var chem_add: float = (get_avg_starter_chem() - 50.0) * 0.14
+	for k: int in range(6):
+		var base_v: float = sums[k] / maxf(0.1, w_sums[k])
+		if k == 5:
+			base_v += chem_add
+		if mentality == "attack" and (k == 0 or k == 4):
+			base_v += 3.0
+		elif mentality == "attack" and k == 1:
+			base_v -= 2.5
+		elif mentality == "defend" and (k == 1 or k == 5):
+			base_v += 3.0
+		elif mentality == "defend" and k == 0:
+			base_v -= 2.5
+		out.append(clampi(int(round(base_v)), 15, 99))
+	return out
+
+
+func get_club_hex_stats(club_id: String, fallback_power: int = 55) -> Array[int]:
+	if club_id == "player":
+		return get_team_hex_stats()
+	var pwr: int = fallback_power
+	for c: Variant in J2_CLUBS + J1_CLUBS:
+		var cd: Dictionary = c as Dictionary
+		if String(cd["id"]) == club_id:
+			pwr = int(cd["power"])
+			break
+	# 依球會 ID 給出穩定且各具風格嘅 6 角特色分佈
+	var h: int = absi(club_id.hash())
+	var offsets: Array[int] = [
+		(h % 13) - 6,
+		((h / 7) % 13) - 6,
+		((h / 17) % 11) - 5,
+		((h / 31) % 13) - 6,
+		((h / 47) % 13) - 6,
+		((h / 61) % 11) - 5,
+	]
+	var out: Array[int] = []
+	for k: int in range(6):
+		out.append(clampi(pwr + offsets[k], 25, 96))
+	return out
+
+
+func get_training_boost_axes(p_menu: String = "") -> Array[int]:
+	var md: Dictionary = get_training_menu_def(p_menu)
+	var out: Array[int] = []
+	for v: Variant in md.get("boost_axes", []) as Array:
+		out.append(int(v))
+	return out
+
+
+func get_training_preview_hex(p_menu: String = "") -> Array[int]:
+	var cur: Array[int] = get_team_hex_stats()
+	var md: Dictionary = get_training_menu_def(p_menu)
+	var weights: Array = md.get("weights", [0, 0, 0, 0, 0, 0]) as Array
+	var inten: Dictionary = TRAINING_INTENSITIES_DEF.get(training_intensity, TRAINING_INTENSITIES_DEF["normal"]) as Dictionary
+	var imult: float = float(inten.get("growth_mult", 1.0))
+	var out: Array[int] = []
+	for k: int in range(6):
+		var wv: float = float(weights[k]) if k < weights.size() else 0.0
+		var delta: int = int(round((wv / 48.0) * 9.0 * imult))
+		out.append(clampi(cur[k] + delta, 15, 99))
+	return out
+
+
+func set_individual_focus(player_id: int, axis_idx: int) -> Dictionary:
+	var p: Dictionary = get_player_by_id(player_id)
+	if p.is_empty():
+		return {"ok": false, "msg": "找不到指定球員。"}
+	training_focus_player_id = player_id
+	training_focus_axis = clampi(axis_idx, 0, 5)
+	var axis_names: Array[String] = ["進攻", "防守", "體能", "技術", "速度", "戰術"]
+	var msg: String = "已指定【%s】進行一對一「%s」特別強化特訓！" % [String(p["name"]), axis_names[training_focus_axis]]
+	secretary_msg = msg
+	return {"ok": true, "msg": msg}
+
+
+func get_facility_cost(fkey: String, next_lv: int) -> int:
+	for f: Variant in FACILITIES_DEF:
+		var fd: Dictionary = f as Dictionary
+		if String(fd["key"]) == fkey:
+			var costs: Array = fd["costs"] as Array
+			if next_lv >= 0 and next_lv < costs.size():
+				var reg: Dictionary = get_region_def()
+				var mult: float = float(reg.get("build_mult", 1.0))
+				return int(round(float(int(costs[next_lv])) * mult / 100.0)) * 100
+	return 0
 
 
 func get_avg_starter_chem() -> float:
@@ -1262,7 +1519,7 @@ func upgrade_facility(fkey: String) -> Dictionary:
 		return {"ok": false, "msg": "%s 已升級至最高等級！" % String(def["name"]), "new_level": cur_lv}
 
 	var next_lv: int = cur_lv + 1
-	var cost: int = int(costs[next_lv])
+	var cost: int = get_facility_cost(fkey, next_lv)
 	if funds < cost:
 		return {
 			"ok": false,
@@ -1340,12 +1597,18 @@ func apply_match_result(
 	elif my_goals < opp_goals:
 		result_str = "loss"
 
-	# 門票收益與獎金結算 (萬円)
+	# 門票收益與獎金結算 (萬円 — 受成立地區經濟加成影響！)
+	var reg: Dictionary = get_region_def()
+	var reg_ticket_m: float = float(reg.get("ticket_mult", 1.0))
+	var reg_sponsor_m: float = float(reg.get("sponsor_mult", 1.0))
+	var reg_fan_m: float = float(reg.get("fan_mult", 1.0))
+	var reg_growth_b: float = float(reg.get("growth_bonus", 0.0))
+
 	var gate_rev: int = 0
 	if is_home or is_cup:
 		var share: float = 0.60 if is_cup else 1.0
-		gate_rev = int(round(float(attendance) * float(ticket_price) * share / 10000.0))
-	var win_bonus: int = int(sponsor.get("win_bonus", 350)) if result_str == "win" else 0
+		gate_rev = int(round(float(attendance) * float(ticket_price) * share * reg_ticket_m / 10000.0))
+	var win_bonus: int = int(round(float(int(sponsor.get("win_bonus", 350))) * reg_sponsor_m)) if result_str == "win" else 0
 	var cup_prize: int = 0
 	var trophy_won: String = ""
 
@@ -1368,13 +1631,13 @@ func apply_match_result(
 	if cup_prize > 0:
 		_record_ledger("J聯賽盃獎金", cup_prize)
 
-	# 球迷增減
+	# 球迷增減 (受地區狂熱度影響！)
 	var club_lv: int = int(facilities.get("clubhouse", 0))
 	var fan_delta: int = 0
 	if result_str == "win":
-		fan_delta = 180 + club_lv * 70 + (350 if is_cup else 0)
+		fan_delta = int(round(float(180 + club_lv * 70 + (350 if is_cup else 0)) * reg_fan_m))
 	elif result_str == "draw":
-		fan_delta = 45 + club_lv * 15
+		fan_delta = int(round(float(45 + club_lv * 15) * reg_fan_m))
 	else:
 		fan_delta = -maxi(0, 85 - club_lv * 20)
 	fans = maxi(1000, fans + fan_delta)
@@ -1425,8 +1688,8 @@ func apply_match_result(
 		elif result_str == "loss":
 			p["cond"] = clampi(int(p["cond"]) - randi_range(1, 5), 0, 100)
 
-		# 試合成長 (依成長型、年齡、青訓等級、勝負加成)
-		var g_rate: float = _calc_growth_chance(p, youth_lv)
+		# 試合成長 (依成長型、年齡、青訓等級、地區育成、勝負加成)
+		var g_rate: float = _calc_growth_chance(p, youth_lv) + reg_growth_b
 		if result_str == "win":
 			g_rate += 0.12
 		if randf() < g_rate:
@@ -1556,21 +1819,41 @@ func advance_half_month() -> Dictionary:
 				toasts.append("%s 傷癒復出，已重返球隊訓練！" % String(p["name"]))
 			continue
 
-		# 日常訓練菜單處理
+		# 深度六角日常訓練＋強度＋個別強化特訓處理
 		var rec_fat: int = 10 + med_lv * 4 + club_lv * 3
+		var reg_t: Dictionary = get_region_def()
+		var reg_gb: float = float(reg_t.get("growth_bonus", 0.0))
+		var mdef: Dictionary = get_training_menu_def(training_menu)
+		var idef: Dictionary = TRAINING_INTENSITIES_DEF.get(training_intensity, TRAINING_INTENSITIES_DEF["normal"]) as Dictionary
+		var imult: float = float(idef.get("growth_mult", 1.0))
+		var ifat_d: int = int(idef.get("fatigue_delta", 0))
+		var icond_d: int = int(idef.get("cond_delta", 0))
+
 		if training_menu == "rest":
 			p["fatigue"] = maxi(0, int(p["fatigue"]) - (rec_fat + 18))
-			p["cond"] = clampi(int(p["cond"]) + randi_range(4, 10), 0, 100)
+			p["cond"] = clampi(int(p["cond"]) + randi_range(5, 11), 0, 100)
 		else:
-			var train_load: int = 8 if training_menu == "physical" else 5
-			p["fatigue"] = clampi(int(p["fatigue"]) - rec_fat + train_load, 0, 100)
-			var base_g: float = _calc_growth_chance(p, youth_lv) + float(gym_lv) * 0.06 + float(turf_lv) * 0.03
+			var train_load: int = int(mdef.get("fatigue", 5)) + ifat_d
+			var is_focus_p: bool = (int(p["id"]) == training_focus_player_id)
+			if is_focus_p:
+				train_load += 3
+			p["fatigue"] = clampi(int(p["fatigue"]) - rec_fat + maxi(1, train_load), 0, 100)
+			if icond_d != 0:
+				p["cond"] = clampi(int(p["cond"]) + icond_d, 20, 100)
+
+			var base_g: float = (_calc_growth_chance(p, youth_lv) + float(gym_lv) * 0.06 + float(turf_lv) * 0.03 + reg_gb) * imult
+			if is_focus_p:
+				base_g += 0.35
 			if randf() < base_g:
-				var stat_i: int = _pick_stat_for_training(training_menu, String(p["pos"]))
+				var stat_i: int = training_focus_axis if (is_focus_p and randf() < 0.72) else _pick_stat_for_training(training_menu, String(p["pos"]))
 				var st_arr: Array = p["stats"] as Array
 				var cp_arr: Array = p["cap"] as Array
 				if int(st_arr[stat_i]) < int(cp_arr[stat_i]):
-					st_arr[stat_i] = mini(int(cp_arr[stat_i]), int(st_arr[stat_i]) + 1)
+					var gain: int = 2 if ((training_intensity == "hard" or is_focus_p) and randf() < 0.28) else 1
+					st_arr[stat_i] = mini(int(cp_arr[stat_i]), int(st_arr[stat_i]) + gain)
+					if is_focus_p:
+						var ax_names: Array[String] = ["進攻", "防守", "體能", "技術", "速度", "戰術"]
+						toasts.append("★ 個別特訓突破：%s %s +%d！" % [String(p["name"]), ax_names[stat_i], gain])
 
 		# 狀態自然波動
 		var cond_val: int = int(p["cond"])
@@ -1581,6 +1864,22 @@ func advance_half_month() -> Dictionary:
 			drift -= 3
 		p["cond"] = clampi(cond_val + drift, 20, 100)
 
+	# 戰術連攜／控球／聯防訓練帶來正選連攜提升！
+	var menu_chem_gain: int = int(get_training_menu_def(training_menu).get("chem", 0))
+	if menu_chem_gain > 0 and squad.size() >= 2:
+		var lim: int = mini(11, squad.size())
+		for i: int in range(lim):
+			var pi: Dictionary = squad[i]
+			var ci: Dictionary = pi["chem"] as Dictionary
+			for j: int in range(i + 1, lim):
+				var pj: Dictionary = squad[j]
+				var cj: Dictionary = pj["chem"] as Dictionary
+				var ki: String = str(int(pi["id"]))
+				var kj: String = str(int(pj["id"]))
+				var nv: int = clampi(int(ci.get(kj, 44)) + menu_chem_gain, 0, 100)
+				ci[kj] = nv
+				cj[ki] = nv
+
 	# 推進日期
 	var year_ended: bool = false
 	var year_summary: Dictionary = {}
@@ -1590,9 +1889,10 @@ func advance_half_month() -> Dictionary:
 	else:
 		half = 0
 		month += 1
-		# 每月精品店周邊收益
+		# 每月精品店周邊收益 (亦受地區經濟加成)
 		var shop_lv: int = int(facilities.get("shop", 0))
-		var merch_rev: int = int(round(float(fans) * (0.04 + float(shop_lv) * 0.055)))
+		var reg_m: Dictionary = get_region_def()
+		var merch_rev: int = int(round(float(fans) * (0.04 + float(shop_lv) * 0.055) * float(reg_m.get("ticket_mult", 1.0))))
 		if merch_rev > 0:
 			funds += merch_rev
 			_record_ledger("官方周邊月度收益", merch_rev)
@@ -1657,7 +1957,8 @@ func _process_year_end() -> Dictionary:
 		else:
 			prize = 7000
 
-	var sponsor_income: int = int(sponsor.get("annual", 14000))
+	var reg_ye: Dictionary = get_region_def()
+	var sponsor_income: int = int(round(float(int(sponsor.get("annual", 14000))) * float(reg_ye.get("sponsor_mult", 1.0))))
 	var scout_fee: int = int((SCOUTS_DEF[clampi(scout_level - 1, 0, 2)] as Dictionary)["annual_fee"])
 	var club_ops: int = 1500
 	funds += prize + sponsor_income - scout_fee - club_ops
@@ -1925,14 +2226,21 @@ func _pick_weighted_stat_for_pos(pos: String) -> int:
 
 
 func _pick_stat_for_training(menu: String, pos: String) -> int:
-	if menu == "attack":
-		return 0 if randf() < 0.60 else 3
-	elif menu == "defense":
-		return 1 if randf() < 0.60 else 5
-	elif menu == "physical":
-		return 2 if randf() < 0.55 else 4
-	elif menu == "tactics":
-		return 5 if randf() < 0.55 else 3
+	if menu == "balanced":
+		return _pick_weighted_stat_for_pos(pos)
+	var md: Dictionary = get_training_menu_def(menu)
+	var w_arr: Array = md.get("weights", [20, 20, 16, 18, 12, 14]) as Array
+	var total: int = 0
+	for wv: Variant in w_arr:
+		total += maxi(0, int(wv))
+	if total <= 0:
+		return _pick_weighted_stat_for_pos(pos)
+	var roll: int = randi_range(1, total)
+	var acc: int = 0
+	for i: int in range(mini(6, w_arr.size())):
+		acc += maxi(0, int(w_arr[i]))
+		if roll <= acc:
+			return i
 	return _pick_weighted_stat_for_pos(pos)
 
 
@@ -2003,9 +2311,11 @@ func _record_ledger(desc: String, amount: int) -> void:
 
 func save_to_disk() -> bool:
 	var payload: Dictionary = {
-		"version": 1,
+		"version": 2,
 		"club_name": club_name,
 		"hometown": hometown,
+		"region_id": region_id,
+		"player_flag_style": player_flag_style,
 		"kit_color": "#" + kit_color.to_html(false),
 		"division": division,
 		"year": year,
@@ -2018,6 +2328,9 @@ func save_to_disk() -> bool:
 		"mentality": mentality,
 		"press": press,
 		"training_menu": training_menu,
+		"training_intensity": training_intensity,
+		"training_focus_player_id": training_focus_player_id,
+		"training_focus_axis": training_focus_axis,
 		"camp_done_month": camp_done_month,
 		"scout_level": scout_level,
 		"sponsor": sponsor,
@@ -2056,20 +2369,25 @@ func load_from_disk() -> bool:
 	var data: Dictionary = parsed as Dictionary
 
 	club_name = String(data.get("club_name", "九龍FC"))
-	hometown = String(data.get("hometown", "九龍城"))
+	hometown = String(data.get("hometown", "九龍・旺角"))
+	region_id = String(data.get("region_id", "kowloon"))
+	player_flag_style = String(data.get("player_flag_style", "stripes"))
 	var hex_str: String = String(data.get("kit_color", "#0055cc"))
 	kit_color = Color.html(hex_str) if Color.html_is_valid(hex_str) else Color("#0055cc")
 	division = String(data.get("division", "J2"))
 	year = int(data.get("year", 1))
 	month = int(data.get("month", 1))
 	half = int(data.get("half", 0))
-	funds = int(data.get("funds", 35000))
-	fans = int(data.get("fans", 4500))
+	funds = int(data.get("funds", 40000))
+	fans = int(data.get("fans", 6000))
 	ticket_price = int(data.get("ticket_price", 2200))
 	formation = String(data.get("formation", "4-4-2"))
 	mentality = String(data.get("mentality", "balanced"))
 	press = String(data.get("press", "medium"))
 	training_menu = String(data.get("training_menu", "balanced"))
+	training_intensity = String(data.get("training_intensity", "normal"))
+	training_focus_player_id = int(data.get("training_focus_player_id", -1))
+	training_focus_axis = clampi(int(data.get("training_focus_axis", 0)), 0, 5)
 	camp_done_month = int(data.get("camp_done_month", 0))
 	scout_level = clampi(int(data.get("scout_level", 1)), 1, 3)
 	secretary_msg = String(data.get("secretary_msg", ""))

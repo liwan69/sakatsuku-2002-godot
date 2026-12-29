@@ -1,6 +1,8 @@
 class_name ClubWorld3D
 extends Node3D
 
+const ClubFlagControl = preload("res://scripts/ClubFlagControl.gd")
+
 ## SEGA 創造球會特大號 2002 加強版 — v3.0 Authentic Full-Screen 3D World
 ## Includes:
 ## - 3D President's Office ("office", default start view) with Tokyo skyline window & animated 3D Secretary
@@ -1346,6 +1348,23 @@ func _update_prematch_flags() -> void:
 		var a_seg: MeshInstance3D = _prematch_away_segs[i]
 		a_seg.position.z = sin(phase_a) * 0.42 * t
 		a_seg.rotation.y = -cos(phase_a) * 0.24 * t
+
+
+func set_prematch_club_flags(home_id: String, home_primary: Color, player_style: String, away_id: String, away_primary: Color) -> void:
+	var h_spec: Dictionary = ClubFlagControl.get_spec_for_club(home_id, home_primary, player_style)
+	var a_spec: Dictionary = ClubFlagControl.get_spec_for_club(away_id, away_primary, player_style)
+	var hp: StandardMaterial3D = _make_std_mat(h_spec["primary"] as Color, 0.50)
+	var hs: StandardMaterial3D = _make_std_mat(h_spec["secondary"] as Color, 0.50)
+	var ha: StandardMaterial3D = _make_std_mat(h_spec["accent"] as Color, 0.35)
+	var ap: StandardMaterial3D = _make_std_mat(a_spec["primary"] as Color, 0.50)
+	var as2: StandardMaterial3D = _make_std_mat(a_spec["secondary"] as Color, 0.50)
+	var aa: StandardMaterial3D = _make_std_mat(a_spec["accent"] as Color, 0.35)
+	for i in range(_prematch_home_segs.size()):
+		var h_m: Material = ha if i == 3 else (hs if (i == 2 or i == 4 or i == 6) else hp)
+		_prematch_home_segs[i].material_override = h_m
+	for i in range(_prematch_away_segs.size()):
+		var a_m: Material = aa if i == 3 else (as2 if (i == 2 or i == 4 or i == 6) else ap)
+		_prematch_away_segs[i].material_override = a_m
 
 
 func _create_soccer_ball_mesh() -> MeshInstance3D:
