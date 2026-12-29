@@ -754,93 +754,72 @@ func _build_office_secretary() -> void:
 	_office_secretary.name = "OfficeSecretary3D"
 	_office_secretary.position = Vector3(-2.65, 0.04, -0.25)
 	_office_secretary.rotation_degrees = Vector3(0.0, 76.0, 0.0)
-	_office_secretary.scale = Vector3(1.08, 1.08, 1.08)
+	_office_secretary.scale = Vector3(1.10, 1.10, 1.10)
 	_office_root.add_child(_office_secretary)
 
-	var blazer_navy: StandardMaterial3D = _make_std_mat(Color(0.13, 0.24, 0.48, 1.0), 0.56)
-	var skirt_navy: StandardMaterial3D = _make_std_mat(Color(0.10, 0.19, 0.39, 1.0), 0.62)
-	var blouse_white: StandardMaterial3D = _make_std_mat(Color(0.99, 0.99, 1.0, 1.0), 0.52)
-	var scarf_crimson: StandardMaterial3D = _make_std_mat(Color(0.84, 0.16, 0.22, 1.0), 0.48)
-	var gold_btn: StandardMaterial3D = _make_std_mat(Color(0.95, 0.78, 0.28, 1.0), 0.26)
-	var skin_mat: StandardMaterial3D = _make_std_mat(Color(0.98, 0.84, 0.74, 1.0), 0.58)
-	var blush_mat: StandardMaterial3D = _make_std_mat(Color(0.95, 0.62, 0.58, 1.0), 0.65)
-	var lip_mat: StandardMaterial3D = _make_std_mat(Color(0.86, 0.34, 0.38, 1.0), 0.42)
-	var eye_dark: StandardMaterial3D = _make_std_mat(Color(0.08, 0.07, 0.10, 1.0), 0.20)
-	var eye_white: StandardMaterial3D = _make_std_mat(Color(1.0, 1.0, 1.0, 1.0), 0.15, true)
-	var hair_brown: StandardMaterial3D = _make_std_mat(Color(0.22, 0.13, 0.08, 1.0), 0.62)
-	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.17, 1.0), 0.36)
+	var blazer_charcoal: StandardMaterial3D = _make_std_mat(Color(0.24, 0.25, 0.28, 1.0), 0.50)
+	var skirt_charcoal: StandardMaterial3D = _make_std_mat(Color(0.19, 0.20, 0.23, 1.0), 0.56)
+	var blouse_cream: StandardMaterial3D = _make_std_mat(Color(0.97, 0.94, 0.87, 1.0), 0.46)
+	var gold_btn: StandardMaterial3D = _make_std_mat(Color(0.96, 0.80, 0.30, 1.0), 0.24)
+	var skin_col: Color = RTWHeadBuilder.get_base_skin_color("face_secretary")
+	var skin_mat: StandardMaterial3D = _make_std_mat(skin_col, 0.58)
+	var shoe_mat: StandardMaterial3D = _make_std_mat(Color(0.12, 0.12, 0.16, 1.0), 0.36)
 	var board_mat: StandardMaterial3D = _make_std_mat(Color(0.46, 0.28, 0.16, 1.0), 0.58)
 
 	# Grounded contact floor shadow oval on the Persian rug
 	_add_cyl(_office_secretary, 0.38, 0.38, 0.014, Vector3(0.0, 0.01, 0.0), _mat_shadow_disc, 14)
 
-	# Articulated Left & Right Legs (pivoted at hip Y=0.72 so she strides naturally!)
+	# Articulated Left & Right Legs (RTW cute slender proportions, pivoted at hip Y=0.72)
 	_office_sec_l_leg = Node3D.new()
-	_office_sec_l_leg.position = Vector3(-0.095, 0.72, 0.0)
+	_office_sec_l_leg.position = Vector3(-0.085, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_l_leg)
-	_add_cyl(_office_sec_l_leg, 0.062, 0.044, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
-	_add_box(_office_sec_l_leg, Vector3(0.10, 0.08, 0.21), Vector3(0.0, -0.68, 0.035), shoe_mat)
+	_add_cyl(_office_sec_l_leg, 0.056, 0.040, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
+	_add_box(_office_sec_l_leg, Vector3(0.092, 0.075, 0.19), Vector3(0.0, -0.68, 0.03), shoe_mat)
 
 	_office_sec_r_leg = Node3D.new()
-	_office_sec_r_leg.position = Vector3(0.095, 0.72, 0.0)
+	_office_sec_r_leg.position = Vector3(0.085, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_r_leg)
-	_add_cyl(_office_sec_r_leg, 0.062, 0.044, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
-	_add_box(_office_sec_r_leg, Vector3(0.10, 0.08, 0.21), Vector3(0.0, -0.68, 0.035), shoe_mat)
+	_add_cyl(_office_sec_r_leg, 0.056, 0.040, 0.64, Vector3(0.0, -0.34, 0.0), skin_mat, 10)
+	_add_box(_office_sec_r_leg, Vector3(0.092, 0.075, 0.19), Vector3(0.0, -0.68, 0.03), shoe_mat)
 
-	# Upper body pivot at waist (Y=0.72) for stride bob, polite Japanese bow, & breathing
+	# Upper body pivot at waist (Y=0.72) — SEGA 新創造球會 RTW 質感炭灰西裝＋米白內搭！
 	_office_sec_body = Node3D.new()
 	_office_sec_body.position = Vector3(0.0, 0.72, 0.0)
 	_office_secretary.add_child(_office_sec_body)
 
-	# Tailored pencil skirt + fitted navy blazer + crisp white blouse + red silk ribbon
-	_add_cyl(_office_sec_body, 0.175, 0.215, 0.40, Vector3(0.0, 0.08, 0.0), skirt_navy, 12)
-	_add_box(_office_sec_body, Vector3(0.37, 0.45, 0.22), Vector3(0.0, 0.48, 0.0), blazer_navy)
-	_add_box(_office_sec_body, Vector3(0.15, 0.24, 0.232), Vector3(0.0, 0.58, 0.01), blouse_white)
-	# Silk crimson tie/scarf + twin gold blazer buttons
-	_add_box(_office_sec_body, Vector3(0.075, 0.16, 0.04), Vector3(0.0, 0.55, 0.125), scarf_crimson)
-	_add_sphere(_office_sec_body, 0.022, Vector3(-0.07, 0.38, 0.115), gold_btn, 8, 5)
-	_add_sphere(_office_sec_body, 0.022, Vector3(0.07, 0.38, 0.115), gold_btn, 8, 5)
+	_add_cyl(_office_sec_body, 0.16, 0.195, 0.38, Vector3(0.0, 0.08, 0.0), skirt_charcoal, 12)
+	_add_box(_office_sec_body, Vector3(0.34, 0.42, 0.20), Vector3(0.0, 0.45, 0.0), blazer_charcoal)
+	_add_box(_office_sec_body, Vector3(0.135, 0.24, 0.212), Vector3(0.0, 0.54, 0.01), blouse_cream)
+	_add_sphere(_office_sec_body, 0.020, Vector3(-0.06, 0.36, 0.105), gold_btn, 8, 5)
+	_add_sphere(_office_sec_body, 0.020, Vector3(0.06, 0.36, 0.105), gold_btn, 8, 5)
 
 	# Articulated Left Arm (holds wooden club schedule clipboard cleanly in front)
 	_office_sec_l_arm = Node3D.new()
-	_office_sec_l_arm.position = Vector3(-0.225, 0.65, 0.0)
+	_office_sec_l_arm.position = Vector3(-0.205, 0.61, 0.0)
 	_office_sec_body.add_child(_office_sec_l_arm)
-	_add_cyl(_office_sec_l_arm, 0.056, 0.048, 0.36, Vector3(0.0, -0.18, 0.04), blazer_navy, 8, Vector3(-24.0, 0.0, 6.0))
-	_add_sphere(_office_sec_l_arm, 0.048, Vector3(0.03, -0.34, 0.13), skin_mat, 8, 6)
-	# Schedule Clipboard & crisp white report sheet
-	_add_box(_office_sec_l_arm, Vector3(0.24, 0.32, 0.022), Vector3(0.12, -0.30, 0.20), board_mat, Vector3(-22.0, 14.0, 0.0))
-	_add_box(_office_sec_l_arm, Vector3(0.19, 0.25, 0.026), Vector3(0.12, -0.30, 0.208), blouse_white, Vector3(-22.0, 14.0, 0.0))
+	_add_cyl(_office_sec_l_arm, 0.050, 0.042, 0.34, Vector3(0.0, -0.17, 0.04), blazer_charcoal, 8, Vector3(-24.0, 0.0, 8.0))
+	_add_sphere(_office_sec_l_arm, 0.044, Vector3(0.03, -0.32, 0.12), skin_mat, 8, 6)
+	_add_box(_office_sec_l_arm, Vector3(0.22, 0.30, 0.020), Vector3(0.11, -0.28, 0.18), board_mat, Vector3(-22.0, 14.0, 0.0))
+	_add_box(_office_sec_l_arm, Vector3(0.17, 0.23, 0.024), Vector3(0.11, -0.28, 0.188), blouse_cream, Vector3(-22.0, 14.0, 0.0))
 
 	# Articulated Right Arm (swings naturally while walking, waves warmly on arrival!)
 	_office_sec_r_arm = Node3D.new()
-	_office_sec_r_arm.position = Vector3(0.225, 0.65, 0.0)
+	_office_sec_r_arm.position = Vector3(0.205, 0.61, 0.0)
 	_office_sec_body.add_child(_office_sec_r_arm)
-	_add_cyl(_office_sec_r_arm, 0.056, 0.046, 0.40, Vector3(0.0, -0.20, 0.0), blazer_navy, 8, Vector3(0.0, 0.0, -6.0))
-	_add_sphere(_office_sec_r_arm, 0.048, Vector3(0.02, -0.41, 0.02), skin_mat, 8, 6)
+	_add_cyl(_office_sec_r_arm, 0.050, 0.042, 0.36, Vector3(0.0, -0.18, 0.0), blazer_charcoal, 8, Vector3(0.0, 0.0, -8.0))
+	_add_sphere(_office_sec_r_arm, 0.044, Vector3(0.02, -0.37, 0.02), skin_mat, 8, 6)
 
-	# Neck & Expressive Sculpted Head (eyes, catchlights, blush, smile, neat 2002 bob hair!)
-	_add_cyl(_office_sec_body, 0.052, 0.058, 0.10, Vector3(0.0, 0.74, 0.0), skin_mat, 8)
+	# Neck & SEGA 新創造球會 RTW 2.5頭身 3D 雕刻秘書頭雕＋柔順斜分波波頭！
+	_add_cyl(_office_sec_body, 0.048, 0.054, 0.10, Vector3(0.0, 0.69, 0.0), skin_mat, 8)
 	_office_sec_head = Node3D.new()
-	_office_sec_head.position = Vector3(0.0, 0.90, 0.0)
+	_office_sec_head.position = Vector3(0.0, 0.94, 0.0)
+	_office_sec_head.scale = Vector3(0.76, 0.76, 0.76)
 	_office_sec_body.add_child(_office_sec_head)
 
-	# Face skull & cheeks
-	_add_sphere(_office_sec_head, 0.16, Vector3.ZERO, skin_mat, 14, 8, Vector3(0.96, 1.04, 0.98))
-	# Expressive anime/Dreamcast eyes + white sparkle catchlights
-	for ex in [-0.056, 0.056]:
-		_add_sphere(_office_sec_head, 0.024, Vector3(ex, 0.015, 0.138), eye_dark, 8, 6, Vector3(0.85, 1.15, 0.55))
-		_add_sphere(_office_sec_head, 0.009, Vector3(ex - 0.007, 0.024, 0.152), eye_white, 6, 4)
-		_add_box(_office_sec_head, Vector3(0.048, 0.010, 0.015), Vector3(ex, 0.054, 0.140), hair_brown)
-		_add_sphere(_office_sec_head, 0.022, Vector3(ex * 1.45, -0.025, 0.125), blush_mat, 6, 4, Vector3(1.1, 0.6, 0.4))
-	# Friendly warm smile
-	_add_box(_office_sec_head, Vector3(0.056, 0.015, 0.018), Vector3(0.0, -0.058, 0.144), lip_mat)
-
-	# Chestnut bobbed hair crown, side locks, & front bangs
-	_add_sphere(_office_sec_head, 0.174, Vector3(0.0, 0.036, -0.026), hair_brown, 14, 8, Vector3(1.06, 1.02, 1.08))
-	_add_box(_office_sec_head, Vector3(0.34, 0.24, 0.17), Vector3(0.0, -0.08, -0.06), hair_brown)
-	_add_box(_office_sec_head, Vector3(0.065, 0.22, 0.12), Vector3(-0.145, -0.05, 0.045), hair_brown, Vector3(0.0, 0.0, -6.0))
-	_add_box(_office_sec_head, Vector3(0.065, 0.22, 0.12), Vector3(0.145, -0.05, 0.045), hair_brown, Vector3(0.0, 0.0, 6.0))
-	_add_box(_office_sec_head, Vector3(0.24, 0.055, 0.06), Vector3(0.0, 0.105, 0.128), hair_brown, Vector3(14.0, 0.0, 0.0))
+	var sec_rtw_head: Node3D = RTWHeadBuilder.build_rtw_head_node(
+		"face_secretary", 99, Color(0.36, 0.23, 0.20), Color.WHITE, false, Color.WHITE, true
+	)
+	_office_sec_head.add_child(sec_rtw_head)
 
 	_office_sec_walk_progress = 0.0
 	_office_sec_bow_timer = 0.0

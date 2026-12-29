@@ -1,0 +1,435 @@
+class_name RTWHeadBuilder
+extends RefCounted
+## SEGA 新創造球會 (Sakatsuku RTW) 風格 3D 雕刻頭雕＋繪製面孔貼圖＋柔順分層髮束工廠 (v5.4)
+## 讓全遊戲所有角色（秘書、球員、領隊、旁述員、球場 3D 球員）統一呈現高質感 3D 半寫實可愛比例人樣！
+
+const FACE_TEX_DIR: String = "res://assets/textures/faces/"
+
+const FACE_SKIN_COLORS: Dictionary = {
+	"face_secretary": Color(0.969, 0.867, 0.780),
+	"face_jp_young": Color(0.941, 0.788, 0.659),
+	"face_jp_fierce": Color(0.906, 0.769, 0.659),
+	"face_euro_young": Color(0.984, 0.847, 0.729),
+	"face_euro_veteran": Color(0.933, 0.753, 0.612),
+	"face_latin_star": Color(0.835, 0.624, 0.467),
+	"face_african_star": Color(0.631, 0.443, 0.353),
+	"face_coach": Color(0.925, 0.745, 0.612),
+}
+
+const HAIR_PALETTE: Array[Color] = [
+	Color(0.11, 0.10, 0.13), # 曜石黑
+	Color(0.24, 0.16, 0.12), # 暖栗棕
+	Color(0.38, 0.24, 0.15), # 焦糖咖啡棕
+	Color(0.84, 0.69, 0.32), # 2002 經典挑染金
+	Color(0.58, 0.26, 0.16), # 銅紅棕
+	Color(0.16, 0.20, 0.30), # 深夜藍黑
+	Color(0.76, 0.74, 0.72), # 銀白老將
+	Color(0.50, 0.36, 0.22), # 淺亞麻棕
+]
+
+static var _head_mesh_hi: ArrayMesh = null
+static var _head_mesh_lo: ArrayMesh = null
+static var _lock_mesh: SphereMesh = null
+static var _cap_mesh: SphereMesh = null
+static var _ear_mesh: SphereMesh = null
+static var _face_tex_cache: Dictionary = {}
+static var _hair_strand_tex: Texture2D = null
+static var _hair_tex_tried: bool = false
+
+
+static func _load_texture_safe(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var res: Resource = ResourceLoader.load(path)
+		if res is Texture2D:
+			return res as Texture2D
+	var abs_path: String = ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_path):
+		var img: Image = Image.new()
+		if img.load(abs_path) == OK and not img.is_empty():
+			return ImageTexture.create_from_image(img)
+	return null
+
+
+static func get_face_texture(face_key: String) -> Texture2D:
+	if _face_tex_cache.has(face_key):
+		return _face_tex_cache[face_key] as Texture2D
+	var path: String = FACE_TEX_DIR + face_key + ".png"
+	var tex: Texture2D = _load_texture_safe(path)
+	_face_tex_cache[face_key] = tex
+	return tex
+
+
+static func get_hair_strand_texture() -> Texture2D:
+	if not _hair_tex_tried:
+		_hair_tex_tried = true
+		_hair_strand_tex = _load_texture_safe(FACE_TEX_DIR + "hair_strands.png")
+	return _hair_strand_tex
+
+
+static func get_base_skin_color(face_key: String) -> Color:
+	return FACE_SKIN_COLORS.get(face_key, Color(0.94, 0.79, 0.66)) as Color
+
+
+static func get_sculpted_head_mesh(high_res: bool = true) -> ArrayMesh:
+	if high_res and _head_mesh_hi != null:
+		return _head_mesh_hi
+	if not high_res and _head_mesh_lo != null:
+		return _head_mesh_lo
+
+	# 以 Godot 原生 SphereMesh 網格為基礎進行 Sakatsuku RTW 頭骨雕刻與精準正面 UV 投影 (保證 100% 正確面片繞序！)
+	var sm: SphereMesh = SphereMesh.new()
+	sm.radius = 0.32
+	sm.height = 0.64
+	sm.radial_segments = 28 if high_res else 16
+	sm.rings = 20 if high_res else 12
+
+	var arrays: Array = sm.get_mesh_arrays()
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+
+	var new_verts: PackedVector3Array = PackedVector3Array()
+	var new_uvs: PackedVector2Array = PackedVector2Array()
+	new_verts.resize(verts.size())
+	new_uvs.resize(verts.size())
+
+	for i: int in range(verts.size()):
+		var v: Vector3 = verts[i]
+		var n: Vector3 = v.normalized()
+		# Sakatsuku RTW 可愛半寫實頭骨比例：圓潤雙頰 + 柔順收窄下巴 + 微立體鼻樑輪廓
+		var sx: float = 0.94
+		var sy: float = 1.08
+		var sz: float = 0.95
+		if n.y < -0.08:
+			var chin_t: float = clampf((-n.y - 0.08) / 0.92, 0.0, 1.0)
+			sx *= (1.0 - 0.23 * chin_t * chin_t)
+			sz *= (1.0 - 0.14 * chin_t)
+		elif n.y > 0.25:
+			var crown_t: float = clampf((n.y - 0.25) / 0.75, 0.0, 1.0)
+			sx *= (1.0 + 0.03 * sin(crown_t * PI))
+
+		var p: Vector3 = Vector3(v.x * sx, v.y * sy, v.z * sz)
+
+		# 微量立體鼻樑與下巴前傾雕塑，令三點光線在面頰與鼻翼自然過渡
+		if n.z > 0.25:
+			var nose_dx: float = n.x / 0.16
+			var nose_dy: float = (n.y + 0.13) / 0.22
+			var nose_bump: float = exp(-(nose_dx * nose_dx + nose_dy * nose_dy)) * 0.024
+			p.z += nose_bump
+			# 臉頰飽滿度
+			var cheek_dx: float = (absf(n.x) - 0.36) / 0.26
+			var cheek_dy: float = (n.y + 0.14) / 0.28
+			p.z += exp(-(cheek_dx * cheek_dx + cheek_dy * cheek_dy)) * 0.012
+
+		new_verts[i] = p
+
+		# 零變形精準正面 UV 投影（正面映入眼眉鼻唇；背面／側後腦自動對應純淨膚色角落，絕無鏡像重影！）
+		if n.z > 0.05:
+			var u: float = clampf(0.50 + (n.x / 0.84) * 0.47, 0.02, 0.98)
+			var vv: float = clampf(0.49 - (n.y / 0.88) * 0.47, 0.02, 0.98)
+			new_uvs[i] = Vector2(u, vv)
+		else:
+			new_uvs[i] = Vector2(0.03, 0.03)
+
+	# 重算平滑頂點法線
+	var acc_n: PackedVector3Array = PackedVector3Array()
+	acc_n.resize(new_verts.size())
+	for i: int in range(acc_n.size()):
+		acc_n[i] = Vector3.ZERO
+	var tri_cnt: int = indices.size() / 3
+	for t: int in range(tri_cnt):
+		var i0: int = indices[t * 3]
+		var i1: int = indices[t * 3 + 1]
+		var i2: int = indices[t * 3 + 2]
+		var fn: Vector3 = (new_verts[i2] - new_verts[i0]).cross(new_verts[i1] - new_verts[i0])
+		acc_n[i0] += fn
+		acc_n[i1] += fn
+		acc_n[i2] += fn
+	var new_norms: PackedVector3Array = PackedVector3Array()
+	new_norms.resize(new_verts.size())
+	for i: int in range(new_norms.size()):
+		var nv: Vector3 = acc_n[i]
+		if nv.length_squared() > 0.00001:
+			nv = nv.normalized()
+			if nv.dot(new_verts[i]) < 0.0:
+				nv = -nv
+			new_norms[i] = nv
+		else:
+			new_norms[i] = norms[i]
+
+	var out_arrays: Array = []
+	out_arrays.resize(Mesh.ARRAY_MAX)
+	out_arrays[Mesh.ARRAY_VERTEX] = new_verts
+	out_arrays[Mesh.ARRAY_NORMAL] = new_norms
+	out_arrays[Mesh.ARRAY_TEX_UV] = new_uvs
+	out_arrays[Mesh.ARRAY_INDEX] = indices
+
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+	if high_res:
+		_head_mesh_hi = mesh
+	else:
+		_head_mesh_lo = mesh
+	return mesh
+
+
+static func _ensure_shared_hair_meshes() -> void:
+	if _lock_mesh == null:
+		_lock_mesh = SphereMesh.new()
+		_lock_mesh.radius = 0.12
+		_lock_mesh.height = 0.24
+		_lock_mesh.radial_segments = 14
+		_lock_mesh.rings = 10
+	if _cap_mesh == null:
+		_cap_mesh = SphereMesh.new()
+		_cap_mesh.radius = 0.335
+		_cap_mesh.height = 0.67
+		_cap_mesh.radial_segments = 20
+		_cap_mesh.rings = 14
+	if _ear_mesh == null:
+		_ear_mesh = SphereMesh.new()
+		_ear_mesh.radius = 0.068
+		_ear_mesh.height = 0.136
+		_ear_mesh.radial_segments = 12
+		_ear_mesh.rings = 8
+
+
+static func make_face_material(face_key: String, skin_tint: Color = Color.WHITE) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	var tex: Texture2D = get_face_texture(face_key)
+	if tex != null:
+		m.albedo_texture = tex
+		m.albedo_color = skin_tint
+	else:
+		m.albedo_color = get_base_skin_color(face_key) * skin_tint
+	m.roughness = 0.66
+	m.metallic = 0.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	return m
+
+
+static func make_hair_material(hair_col: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	var htex: Texture2D = get_hair_strand_texture()
+	if htex != null:
+		m.albedo_texture = htex
+		m.albedo_color = hair_col.lightened(0.14)
+	else:
+		m.albedo_color = hair_col
+	m.roughness = 0.36
+	m.metallic = 0.06
+	return m
+
+
+static func select_player_face_profile(p: Dictionary) -> Dictionary:
+	var pid: int = int(p.get("id", 1))
+	var pname: String = String(p.get("name", "選手"))
+	var nat: String = String(p.get("nat", "日本"))
+	var pos: String = String(p.get("pos", "MF"))
+	var age: int = int(p.get("age", 21))
+	var pers: String = String(p.get("personality", "冷靜"))
+
+	var seed_val: int = absi((pname + "_" + str(pid) + "_" + nat).hash())
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_val
+
+	var face_key: String = "face_jp_young"
+	if nat in ["尼日利亞", "喀麥隆", "塞內加爾", "加納"]:
+		face_key = "face_african_star"
+	elif nat in ["巴西", "阿根廷", "哥倫比亞", "烏拉圭"]:
+		face_key = "face_latin_star" if rng.randf() < 0.78 else "face_euro_veteran"
+	elif nat in ["意大利", "法國", "德國", "荷蘭", "西班牙", "英格蘭", "葡萄牙", "捷克", "克羅地亞"]:
+		face_key = "face_euro_veteran" if (age >= 26 or pos == "DF" or rng.randf() < 0.42) else "face_euro_young"
+	else:
+		# 日本 / 香港 / 亞洲球員：結合年齡與性格分派多款帥氣半寫實人樣
+		if age >= 30 and rng.randf() < 0.45:
+			face_key = "face_coach"
+		elif pers in ["熱血", "孤高"] or (pos == "FW" and rng.randf() < 0.55) or rng.randf() < 0.42:
+			face_key = "face_jp_fierce"
+		else:
+			face_key = "face_jp_young"
+
+	# 微妙膚色調整，確保同國籍球員之間都各有特色
+	var tone_shift: float = rng.randf_range(0.94, 1.03)
+	var warm_shift: float = rng.randf_range(-0.025, 0.025)
+	var skin_tint: Color = Color(
+		clampf(tone_shift + warm_shift, 0.86, 1.05),
+		clampf(tone_shift, 0.86, 1.04),
+		clampf(tone_shift - warm_shift, 0.84, 1.04),
+		1.0
+	)
+
+	var hair_idx: int = rng.randi() % HAIR_PALETTE.size()
+	if nat in ["日本", "香港"] and rng.randf() < 0.65:
+		hair_idx = [0, 1, 2, 3][rng.randi() % 4]
+	if age >= 31 and rng.randf() < 0.38:
+		hair_idx = 6
+	var hair_col: Color = HAIR_PALETTE[hair_idx]
+	var hair_style: int = rng.randi() % 10
+	var has_headband: bool = (hair_style == 5 and rng.randf() < 0.55) or (rng.randf() < 0.10)
+
+	return {
+		"face_key": face_key,
+		"skin_tint": skin_tint,
+		"skin_color": get_base_skin_color(face_key) * skin_tint,
+		"hair_col": hair_col,
+		"hair_style": hair_style,
+		"has_headband": has_headband,
+		"yaw": rng.randf_range(-0.14, 0.14),
+	}
+
+
+static func _add_lock(parent: Node3D, m: Material, pos: Vector3, scl: Vector3, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = _lock_mesh
+	mi.material_override = m
+	mi.position = pos
+	mi.scale = scl
+	mi.rotation_degrees = rot_deg
+	parent.add_child(mi)
+	return mi
+
+
+static func build_rtw_head_node(
+	face_key: String,
+	hair_style: int,
+	hair_col: Color,
+	skin_tint: Color = Color.WHITE,
+	has_headband: bool = false,
+	headband_col: Color = Color(0.95, 0.96, 1.0),
+	high_res: bool = true
+) -> Node3D:
+	_ensure_shared_hair_meshes()
+	var head_root: Node3D = Node3D.new()
+
+	# 1) 雕刻 3D 頭雕＋高解析繪製半寫實人面貼圖
+	var head_mi: MeshInstance3D = MeshInstance3D.new()
+	head_mi.mesh = get_sculpted_head_mesh(high_res)
+	head_mi.material_override = make_face_material(face_key, skin_tint)
+	head_root.add_child(head_mi)
+
+	# 2) 圓潤立體雙耳（完美吻合面孔膚色）
+	var m_ear: StandardMaterial3D = StandardMaterial3D.new()
+	m_ear.albedo_color = (get_base_skin_color(face_key) * skin_tint).darkened(0.06)
+	m_ear.roughness = 0.64
+	for side: float in [-1.0, 1.0]:
+		var ear_mi: MeshInstance3D = MeshInstance3D.new()
+		ear_mi.mesh = _ear_mesh
+		ear_mi.material_override = m_ear
+		ear_mi.position = Vector3(side * 0.295, -0.02, -0.02)
+		ear_mi.scale = Vector3(0.45, 1.05, 0.72)
+		head_root.add_child(ear_mi)
+
+	# 3) 柔順髮絲紋理多層 3D 髮束造型！
+	var m_hair: StandardMaterial3D = make_hair_material(hair_col)
+	var m_hair_dark: StandardMaterial3D = make_hair_material(hair_col.darkened(0.16))
+
+	if hair_style == 99:
+		# ★ SEGA 新創造球會 RTW 秘書專屬：蓬鬆栗棕色斜分波波頭＋雙頰柔順瀏海髮束 (還原參考圖！)
+		var crown: MeshInstance3D = MeshInstance3D.new()
+		crown.mesh = _cap_mesh
+		crown.material_override = m_hair
+		crown.position = Vector3(0.0, 0.085, -0.055)
+		crown.scale = Vector3(1.10, 0.96, 1.08)
+		head_root.add_child(crown)
+		# 後腦飽滿層次波波頭
+		_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.10, -0.22), Vector3(2.85, 2.30, 1.55), Vector3(8, 0, 0))
+		_add_lock(head_root, m_hair, Vector3(-0.22, -0.11, -0.15), Vector3(1.35, 2.15, 1.25), Vector3(5, -18, 12))
+		_add_lock(head_root, m_hair, Vector3(0.22, -0.11, -0.15), Vector3(1.35, 2.15, 1.25), Vector3(5, 18, -12))
+		# 斜分微捲長瀏海（右側主片斜掃、左側柔和修臉髮束，完全露出明亮大眼！）
+		_add_lock(head_root, m_hair, Vector3(0.14, 0.24, 0.20), Vector3(1.65, 1.15, 0.85), Vector3(-12, 18, -28))
+		_add_lock(head_root, m_hair, Vector3(0.25, 0.12, 0.18), Vector3(0.95, 1.65, 0.78), Vector3(-8, 22, -16))
+		_add_lock(head_root, m_hair, Vector3(-0.19, 0.22, 0.19), Vector3(1.30, 1.05, 0.80), Vector3(-10, -16, 26))
+		# 雙頰修臉自然髮尾
+		_add_lock(head_root, m_hair, Vector3(-0.31, -0.04, 0.07), Vector3(0.72, 2.15, 0.88), Vector3(6, -12, 11))
+		_add_lock(head_root, m_hair, Vector3(0.31, -0.04, 0.07), Vector3(0.72, 2.15, 0.88), Vector3(6, 12, -11))
+		_add_lock(head_root, m_hair_dark, Vector3(-0.28, -0.18, 0.04), Vector3(0.55, 1.15, 0.65), Vector3(12, -10, -14))
+		_add_lock(head_root, m_hair_dark, Vector3(0.28, -0.18, 0.04), Vector3(0.55, 1.15, 0.65), Vector3(12, 10, 14))
+	elif hair_style == 9:
+		# 俐落運動平頭 (經典羅納度／施丹硬朗風)
+		var buzz: MeshInstance3D = MeshInstance3D.new()
+		buzz.mesh = _cap_mesh
+		buzz.material_override = m_hair_dark
+		buzz.position = Vector3(0.0, 0.065, -0.035)
+		buzz.scale = Vector3(0.96, 0.88, 0.96)
+		head_root.add_child(buzz)
+	else:
+		# 通用柔順底層髮冠
+		var cap: MeshInstance3D = MeshInstance3D.new()
+		cap.mesh = _cap_mesh
+		cap.material_override = m_hair
+		cap.position = Vector3(0.0, 0.085, -0.05)
+		cap.scale = Vector3(1.03, 0.92, 1.04)
+		head_root.add_child(cap)
+		# 後腦與鬢角自然銜接
+		_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.04, -0.22), Vector3(2.35, 1.60, 1.20))
+		_add_lock(head_root, m_hair_dark, Vector3(-0.28, 0.05, 0.01), Vector3(0.45, 1.10, 0.65), Vector3(0, 0, 8))
+		_add_lock(head_root, m_hair_dark, Vector3(0.28, 0.05, 0.01), Vector3(0.45, 1.10, 0.65), Vector3(0, 0, -8))
+
+		match hair_style:
+			0:
+				# 經典日系斜掃帥氣瀏海
+				_add_lock(head_root, m_hair, Vector3(-0.11, 0.25, 0.19), Vector3(1.55, 0.82, 0.80), Vector3(-10, -10, 20))
+				_add_lock(head_root, m_hair, Vector3(0.15, 0.24, 0.18), Vector3(1.35, 0.78, 0.78), Vector3(-10, 12, -16))
+				_add_lock(head_root, m_hair, Vector3(0.02, 0.30, 0.12), Vector3(1.50, 0.72, 0.95), Vector3(-8, 0, 6))
+			1:
+				# 2002 熱血刺蝟頭 / 動感豎髮
+				for s: int in range(-2, 3):
+					var sx_p: float = float(s) * 0.095
+					_add_lock(head_root, m_hair, Vector3(sx_p, 0.35 - absf(sx_p) * 0.28, 0.10 - absf(sx_p) * 0.18), Vector3(0.62, 1.15, 0.62), Vector3(-18, 0, -sx_p * 75.0))
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.26, 0.20), Vector3(1.25, 0.58, 0.68), Vector3(-16, 0, 0))
+			2:
+				# 2002 經典中分男神長瀏海
+				_add_lock(head_root, m_hair, Vector3(-0.16, 0.23, 0.20), Vector3(1.25, 1.15, 0.78), Vector3(-12, -18, 28))
+				_add_lock(head_root, m_hair, Vector3(0.16, 0.23, 0.20), Vector3(1.25, 1.15, 0.78), Vector3(-12, 18, -28))
+				_add_lock(head_root, m_hair, Vector3(-0.27, 0.06, 0.10), Vector3(0.55, 1.35, 0.72), Vector3(0, -12, 10))
+				_add_lock(head_root, m_hair, Vector3(0.27, 0.06, 0.10), Vector3(0.55, 1.35, 0.72), Vector3(0, 12, -10))
+			3:
+				# 陽光清新短碎髮
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.27, 0.17), Vector3(1.75, 0.62, 0.85), Vector3(-8, 0, 0))
+				_add_lock(head_root, m_hair, Vector3(-0.14, 0.25, 0.17), Vector3(0.95, 0.58, 0.72), Vector3(-6, -12, 14))
+				_add_lock(head_root, m_hair, Vector3(0.14, 0.25, 0.17), Vector3(0.95, 0.58, 0.72), Vector3(-6, 12, -14))
+			4:
+				# 穩重側分隊長波浪髮
+				_add_lock(head_root, m_hair, Vector3(0.08, 0.29, 0.16), Vector3(1.85, 0.76, 0.92), Vector3(-10, 8, -14))
+				_add_lock(head_root, m_hair, Vector3(-0.22, 0.21, 0.14), Vector3(0.85, 0.82, 0.74), Vector3(-6, -14, 18))
+			5:
+				# 瀟灑飄逸長髮中場／球王馬尾感
+				_add_lock(head_root, m_hair, Vector3(-0.15, 0.23, 0.20), Vector3(1.20, 1.05, 0.78), Vector3(-10, -14, 24))
+				_add_lock(head_root, m_hair, Vector3(0.15, 0.23, 0.20), Vector3(1.20, 1.05, 0.78), Vector3(-10, 14, -24))
+				_add_lock(head_root, m_hair_dark, Vector3(-0.29, -0.06, -0.04), Vector3(0.75, 2.20, 0.95), Vector3(8, -10, 10))
+				_add_lock(head_root, m_hair_dark, Vector3(0.29, -0.06, -0.04), Vector3(0.75, 2.20, 0.95), Vector3(8, 10, -10))
+				_add_lock(head_root, m_hair_dark, Vector3(0.0, -0.14, -0.25), Vector3(2.45, 2.25, 1.15), Vector3(14, 0, 0))
+			6:
+				# 霸氣貝克漢姆 2002 雞冠莫霍克頭
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.36, 0.08), Vector3(0.78, 1.35, 1.85), Vector3(-12, 0, 0))
+				_add_lock(head_root, m_hair, Vector3(0.0, 0.30, 0.20), Vector3(0.72, 0.88, 0.88), Vector3(-22, 0, 0))
+			7:
+				# 蓬鬆捲髮／自然微捲運動頭
+				for k: int in range(7):
+					var ang: float = -1.25 + float(k) * 0.42
+					_add_lock(head_root, m_hair, Vector3(sin(ang) * 0.26, 0.26 + cos(ang) * 0.08, cos(ang) * 0.14), Vector3(0.95, 0.95, 0.95))
+			_:
+				# 8: 成熟領隊／名嘴精煉側分髮型
+				_add_lock(head_root, m_hair, Vector3(0.06, 0.27, 0.15), Vector3(1.85, 0.72, 0.96), Vector3(-6, 6, -10))
+				_add_lock(head_root, m_hair_dark, Vector3(-0.22, 0.19, 0.12), Vector3(0.82, 0.72, 0.78), Vector3(0, -10, 12))
+
+	# 4) 選配運動頭帶
+	if has_headband and hair_style != 99:
+		var band: CylinderMesh = CylinderMesh.new()
+		band.top_radius = 0.312
+		band.bottom_radius = 0.316
+		band.height = 0.052
+		band.radial_segments = 20
+		var b_mi: MeshInstance3D = MeshInstance3D.new()
+		b_mi.mesh = band
+		var m_band: StandardMaterial3D = StandardMaterial3D.new()
+		m_band.albedo_color = headband_col
+		m_band.roughness = 0.45
+		b_mi.material_override = m_band
+		b_mi.position = Vector3(0.0, 0.175, -0.01)
+		b_mi.rotation_degrees = Vector3(-10, 0, 0)
+		head_root.add_child(b_mi)
+
+	return head_root

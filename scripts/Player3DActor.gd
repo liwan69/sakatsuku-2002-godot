@@ -75,11 +75,13 @@ var _l_glove_mi: MeshInstance3D
 var _r_glove_mi: MeshInstance3D
 var _l_sock_cuff_mi: MeshInstance3D
 var _r_sock_cuff_mi: MeshInstance3D
+var _head_mi: MeshInstance3D
 var _hair_mi: MeshInstance3D
 
 var _mat_jersey: StandardMaterial3D
 var _mat_stripe: StandardMaterial3D
 var _mat_shorts: StandardMaterial3D
+var _mat_face: StandardMaterial3D
 var _mat_hair: StandardMaterial3D
 var _mat_select_ring: StandardMaterial3D
 var _mat_hikari_ring: StandardMaterial3D
@@ -286,8 +288,21 @@ func _ensure_built() -> void:
 	_mat_shorts.roughness = 0.70
 
 	_mat_hair = StandardMaterial3D.new()
-	_mat_hair.albedo_color = HAIR_PALETTE[0]
-	_mat_hair.roughness = 0.78
+	_mat_hair.albedo_color = HAIR_PALETTE[0].lightened(0.14)
+	_mat_hair.roughness = 0.56
+	_mat_hair.metallic = 0.06
+	var h_tex: Texture2D = RTWHeadBuilder.get_hair_strand_texture()
+	if h_tex != null:
+		_mat_hair.albedo_texture = h_tex
+
+	_mat_face = StandardMaterial3D.new()
+	_mat_face.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	_mat_face.roughness = 0.66
+	var def_face_tex: Texture2D = RTWHeadBuilder.get_face_texture("face_jp_young")
+	if def_face_tex != null:
+		_mat_face.albedo_texture = def_face_tex
+	else:
+		_mat_face.albedo_color = Color(0.95, 0.78, 0.64, 1.0)
 
 	_mat_bar_fill = StandardMaterial3D.new()
 	_mat_bar_fill.albedo_color = Color(0.18, 0.72, 1.0, 1.0)
@@ -361,7 +376,7 @@ func _ensure_built() -> void:
 	_l_arm = _build_arm("LeftArm", -0.30, true)
 	_r_arm = _build_arm("RightArm", 0.30, false)
 
-	# --- NECK + HEAD + HAIR CAP ---
+	# --- NECK + SCULPTED SEGA SAKATSUKU RTW 3D HEAD + SILKY HAIR ---
 	var neck_mi: MeshInstance3D = MeshInstance3D.new()
 	neck_mi.name = "Neck"
 	neck_mi.mesh = _mesh_neck
@@ -371,21 +386,32 @@ func _ensure_built() -> void:
 
 	_head_node = Node3D.new()
 	_head_node.name = "HeadNode"
-	_head_node.position = Vector3(0.0, 1.66, 0.0)
+	_head_node.position = Vector3(0.0, 1.72, 0.0)
 	_body_root.add_child(_head_node)
 
-	var head_mi: MeshInstance3D = MeshInstance3D.new()
-	head_mi.name = "HeadMesh"
-	head_mi.mesh = _mesh_head
-	head_mi.material_override = _mat_skin_shared
-	_head_node.add_child(head_mi)
+	_head_mi = MeshInstance3D.new()
+	_head_mi.name = "HeadMesh"
+	_head_mi.mesh = RTWHeadBuilder.get_sculpted_head_mesh(false)
+	_head_mi.scale = Vector3(0.68, 0.68, 0.68)
+	_head_mi.material_override = _mat_face
+	_head_node.add_child(_head_mi)
 
 	_hair_mi = MeshInstance3D.new()
 	_hair_mi.name = "HairCap"
 	_hair_mi.mesh = _mesh_hair
 	_hair_mi.material_override = _mat_hair
-	_hair_mi.position = Vector3(0.0, 0.075, -0.02)
+	_hair_mi.position = Vector3(0.0, 0.095, -0.042)
+	_hair_mi.scale = Vector3(1.18, 1.18, 1.18)
 	_head_node.add_child(_hair_mi)
+
+	var bangs_mi: MeshInstance3D = MeshInstance3D.new()
+	bangs_mi.name = "HairBangs"
+	bangs_mi.mesh = _mesh_hair
+	bangs_mi.material_override = _mat_hair
+	bangs_mi.position = Vector3(0.0, 0.145, 0.085)
+	bangs_mi.scale = Vector3(0.95, 0.62, 0.65)
+	bangs_mi.rotation_degrees = Vector3(24.0, 0.0, 0.0)
+	_head_node.add_child(bangs_mi)
 
 	# --- GOLDEN FLOOR SELECTION RING (Formation View) ---
 	_select_ring = MeshInstance3D.new()
@@ -597,7 +623,7 @@ func configure(
 	if _r_glove_mi != null:
 		_r_glove_mi.visible = is_gk
 
-	# Deterministic varied hair color from player name
+	# Deterministic varied hair color & SEGA Sakatsuku RTW sculpted face from player name
 	var h_val: int = absi(p_name.hash()) if not p_name.is_empty() else (get_instance_id() % 97)
 	var h_roll: int = h_val % 10
 	var hair_idx: int = 0
@@ -609,7 +635,31 @@ func configure(
 		hair_idx = 2
 	else:
 		hair_idx = 3
-	_mat_hair.albedo_color = HAIR_PALETTE[hair_idx]
+	_mat_hair.albedo_color = HAIR_PALETTE[hair_idx].lightened(0.14)
+
+	if _mat_face != null:
+		var face_keys: Array[String] = [
+			"face_jp_young",
+			"face_jp_fierce",
+			"face_jp_young",
+			"face_euro_young",
+			"face_euro_veteran",
+			"face_latin_star",
+			"face_african_star",
+		]
+		# Match East Asian vs foreign names cleanly when name is available
+		var fkey: String = face_keys[(h_val / 7) % face_keys.size()]
+		if not p_name.is_empty():
+			if p_name.contains("・") or p_name.contains("迪") or p_name.contains("巴") or p_name.contains("朗") or p_name.contains("馬") or p_name.contains("韋") or p_name.contains("施") or p_name.contains("柏") or p_name.contains("古") or p_name.contains("法"):
+				var intl_keys: Array[String] = ["face_euro_young", "face_euro_veteran", "face_latin_star", "face_african_star"]
+				fkey = intl_keys[(h_val / 5) % intl_keys.size()]
+			else:
+				var jp_keys: Array[String] = ["face_jp_young", "face_jp_fierce"]
+				fkey = jp_keys[(h_val / 3) % jp_keys.size()]
+		var f_tex: Texture2D = RTWHeadBuilder.get_face_texture(fkey)
+		if f_tex != null:
+			_mat_face.albedo_texture = f_tex
+			_mat_face.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 
 	set_label_text(p_name, show_label and not p_name.is_empty())
 
