@@ -142,6 +142,7 @@ var _hikari_duration: float = 1.55
 var _action_type: String = ""
 var _action_timer: float = 0.0
 var _action_duration: float = 0.65
+var _overhead_ui_scale: float = 1.0
 
 
 static func _ensure_shared_resources() -> void:
@@ -1013,6 +1014,27 @@ func set_selected(sel: bool) -> void:
 			_select_ring.scale = Vector3.ONE
 
 
+func set_overhead_ui_scale(ui_scale: float) -> void:
+	_ensure_built()
+	_overhead_ui_scale = clampf(ui_scale, 0.65, 2.2)
+	var extra_y: float = (_overhead_ui_scale - 1.0) * 0.28
+	if _name_label != null:
+		_name_label.pixel_size = 0.0105 * _overhead_ui_scale
+		_name_label.position.y = 2.26 + extra_y
+	if _label_border_mi != null:
+		_label_border_mi.position.y = 2.26 + extra_y
+	if _label_bg_mi != null:
+		_label_bg_mi.position.y = 2.26 + extra_y
+	if _stamina_bg_mi != null:
+		_stamina_bg_mi.position.y = 2.00 + extra_y * 0.65
+		_stamina_bg_mi.scale = Vector3(1.18 * _overhead_ui_scale, 0.24 * _overhead_ui_scale, 1.0)
+	if _stamina_fill_mi != null:
+		_stamina_fill_mi.position.y = 2.00 + extra_y * 0.65
+	if _card_badge_mi != null:
+		_card_badge_mi.position.y = 2.58 + extra_y * 1.25
+		_card_badge_mi.scale = Vector3(0.24 * _overhead_ui_scale, 0.52 * _overhead_ui_scale, 1.0)
+
+
 func set_label_text(txt: String, show: bool) -> void:
 	_ensure_built()
 	if _name_label == null:
@@ -1025,9 +1047,9 @@ func set_label_text(txt: String, show: bool) -> void:
 		_label_bg_mi.visible = vis
 		if vis:
 			# Dynamically size crisp black-box white-frame pill around CJK / ASCII text
-			var w: float = clampf(float(txt.length()) * 0.25 + 0.36, 0.78, 3.4)
-			_label_border_mi.scale = Vector3(w + 0.08, 1.16, 1.0)
-			_label_bg_mi.scale = Vector3(w, 1.0, 1.0)
+			var w: float = clampf(float(txt.length()) * 0.25 + 0.36, 0.78, 3.4) * _overhead_ui_scale
+			_label_border_mi.scale = Vector3(w + 0.08 * _overhead_ui_scale, 1.16 * _overhead_ui_scale, 1.0)
+			_label_bg_mi.scale = Vector3(w, 1.0 * _overhead_ui_scale, 1.0)
 	if not vis:
 		if _stamina_bg_mi != null:
 			_stamina_bg_mi.visible = false
@@ -1049,7 +1071,7 @@ func set_match_hud(p_name: String, show_name: bool, stamina_ratio: float, yellow
 		_stamina_fill_mi.visible = show_name
 		if show_name:
 			var r: float = clampf(stamina_ratio, 0.04, 1.0)
-			_stamina_fill_mi.scale = Vector3(1.12 * r, 0.16, 1.0)
+			_stamina_fill_mi.scale = Vector3(1.12 * r * _overhead_ui_scale, 0.16 * _overhead_ui_scale, 1.0)
 			if r >= 0.60:
 				_mat_stamina_fill.albedo_color = Color(0.22, 0.92, 0.38, 0.98)
 			elif r >= 0.35:

@@ -287,10 +287,12 @@ const ATTACK_PATTERNS: Array = [
 const PITCH_W: float = 34.0
 const PITCH_D: float = 22.0
 const GOAL_X: float = 15.6
-const GOAL_HALF_W: float = 2.15
-const GOAL_H: float = 2.15
-const GOAL_DEPTH: float = 1.45
+const GOAL_HALF_W: float = 2.05
+const GOAL_H: float = 1.56
+const GOAL_DEPTH: float = 1.32
 const PLAY_Z_LIMIT: float = 9.6
+const MATCH_ACTOR_SCALE: float = 0.54
+const BALL_R: float = 0.145
 
 # Complex Anchor Coordinates
 const OFFICE_CENTER: Vector3 = Vector3(0.0, 0.0, 120.0)
@@ -536,7 +538,7 @@ var _goal_scorers_ids: Array = []
 var _assisters_ids: Array = []
 
 # Match Ball Physics State
-var _ball_pos: Vector3 = Vector3(0.0, 0.26, 0.0)
+var _ball_pos: Vector3 = Vector3(0.0, BALL_R, 0.0)
 var _ball_vel: Vector3 = Vector3.ZERO
 var _ball_owner_idx: int = -1
 var _ball_last_team: int = 0
@@ -1871,8 +1873,8 @@ func _build_match_vfx_nodes(parent: Node3D) -> void:
 	_ball_trail_nodes.clear()
 	_ball_trail_pos.clear()
 	var tr_sphere: SphereMesh = SphereMesh.new()
-	tr_sphere.radius = 0.19
-	tr_sphere.height = 0.38
+	tr_sphere.radius = 0.11
+	tr_sphere.height = 0.22
 	tr_sphere.radial_segments = 8
 	tr_sphere.rings = 4
 	for i: int in range(6):
@@ -1890,7 +1892,7 @@ func _build_match_vfx_nodes(parent: Node3D) -> void:
 		t_mi.visible = false
 		parent.add_child(t_mi)
 		_ball_trail_nodes.append(t_mi)
-		_ball_trail_pos.append(Vector3(0.0, 0.25, 0.0))
+		_ball_trail_pos.append(Vector3(0.0, BALL_R, 0.0))
 
 
 func _build_supporter_banners(parent: Node3D) -> void:
@@ -2585,25 +2587,27 @@ func set_prematch_club_flags(home_id: String, home_primary: Color, player_style:
 		_prematch_away_segs[i].material_override = a_m
 
 
-func _create_soccer_ball_mesh() -> MeshInstance3D:
+func _create_soccer_ball_mesh(radius: float = 0.22) -> MeshInstance3D:
 	var ball_mi: MeshInstance3D = MeshInstance3D.new()
 	var sm: SphereMesh = SphereMesh.new()
-	sm.radius = 0.26
-	sm.height = 0.52
+	sm.radius = radius
+	sm.height = radius * 2.0
 	sm.radial_segments = 14
 	sm.rings = 8
 	ball_mi.mesh = sm
 	ball_mi.material_override = _mat_ball_white
 
+	var patch_s: float = radius * 0.50
+	var patch_d: float = radius * 0.85
 	var pm: BoxMesh = BoxMesh.new()
-	pm.size = Vector3(0.13, 0.13, 0.13)
+	pm.size = Vector3(patch_s, patch_s, patch_s)
 	var dirs: Array[Vector3] = [
-		Vector3(0.0, 0.22, 0.0),
-		Vector3(0.0, -0.22, 0.0),
-		Vector3(0.22, 0.0, 0.0),
-		Vector3(-0.22, 0.0, 0.0),
-		Vector3(0.0, 0.0, 0.22),
-		Vector3(0.0, 0.0, -0.22),
+		Vector3(0.0, patch_d, 0.0),
+		Vector3(0.0, -patch_d, 0.0),
+		Vector3(patch_d, 0.0, 0.0),
+		Vector3(-patch_d, 0.0, 0.0),
+		Vector3(0.0, 0.0, patch_d),
+		Vector3(0.0, 0.0, -patch_d),
 	]
 	for d in dirs:
 		var dot_mi: MeshInstance3D = MeshInstance3D.new()
@@ -2932,18 +2936,18 @@ func _build_match_stage() -> void:
 
 	_ball_node = Node3D.new()
 	_ball_node.name = "MatchBall"
-	_ball_node.position = Vector3(0.0, 0.26, 0.0)
+	_ball_node.position = Vector3(0.0, BALL_R, 0.0)
 	_match_root.add_child(_ball_node)
 
-	_ball_mesh = _create_soccer_ball_mesh()
+	_ball_mesh = _create_soccer_ball_mesh(BALL_R)
 	_ball_node.add_child(_ball_mesh)
 
 	# Grounded turf shadow disc under soccer ball
 	_ball_shadow = MeshInstance3D.new()
 	var bsm: CylinderMesh = CylinderMesh.new()
-	bsm.top_radius = 0.32
-	bsm.bottom_radius = 0.32
-	bsm.height = 0.018
+	bsm.top_radius = 0.18
+	bsm.bottom_radius = 0.18
+	bsm.height = 0.016
 	bsm.radial_segments = 12
 	_ball_shadow.mesh = bsm
 	_ball_shadow.material_override = _mat_shadow_disc
@@ -2964,15 +2968,15 @@ func _build_match_stage() -> void:
 	_ball_sparks.scale_amount_min = 0.6
 	_ball_sparks.scale_amount_max = 1.2
 	var spark_mesh: BoxMesh = BoxMesh.new()
-	spark_mesh.size = Vector3(0.14, 0.14, 0.14)
+	spark_mesh.size = Vector3(0.08, 0.08, 0.08)
 	spark_mesh.material = _mat_gold_unshaded
 	_ball_sparks.mesh = spark_mesh
 	_ball_node.add_child(_ball_sparks)
 
 	_carrier_ring = MeshInstance3D.new()
 	var crm: TorusMesh = TorusMesh.new()
-	crm.inner_radius = 0.48
-	crm.outer_radius = 0.62
+	crm.inner_radius = 0.26
+	crm.outer_radius = 0.36
 	crm.rings = 16
 	crm.ring_segments = 8
 	_carrier_ring.mesh = crm
@@ -2981,7 +2985,7 @@ func _build_match_stage() -> void:
 	cr_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cr_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_carrier_ring.material_override = cr_mat
-	_carrier_ring.position = Vector3(0.0, 0.05, 0.0)
+	_carrier_ring.position = Vector3(0.0, 0.04, 0.0)
 	_carrier_ring.visible = false
 	_match_root.add_child(_carrier_ring)
 
@@ -2996,6 +3000,8 @@ func _build_match_stage() -> void:
 				kit_c = Color(0.95, 0.78, 0.12, 1.0) if team == 0 else Color(0.22, 0.86, 0.36, 1.0)
 			var shorts_c: Color = Color(0.96, 0.97, 0.99, 1.0) if team == 0 else Color(0.12, 0.16, 0.26, 1.0)
 			actor.configure(kit_c, shorts_c, is_gk, "", false, team == 1)
+			actor.scale = Vector3(MATCH_ACTOR_SCALE, MATCH_ACTOR_SCALE, MATCH_ACTOR_SCALE)
+			actor.set_overhead_ui_scale(1.50)
 			actor.hide_stat_bar()
 			_match_root.add_child(actor)
 
@@ -3436,7 +3442,7 @@ func start_match(state: GameState, fix: Dictionary, view_mode: String = "highlig
 	_net_ripple_right = 0.0
 	for bi: int in range(_ball_trail_nodes.size()):
 		_ball_trail_nodes[bi].visible = false
-		_ball_trail_pos[bi] = Vector3(0.0, 0.25, 0.0)
+		_ball_trail_pos[bi] = Vector3(0.0, BALL_R, 0.0)
 	if _stadium_jumbotron_label != null:
 		_stadium_jumbotron_label.text = "%s  0 - 0  %s" % [_club_name, _opp_name]
 
@@ -3786,10 +3792,10 @@ func trigger_penalty_kick_visual(is_my_kick: bool, scored: bool, dir_idx: int) -
 	var spot_x: float = target_x - (4.8 if is_my_kick else -4.8)
 	var target_z: float = -2.2 if dir_idx == 0 else (2.2 if dir_idx == 2 else 0.0)
 	_ball_owner_idx = -1
-	_ball_pos = Vector3(spot_x, 0.26, 0.0)
-	_ball_vel = Vector3((target_x - spot_x) * 3.8, 2.2 if scored else 3.2, target_z * 2.6)
+	_ball_pos = Vector3(spot_x, BALL_R, 0.0)
+	_ball_vel = Vector3((target_x - spot_x) * 3.8, 1.8 if scored else 2.5, target_z * 2.4)
 	_ball_is_shot = true
-	_goal_focus_pos = Vector3(target_x * 0.85, 1.0, 0.0)
+	_goal_focus_pos = Vector3(target_x * 0.85, 0.65, 0.0)
 	_goal_zoom_timer = 1.15
 	var gk_idx: int = 11 if is_my_kick else 0
 	if gk_idx < _agents.size():
@@ -4142,7 +4148,7 @@ func _reset_kickoff(kickoff_team: int) -> void:
 	else:
 		_ball_owner_idx = -1
 
-	_ball_pos = Vector3(0.0, 0.26, 0.0)
+	_ball_pos = Vector3(0.0, BALL_R, 0.0)
 	_ball_vel = Vector3.ZERO
 	_ball_in_goal_side = 0
 	_ball_last_team = kickoff_team
@@ -4442,7 +4448,7 @@ func _step_full_match_open_play(dt: float) -> void:
 	c_agent["vel"] = cvel
 	c_pos = c_agent["pos"] as Vector3
 
-	var desired_ball: Vector3 = Vector3(c_pos.x + dir * 0.48, 0.26, c_pos.z)
+	var desired_ball: Vector3 = Vector3(c_pos.x + dir * 0.32, BALL_R, c_pos.z)
 	var ball_diff: Vector3 = desired_ball - _ball_pos
 	_ball_pos = _ball_pos.lerp(desired_ball, clampf(dt * 7.5, 0.0, 1.0))
 	_ball_vel = ball_diff * 4.2
@@ -4479,7 +4485,7 @@ func _step_full_match_open_play(dt: float) -> void:
 		var target: Vector3 = bp
 		if i == best_m:
 			target = Vector3(
-				clampf(c_pos.x + dir * 1.45, -14.2, 14.2),
+				clampf(c_pos.x + dir * 1.35, -14.2, 14.2),
 				0.0,
 				clampf(c_pos.z, -PLAY_Z_LIMIT + 0.8, PLAY_Z_LIMIT - 0.8)
 			)
@@ -4501,7 +4507,7 @@ func _step_fast_forward_ambient(dt: float) -> void:
 	var wave_x: float = sin(_world_time * 2.1) * 5.2
 	var wave_z: float = cos(_world_time * 1.5) * 3.8
 	_ball_owner_idx = -1
-	_ball_pos = _ball_pos.lerp(Vector3(wave_x, 0.26, wave_z), clampf(dt * 3.5, 0.0, 1.0))
+	_ball_pos = _ball_pos.lerp(Vector3(wave_x, BALL_R, wave_z), clampf(dt * 3.5, 0.0, 1.0))
 	_ball_vel = Vector3(cos(_world_time * 2.1) * 5.0, 0.0, -sin(_world_time * 1.5) * 3.5)
 	for i in range(_agents.size()):
 		var a: Dictionary = _agents[i] as Dictionary
@@ -4909,7 +4915,7 @@ func _start_next_highlight() -> void:
 		_hl_stage = 1
 		_hl_stage_timer = 0.95 if pat_id != "penalty_kick" else 1.10
 		_ball_owner_idx = creator_idx
-		_ball_pos = Vector3(c_pos.x + dir * 0.45, 0.26, c_pos.z)
+		_ball_pos = Vector3(c_pos.x + dir * 0.30, BALL_R, c_pos.z)
 		highlight_state_changed.emit(true, pat_tag, "%d' %s・%s" % [int(_minute), att_team_lbl, pat_name])
 		commentary_posted.emit(pat_tag, "【精彩鏡頭 %d'】%s！" % [int(_minute), att_team_lbl] + (String(pat["setup_txt"]) % c_name))
 	else:
@@ -4938,7 +4944,7 @@ func _start_next_highlight() -> void:
 		_hl_buildup_idx = 0
 		_hl_stage_timer = 0.52
 		_ball_owner_idx = builder_idx
-		_ball_pos = Vector3(b_pos.x + dir * 0.45, 0.26, b_pos.z)
+		_ball_pos = Vector3(b_pos.x + dir * 0.30, BALL_R, b_pos.z)
 		if is_def_hl:
 			highlight_state_changed.emit(true, pat_tag, "%d' %s 防守焦點・%s" % [int(_minute), def_team_lbl, pat_name])
 			commentary_posted.emit(pat_tag, "【防守焦點 %d'】%s 步步進逼組織攻勢，%s 防線嚴陣以待！" % [int(_minute), att_team_lbl, def_team_lbl])
@@ -5100,10 +5106,10 @@ func _step_active_highlight(dt: float) -> void:
 				_move_agent_toward(shooter_idx, s_target, 5.4, dt)
 				_move_agent_toward(defender_idx, ((_agents[shooter_idx] as Dictionary)["pos"] as Vector3) + Vector3(dir * 0.9, 0.0, 0.4), 5.6, dt)
 				_ball_pos += _ball_vel * dt
-				if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+				if _ball_pos.y > BALL_R or _ball_vel.y > 0.0:
 					_ball_vel.y -= 12.5 * dt
-					if _ball_pos.y < 0.26:
-						_ball_pos.y = 0.26
+					if _ball_pos.y < BALL_R:
+						_ball_pos.y = BALL_R
 						_ball_vel.y = 0.0
 				_hl_pass_timer -= dt
 				var recv_pos: Vector3 = (_agents[t_idx] as Dictionary)["pos"] as Vector3
@@ -5197,15 +5203,15 @@ func _step_active_highlight(dt: float) -> void:
 				_move_agent_toward(shooter_idx, clear_pt + Vector3(-dir * 0.7, 0.0, 0.3), 7.2, dt)
 				_ball_pos += _ball_vel * dt
 				_ball_vel.y -= 11.5 * dt
-				_ball_pos.y = maxf(0.26, _ball_pos.y)
+				_ball_pos.y = maxf(BALL_R, _ball_pos.y)
 				_hl_stage_timer -= dt
 				if _hl_stage_timer <= 0.0:
 					_hl_def_highlights_count += 1
 					_ball_owner_idx = -1
 					_ball_last_team = 1 - team
 					_ball_last_toucher_idx = defender_idx
-					_ball_pos.y = 2.05
-					_ball_vel = Vector3(-dir * 16.5, 5.8, float(_hl_cur["flank"]) * 4.2)
+					_ball_pos.y = 1.18
+					_ball_vel = Vector3(-dir * 16.5, 5.2, float(_hl_cur["flank"]) * 4.2)
 					_kick_spark_timer = 0.36
 					((_agents[defender_idx] as Dictionary)["actor"] as Player3DActor).trigger_header_clearance()
 					sfx_requested.emit("kick")
@@ -5283,9 +5289,9 @@ func _step_active_highlight(dt: float) -> void:
 			else:
 				_move_agent_toward(defender_idx, goal_pt, 10.2, dt)
 				_ball_pos += _ball_vel * dt
-				if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+				if _ball_pos.y > BALL_R or _ball_vel.y > 0.0:
 					_ball_vel.y -= 10.5 * dt
-					_ball_pos.y = maxf(0.26, _ball_pos.y)
+					_ball_pos.y = maxf(BALL_R, _ball_pos.y)
 				_hl_stage_timer -= dt
 				if _hl_stage_timer <= 0.0 or absf(_ball_pos.x) >= 14.6:
 					_hl_def_highlights_count += 1
@@ -5368,10 +5374,10 @@ func _step_active_highlight(dt: float) -> void:
 			_move_agent_toward(shooter_idx, s_target, 7.6, dt)
 			_move_agent_toward(defender_idx, s_target + Vector3(dir * 0.8, 0.0, 0.65), 6.0, dt)
 			_ball_pos += _ball_vel * dt
-			if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+			if _ball_pos.y > BALL_R or _ball_vel.y > 0.0:
 				_ball_vel.y -= 12.5 * dt
-				if _ball_pos.y < 0.26:
-					_ball_pos.y = 0.26
+				if _ball_pos.y < BALL_R:
+					_ball_pos.y = BALL_R
 					_ball_vel.y = 0.0
 			_ball_vel.z += _hl_ball_curve_z * dt
 
@@ -5393,7 +5399,7 @@ func _step_active_highlight(dt: float) -> void:
 		_move_agent_toward(poach_idx, _ball_pos, 9.2, dt)
 		_move_agent_toward(defender_idx, _ball_pos + Vector3(dir * 0.5, 0.0, 0.3), 7.4, dt)
 		_ball_pos += _ball_vel * dt
-		_ball_pos.y = maxf(0.26, _ball_pos.y)
+		_ball_pos.y = maxf(BALL_R, _ball_pos.y)
 		_ball_vel *= maxf(0.0, 1.0 - dt * 2.5)
 		if _hl_stage_timer <= 0.0:
 			_ball_assist_idx = creator_idx
@@ -5535,10 +5541,10 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 	var pat_id_s: String = String(_hl_cur.get("pat_id", ""))
 	var shooter_act: Player3DActor = a["actor"] as Player3DActor
 	if pat_id_s == "wing_cross_header" or pat_id_s == "corner_header":
-		_ball_pos.y = maxf(_ball_pos.y, 1.95)
+		_ball_pos.y = maxf(_ball_pos.y, 1.12)
 		shooter_act.trigger_header()
 	elif pat_id_s == "volley_strike" or pat_id_s == "bicycle_volley":
-		_ball_pos.y = maxf(_ball_pos.y, 1.35)
+		_ball_pos.y = maxf(_ball_pos.y, 0.78)
 		shooter_act.trigger_volley()
 	elif pat_id_s == "long_range_screamer" or pat_id_s == "free_kick_curve" or pat_id_s == "penalty_kick":
 		shooter_act.trigger_power_shot()
@@ -5561,10 +5567,10 @@ func _fire_highlight_shot(shooter_idx: int, pat: Dictionary, is_rebound_setup: b
 func _update_highlight_ball_flight(dt: float) -> void:
 	_ball_pos += _ball_vel * dt
 	_ball_vel.z += _hl_ball_curve_z * dt
-	if _ball_pos.y > 0.26 or _ball_vel.y > 0.0:
+	if _ball_pos.y > BALL_R or _ball_vel.y > 0.0:
 		_ball_vel.y -= 13.5 * dt
-		if _ball_pos.y <= 0.26:
-			_ball_pos.y = 0.26
+		if _ball_pos.y <= BALL_R:
+			_ball_pos.y = BALL_R
 			_ball_vel.y = absf(_ball_vel.y) * 0.35
 			if _ball_vel.y < 0.6:
 				_ball_vel.y = 0.0
@@ -5642,31 +5648,31 @@ func _update_highlight_ball_flight(dt: float) -> void:
 
 
 func _step_highlight_ambient_motion(dt: float) -> void:
-	if _ball_owner_idx < 0 and (_ball_pos.y > 0.255 or _ball_vel.length() > 0.05):
+	if _ball_owner_idx < 0 and (_ball_pos.y > BALL_R + 0.005 or _ball_vel.length() > 0.05):
 		_ball_pos += _ball_vel * dt
-		# Always apply gravity whenever ball is above grass — NEVER freezes floating in mid-air!
-		if _ball_pos.y > 0.25 or _ball_vel.y > 0.0:
+		# Always apply gravity whenever ball is above grass — NEVER freezes floating OR sinks underground!
+		if _ball_pos.y > BALL_R or _ball_vel.y > 0.0:
 			_ball_vel.y -= 15.2 * dt
-			if _ball_pos.y <= 0.25:
-				_ball_pos.y = 0.25
-				if _ball_vel.y < -1.2:
-					_ball_vel.y = absf(_ball_vel.y) * 0.34
-				else:
-					_ball_vel.y = 0.0
+		if _ball_pos.y <= BALL_R:
+			_ball_pos.y = BALL_R
+			if _ball_vel.y < -1.2:
+				_ball_vel.y = absf(_ball_vel.y) * 0.34
+			elif _ball_vel.y < 0.0:
+				_ball_vel.y = 0.0
 
 		# Real Goal-Cage Interior Physics: slams into white diamond net, ripples outward, falls to turf & rolls!
 		if _ball_in_goal_side != 0:
 			var g_sign: float = float(_ball_in_goal_side)
-			var back_limit: float = GOAL_X + GOAL_DEPTH - 0.26
-			var front_limit: float = GOAL_X + 0.16
-			var roof_limit: float = GOAL_H - 0.24
-			var side_limit: float = GOAL_HALF_W - 0.26
+			var back_limit: float = GOAL_X + GOAL_DEPTH - BALL_R - 0.04
+			var front_limit: float = GOAL_X + 0.12
+			var roof_limit: float = GOAL_H - BALL_R - 0.04
+			var side_limit: float = GOAL_HALF_W - BALL_R - 0.04
 
 			# Back net impact!
 			if g_sign > 0.0 and _ball_pos.x >= back_limit:
 				_ball_pos.x = back_limit
 				if _ball_vel.x > 0.4:
-					_net_hit_right = Vector2(clampf(_ball_pos.y, 0.25, GOAL_H - 0.2), clampf(_ball_pos.z, -GOAL_HALF_W + 0.2, GOAL_HALF_W - 0.2))
+					_net_hit_right = Vector2(clampf(_ball_pos.y, BALL_R, GOAL_H - 0.16), clampf(_ball_pos.z, -GOAL_HALF_W + 0.16, GOAL_HALF_W - 0.16))
 					_net_ripple_right = maxf(_net_ripple_right, 1.0)
 					_ball_vel.x = -_ball_vel.x * 0.20
 					_ball_vel.z *= 0.45
@@ -5676,7 +5682,7 @@ func _step_highlight_ambient_motion(dt: float) -> void:
 			elif g_sign < 0.0 and _ball_pos.x <= -back_limit:
 				_ball_pos.x = -back_limit
 				if _ball_vel.x < -0.4:
-					_net_hit_left = Vector2(clampf(_ball_pos.y, 0.25, GOAL_H - 0.2), clampf(_ball_pos.z, -GOAL_HALF_W + 0.2, GOAL_HALF_W - 0.2))
+					_net_hit_left = Vector2(clampf(_ball_pos.y, BALL_R, GOAL_H - 0.16), clampf(_ball_pos.z, -GOAL_HALF_W + 0.16, GOAL_HALF_W - 0.16))
 					_net_ripple_left = maxf(_net_ripple_left, 1.0)
 					_ball_vel.x = -_ball_vel.x * 0.20
 					_ball_vel.z *= 0.45
@@ -5707,11 +5713,11 @@ func _step_highlight_ambient_motion(dt: float) -> void:
 				_ball_vel.y = -absf(_ball_vel.y) * 0.25 - 0.6
 
 			# Stronger grass friction once ball drops onto turf inside goal
-			var drag: float = 2.8 if _ball_pos.y <= 0.28 else 0.75
+			var drag: float = 2.8 if _ball_pos.y <= BALL_R + 0.03 else 0.75
 			_ball_vel.x *= maxf(0.0, 1.0 - dt * drag)
 			_ball_vel.z *= maxf(0.0, 1.0 - dt * drag)
 		else:
-			var g_drag: float = 2.2 if _ball_pos.y <= 0.28 else 0.9
+			var g_drag: float = 2.2 if _ball_pos.y <= BALL_R + 0.03 else 0.9
 			_ball_vel.x *= maxf(0.0, 1.0 - dt * g_drag)
 			_ball_vel.z *= maxf(0.0, 1.0 - dt * g_drag)
 	for i in range(_agents.size()):
@@ -5759,10 +5765,10 @@ func _attach_ball_to_owner() -> void:
 	var right_v: Vector3 = Vector3(-fwd.z, 0.0, fwd.x)
 	var actor: Player3DActor = oa.get("actor") as Player3DActor
 	var ph: float = actor.get_dribble_phase() if actor != null else _world_time * 8.0
-	# Rhythmic foot-dribble touch: ball nudges forward on each foot tap (0.44m..0.82m) + gentle lateral sway!
-	var touch_dist: float = 0.48 + (0.28 * absf(sin(ph * 0.5)) * clampf(ospd / 6.0, 0.0, 1.0))
-	var lat_sway: float = sin(ph * 0.5) * 0.11 * clampf(ospd / 5.5, 0.0, 1.0)
-	var hop_y: float = 0.25 + (0.045 * maxf(0.0, sin(ph)) * clampf(ospd / 6.5, 0.0, 1.0))
+	# Rhythmic foot-dribble touch scaled cleanly to MATCH_ACTOR_SCALE (0.30m..0.48m ahead of boots!)
+	var touch_dist: float = 0.30 + (0.18 * absf(sin(ph * 0.5)) * clampf(ospd / 6.0, 0.0, 1.0))
+	var lat_sway: float = sin(ph * 0.5) * 0.07 * clampf(ospd / 5.5, 0.0, 1.0)
+	var hop_y: float = BALL_R + (0.028 * maxf(0.0, sin(ph)) * clampf(ospd / 6.5, 0.0, 1.0))
 	_ball_pos = Vector3(
 		opos.x + fwd.x * touch_dist + right_v.x * lat_sway,
 		hop_y,
@@ -5943,13 +5949,13 @@ func _record_goal_for_team(scoring_team: int, fast_skip: bool) -> void:
 		_ball_owner_idx = -1
 		var g_dir: float = 1.0 if scoring_team == 0 else -1.0
 		_ball_in_goal_side = 1 if scoring_team == 0 else -1
-		_ball_pos.x = g_dir * (GOAL_X + 0.35)
-		_ball_pos.y = clampf(_ball_pos.y, 0.32, GOAL_H - 0.35)
-		_ball_pos.z = clampf(_ball_pos.z, -GOAL_HALF_W + 0.35, GOAL_HALF_W - 0.35)
+		_ball_pos.x = g_dir * (GOAL_X + 0.28)
+		_ball_pos.y = clampf(_ball_pos.y, BALL_R + 0.08, GOAL_H - 0.22)
+		_ball_pos.z = clampf(_ball_pos.z, -GOAL_HALF_W + 0.22, GOAL_HALF_W - 0.22)
 		_ball_vel.x = g_dir * maxf(absf(_ball_vel.x), 12.5)
-		_ball_vel.y = clampf(_ball_vel.y, -2.0, 2.2)
+		_ball_vel.y = clampf(_ball_vel.y, -2.0, 1.8)
 		_ball_vel.z = clampf(_ball_vel.z, -3.2, 3.2)
-		var hit_v: Vector2 = Vector2(clampf(_ball_pos.y, 0.30, GOAL_H - 0.25), clampf(_ball_pos.z, -GOAL_HALF_W + 0.25, GOAL_HALF_W - 0.25))
+		var hit_v: Vector2 = Vector2(clampf(_ball_pos.y, BALL_R + 0.06, GOAL_H - 0.16), clampf(_ball_pos.z, -GOAL_HALF_W + 0.16, GOAL_HALF_W - 0.16))
 		if scoring_team == 0:
 			_net_hit_right = hit_v
 			_net_ripple_right = 1.0
@@ -6137,7 +6143,7 @@ func _sync_match_visuals(dt: float) -> void:
 		_ball_mesh.rotate_x(_ball_vel.z * dt * 2.2)
 
 	_ball_shadow.position = Vector3(_ball_pos.x, 0.025, _ball_pos.z)
-	var sh_scale: float = clampf(1.12 - (_ball_pos.y - 0.26) * 0.15, 0.45, 1.15)
+	var sh_scale: float = clampf(1.12 - (_ball_pos.y - BALL_R) * 0.18, 0.45, 1.15)
 	_ball_shadow.scale = Vector3(sh_scale, 1.0, sh_scale)
 
 	if _kick_spark_timer > 0.0:
@@ -6148,7 +6154,7 @@ func _sync_match_visuals(dt: float) -> void:
 
 	if _ball_owner_idx >= 0 and _ball_owner_idx < _agents.size() and not bool((_agents[_ball_owner_idx] as Dictionary).get("sent_off", false)):
 		var cpos: Vector3 = (_agents[_ball_owner_idx] as Dictionary)["pos"] as Vector3
-		_carrier_ring.position = Vector3(cpos.x, 0.05, cpos.z)
+		_carrier_ring.position = Vector3(cpos.x, 0.04, cpos.z)
 		_carrier_ring.visible = true
 	else:
 		_carrier_ring.visible = false
@@ -6189,53 +6195,53 @@ func _compute_camera_target() -> Array:
 	elif _camera_mode == "match":
 		lerp_spd = 4.2
 		if _hikari_timer > 0.25:
-			# 必殺絕技：場邊低角流暢環繞特寫！
-			lerp_spd = 6.2
-			desired_fov = 37.0
-			var ox: float = sin(_hikari_orbit_phase) * 2.2
-			var oz: float = cos(_hikari_orbit_phase) * 1.1
-			desired_pos = Vector3(
-				clampf(_hikari_focus_pos.x + 1.6 + ox, -14.8, 14.8),
-				2.35,
-				clampf(_hikari_focus_pos.z + 5.2 + oz, 2.0, 14.2)
-			)
-			desired_look = Vector3(_hikari_focus_pos.x, 1.18, _hikari_focus_pos.z)
-		elif _goal_zoom_timer > 0.0:
-			# 入波慶祝：真實場邊推軌慶祝鏡頭！
-			lerp_spd = 5.0
+			# 必殺絕技：流暢中近景環繞特寫（保持球場空間感唔迫狹！）
+			lerp_spd = 6.0
 			desired_fov = 38.0
-			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 1.8) * 2.4
+			var ox: float = sin(_hikari_orbit_phase) * 2.4
+			var oz: float = cos(_hikari_orbit_phase) * 1.2
 			desired_pos = Vector3(
-				clampf(_goal_focus_pos.x * 0.88 + sweep_x, -14.0, 14.0),
-				2.55,
-				clampf(_goal_focus_pos.z + 6.2, 2.5, 14.5)
+				clampf(_hikari_focus_pos.x + 1.8 + ox, -14.8, 14.8),
+				3.20,
+				clampf(_hikari_focus_pos.z + 7.6 + oz, 4.2, 16.8)
 			)
-			desired_look = Vector3(_goal_focus_pos.x, 1.22, _goal_focus_pos.z)
+			desired_look = Vector3(_hikari_focus_pos.x, 0.68, _hikari_focus_pos.z)
+		elif _goal_zoom_timer > 0.0:
+			# 入波慶祝：場邊推軌慶祝鏡頭（同時睇清慶祝動作＋球網內滾動足球！）
+			lerp_spd = 4.8
+			desired_fov = 40.0
+			var sweep_x: float = sin((1.95 - _goal_zoom_timer) * 1.8) * 2.6
+			desired_pos = Vector3(
+				clampf(_goal_focus_pos.x * 0.86 + sweep_x, -14.0, 14.0),
+				3.80,
+				clampf(_goal_focus_pos.z + 9.2, 5.5, 17.5)
+			)
+			desired_look = Vector3(_goal_focus_pos.x, 0.72, _goal_focus_pos.z)
 		elif _hl_mode == "fast_forward":
-			# ★ 闊落真實場邊電視轉播鏡頭（48° 闊鏡＋流暢前置跟拍）：睇清進攻空間、隊友走位與臨場氣氛，唔使拉遠睇晒成個空球場！
-			lerp_spd = 3.6
-			desired_fov = 48.0
-			var cam_x: float = clampf(_ball_pos.x * 0.78 + _cam_lead_x * 0.55, -11.8, 11.8)
-			var cam_z: float = clampf(_ball_pos.z * 0.48 + 11.2, 5.8, 15.0)
-			desired_pos = Vector3(cam_x, 4.75, cam_z)
+			# ★ 經典 2002 廣角電視轉播高台鏡頭：拉遠拉高睇清大面積草地、陣型拉開與走位空間，完全唔會密麻麻！
+			lerp_spd = 3.5
+			desired_fov = 46.0
+			var cam_x: float = clampf(_ball_pos.x * 0.60 + _cam_lead_x * 0.40, -9.6, 9.6)
+			var cam_z: float = clampf(_ball_pos.z * 0.34 + 18.2, 14.5, 21.2)
+			desired_pos = Vector3(cam_x, 8.60, cam_z)
 			desired_look = Vector3(
-				clampf(_ball_pos.x * 0.88 + _cam_lead_x, -14.5, 14.5),
-				0.95,
-				clampf(_ball_pos.z * 0.62 + _cam_lead_z * 0.5, -6.5, 6.5)
+				clampf(_ball_pos.x * 0.78 + _cam_lead_x * 0.60, -13.4, 13.4),
+				0.55,
+				clampf(_ball_pos.z * 0.48 + _cam_lead_z * 0.32, -5.8, 5.8)
 			)
 		else:
-			# ★ 攻防高潮真實電視運鏡：44~47° 闊落鬆動視野，殺入禁區自然柔和推近，既有臨場壓迫感又唔會迫狹！
-			lerp_spd = 4.4
+			# ★ 攻防高潮廣角轉播運鏡：遠景拉闊視野睇晒傳球路線，殺入禁區自然柔和推近，清晰睇見破網與撲救！
+			lerp_spd = 4.2
 			var near_box: float = clampf((absf(_ball_pos.x) - 6.5) / 9.5, 0.0, 1.0)
-			desired_fov = lerpf(47.0, 42.5, near_box)
-			var cam_x: float = clampf(_ball_pos.x * 0.82 + _cam_lead_x * 0.45 - signf(_ball_pos.x) * (0.8 + near_box * 0.8), -13.2, 13.2)
-			var cam_y: float = lerpf(4.45, 3.35, near_box)
-			var cam_z: float = clampf(_ball_pos.z * 0.58 + lerpf(10.6, 8.6, near_box), 3.6, 14.8)
+			desired_fov = lerpf(45.0, 41.0, near_box)
+			var cam_x: float = clampf(_ball_pos.x * 0.70 + _cam_lead_x * 0.35 - signf(_ball_pos.x) * (0.6 + near_box * 0.6), -11.4, 11.4)
+			var cam_y: float = lerpf(7.80, 5.60, near_box)
+			var cam_z: float = clampf(_ball_pos.z * 0.42 + lerpf(16.6, 12.8, near_box), 9.2, 19.8)
 			desired_pos = Vector3(cam_x, cam_y, cam_z)
 			desired_look = Vector3(
-				clampf(_ball_pos.x * 0.94 + _cam_lead_x * 0.75 + signf(_ball_pos.x) * 0.8, -15.8, 15.8),
-				1.05,
-				clampf(_ball_pos.z * 0.74 + _cam_lead_z * 0.4, -7.6, 7.6)
+				clampf(_ball_pos.x * 0.88 + _cam_lead_x * 0.55 + signf(_ball_pos.x) * 0.6, -15.2, 15.2),
+				0.62,
+				clampf(_ball_pos.z * 0.60 + _cam_lead_z * 0.32, -6.8, 6.8)
 			)
 	elif _camera_mode == "formation":
 		# Original photo-2.png symmetric 45-degree tactical pitch behind our goal looking toward attack!
